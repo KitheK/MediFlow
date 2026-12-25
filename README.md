@@ -225,6 +225,10 @@ pip install -r requirements.txt
 # Set production environment
 export ENVIRONMENT=production
 export DATABASE_URL=postgresql://user:pass@localhost/mediflow
+export SECRET_KEY=<your own key, see Configuration>
+
+# Create or upgrade the database
+python -m app.upgrade_database
 
 # Start with gunicorn
 gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
@@ -265,12 +269,19 @@ npm run build
 ### Environment Variables
 All optional for local use. Put them in `backend/.env`:
 ```env
+ENVIRONMENT=local
 DATABASE_URL=sqlite:///./mediflow.db
-SECRET_KEY=a-long-random-value
+SECRET_KEY=<paste your own key here>
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
-Always set your own `SECRET_KEY` before anyone else can reach the server. It signs the login tokens, and
-the built-in default is public in this repository.
+`SECRET_KEY` signs the login tokens, and the built-in default is public in this repository. Before anyone else can
+reach the server, set `ENVIRONMENT=production` and make your own key:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+The server won't start with an example key if `ENVIRONMENT` isn't `local`, the database isn't SQLite, or
+`ALLOWED_ORIGINS` lists an address other than this computer. It can't tell when you share a purely local setup
+some other way, such as `--host 0.0.0.0`, so set the key yourself first.
 
 If the web app and server are hosted at different addresses, build the web app with `REACT_APP_API_URL` set to
 the server's address, and add the web app's address to `ALLOWED_ORIGINS`.
