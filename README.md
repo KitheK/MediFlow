@@ -6,9 +6,10 @@ A comprehensive, production-ready medical workflow management system with a mode
 
 ### Prerequisites
 - Python 3.13+
-- Node.js (v14 or higher)
-- Docker & Docker Compose (recommended)
-- SQLite/PostgreSQL
+- Node.js 18 or higher
+
+The database is a SQLite file that is created for you. See [Installation & Running](#installation--running).
+
 ## 🛠️ Technology Stack
 
 ### Backend (FastAPI/Python)
@@ -24,8 +25,8 @@ A comprehensive, production-ready medical workflow management system with a mode
 ### Frontend (React.js)
 - **React 18+** - Modern UI framework with hooks
 - **React Query (@tanstack/react-query)** - Server state management
-- **Chart.js** - Advanced data visualization and analytics
-- **Styled Components** - CSS-in-JS styling solution
+- **Recharts** - Advanced data visualization and analytics
+- **Tailwind CSS** - Utility-first styling
 - **Axios** - HTTP client for API communication
 - **React Router** - Client-side routing
 - **Jest & Testing Library** - Comprehensive testing suite
@@ -69,56 +70,38 @@ A comprehensive, production-ready medical workflow management system with a mode
   
 ### Installation & Running
 
-#### Option 1: Docker (Recommended)
+The commands below are for Windows. On macOS or Linux, write `venv/bin/python` instead of `venv\Scripts\python`.
+
+**1. Set up the server** (once):
 ```bash
-# Clone the repository
-git clone <your-repo-url>
-cd mediflow
-
-# Start the entire application with Docker
-docker-compose up --build
-```
-
-#### Option 2: Manual Setup
-
-**Backend Setup:**
-```bash
-# Navigate to backend
 cd backend
-
-# Create virtual environment
 python -m venv venv
-
-# Activate virtual environment
-# On Windows: venv\Scripts\activate
-# On macOS/Linux: source venv/bin/activate
-
-# Install Python dependencies
-pip install -r requirements.txt
-
-# Initialize database
-python -c "from app.database import init_db; init_db()"
-
-# Start the FastAPI server
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-**Frontend Setup:**
+**2. Create your admin account** (once). It asks for a username, email, name and password:
 ```bash
-# In a new terminal, navigate to frontend
+venv\Scripts\python -m app.create_admin
+```
+
+**3. Start the server** and leave it running:
+```bash
+venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+**4. Start the web app** in a second terminal:
+```bash
 cd frontend
-
-# Install dependencies
 npm install
-
-# Start React development server
 npm start
 ```
 
-**Access the platform:**
-- Frontend: `http://localhost:3000`
-- Backend API: `http://localhost:8000`
-- API Documentation: `http://localhost:8000/docs`
+Sign in at the address it prints, normally `http://localhost:3000`. If another program is using port 3000,
+answer `Y` when asked to use a different one; nothing else needs to change.
+
+- API documentation: `http://localhost:8000/docs`
+- Appointments and Doctors show sample data only. The server has no endpoints for them yet.
+- Docker is not working yet: `backend/docker-compose.yml` points at folders and a frontend Dockerfile that don't exist.
 
 ## 📁 Complete Project Structure
 
@@ -142,6 +125,7 @@ mediflow/
 │   │   │   ├── outcome.py        # Medical outcome model
 │   │   │   ├── resource.py       # Resource model
 │   │   │   ├── analytics.py      # Analytics data model
+│   │   │   ├── user.py           # User accounts and roles
 │   │   │   └── __init__.py
 │   │   ├── schemas/              # Pydantic schemas for validation
 │   │   │   ├── patient.py        # Patient schemas
@@ -152,13 +136,16 @@ mediflow/
 │   │   │   └── __init__.py
 │   │   ├── database.py           # Database configuration and connection
 │   │   ├── main.py               # FastAPI application entry point
+│   │   ├── create_admin.py       # Creates the first admin account
 │   │   └── __init__.py
 │   ├── venv/                     # Python virtual environment
 │   ├── docker-compose.yml        # Docker Compose configuration
 │   ├── Dockerfile               # Docker image definition
 │   ├── init.sql                 # Database initialization script
-│   ├── mediflow.db              # SQLite database file
-│   └── requirements.txt         # Python dependencies
+│   ├── mediflow.db              # SQLite database file (created on first run)
+│   ├── tests/                   # Server tests
+│   ├── requirements.txt         # Python dependencies
+│   └── requirements-dev.txt     # The same, plus test tools
 ├── frontend/                     # React Frontend
 │   ├── public/                   # Static public assets
 │   ├── src/                     # React application source code
@@ -245,7 +232,7 @@ serve -s build -l 3000
 ### Backend Testing
 ```bash
 cd backend
-pytest tests/ -v
+venv\Scripts\python -m pytest
 ```
 
 ### Frontend Testing
@@ -256,34 +243,25 @@ npm test
 
 ### Development Scripts
 ```bash
-# Backend development server
-uvicorn app.main:app --reload
-
-# Frontend development server
-npm start
-
-# Run linting
-npm run lint
-
-# Build production bundle
+# Build the web app for production (also runs the type checker and linter)
+cd frontend
 npm run build
 ```
 
 ## ⚙️ Configuration
 
 ### Environment Variables
+All optional for local use. Put them in `backend/.env`:
 ```env
-# Backend Configuration
 DATABASE_URL=sqlite:///./mediflow.db
-SECRET_KEY=your-super-secret-key-here
-ALGORITHM=HS256
+SECRET_KEY=a-long-random-value
 ACCESS_TOKEN_EXPIRE_MINUTES=30
-ENVIRONMENT=development
-
-# Optional: External API Keys
-INSURANCE_API_KEY=your-insurance-api-key
-LAB_API_KEY=your-lab-integration-key
 ```
+Always set your own `SECRET_KEY` before anyone else can reach the server. It signs the login tokens, and
+the built-in default is public in this repository.
+
+If the web app and server are hosted at different addresses, build the web app with `REACT_APP_API_URL` set to
+the server's address, and add the web app's address to `ALLOWED_ORIGINS`.
 
 ### Frontend Configuration
 The React app automatically connects to the backend API and includes:

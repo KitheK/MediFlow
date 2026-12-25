@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { resourcesApi } from '../services/api.ts';
+import { resourcesApi } from '../services/api';
 import { 
   Building2, 
   Bed, 
@@ -8,7 +8,6 @@ import {
   Settings,
   Plus,
   Search,
-  Filter,
   Eye,
   Edit,
   Trash2

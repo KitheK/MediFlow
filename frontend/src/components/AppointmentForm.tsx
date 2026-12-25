@@ -1,6 +1,6 @@
 // frontend/src/components/AppointmentForm.tsx
 import React, { useState, useEffect } from 'react';
-import { patientsApi, doctorsApi } from '../services/api.ts';
+import { patientsApi, doctorsApi } from '../services/api';
 
 interface AppointmentFormProps {
   onSubmit: (appointmentData: any) => void;

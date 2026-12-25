@@ -1,8 +1,8 @@
 // frontend/src/components/AppointmentsSection.tsx
 import React, { useState } from 'react';
-import { appointmentsApi } from '../services/api.ts';
-import AppointmentForm from '../components/AppointmentForm.tsx';
-import { Appointment } from '../services/types.ts';
+import { appointmentsApi } from '../services/api';
+import AppointmentForm from '../components/AppointmentForm';
+import { Appointment } from '../services/types';
 
 interface AppointmentsSectionProps {
   appointments: Appointment[];

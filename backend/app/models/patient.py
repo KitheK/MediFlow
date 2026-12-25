@@ -1,11 +1,10 @@
-from sqlalchemy import Column, Integer, String, Date, Enum, Text, ForeignKey, Numeric, Boolean
+from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Numeric, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
-from pydantic import Field
 from enum import Enum as PyEnum
 
-from .base import Base, TimestampMixin, SoftDeleteMixin
+from .base import Base, TimestampMixin, SoftDeleteMixin, value_enum
 
 class Gender(PyEnum):
     MALE = "male"
@@ -34,7 +33,7 @@ class Patient(Base, TimestampMixin, SoftDeleteMixin):
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     date_of_birth = Column(Date, nullable=False)
-    gender = Column(Enum(Gender), nullable=False)
+    gender = Column(value_enum(Gender), nullable=False)
     phone = Column(String(20), nullable=True)
     email = Column(String(255), nullable=True)
     address = Column(Text, nullable=True)
@@ -57,7 +56,8 @@ class Admission(Base, TimestampMixin, SoftDeleteMixin):
     patient_id = Column(UUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)
     admission_number = Column(String(50), unique=True, nullable=False, index=True)
     admission_date = Column(Date, nullable=False)
-    admission_time: str = Field(..., pattern=r'^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$', description="Time in HH:MM format")
+    admission_time = Column(String(10), nullable=False)  # HH:MM format
+    admission_type = Column(value_enum(AdmissionType), nullable=False)
     department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False)
     bed_id = Column(UUID(as_uuid=True), ForeignKey("beds.id"), nullable=True)
     primary_diagnosis = Column(Text, nullable=True)
@@ -79,7 +79,7 @@ class Discharge(Base, TimestampMixin, SoftDeleteMixin):
     admission_id = Column(UUID(as_uuid=True), ForeignKey("admissions.id"), nullable=False)
     discharge_date = Column(Date, nullable=False)
     discharge_time = Column(String(10), nullable=False)  # HH:MM format
-    discharge_status = Column(Enum(DischargeStatus), nullable=False)
+    discharge_status = Column(value_enum(DischargeStatus), nullable=False)
     discharge_diagnosis = Column(Text, nullable=True)
     discharge_instructions = Column(Text, nullable=True)
     discharge_physician = Column(String(100), nullable=True)

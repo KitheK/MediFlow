@@ -1,6 +1,6 @@
 import React from 'react';
-import { useQuery } from 'react-query';
-import { analyticsApi, patientsApi, appointmentsApi, doctorsApi } from '../services/api.ts';
+import { useQuery } from '@tanstack/react-query';
+import { analyticsApi } from '../services/api';
 import { 
   Users, 
   Bed, 
@@ -12,37 +12,46 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { Patient, Appointment, Doctor, DashboardStats,DepartmentPerformance,DepartmentData} from '../services/types.ts';
-
-const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6'];
+import { DepartmentPerformance, DepartmentData } from '../services/types';
 
 export const Dashboard: React.FC = () => {
-  const { data: metrics, isLoading: metricsLoading } = useQuery(
-    'dashboard-metrics',
-    analyticsApi.getDashboardMetrics,
-    { refetchInterval: 30000 } // Refresh every 30 seconds
-  );
+  const { data: metrics, isLoading: metricsLoading, isError: metricsFailed, refetch: refetchMetrics } = useQuery({
+    queryKey: ['dashboard-metrics'],
+    queryFn: analyticsApi.getDashboardMetrics,
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
 
-  const { data: occupancyTrends } = useQuery(
-    'occupancy-trends',
-    () => analyticsApi.getOccupancyTrends(7),
-    { refetchInterval: 60000 }
-  );
+  const { data: occupancyTrends } = useQuery({
+    queryKey: ['occupancy-trends', 7],
+    queryFn: () => analyticsApi.getOccupancyTrends(7),
+    refetchInterval: 60000,
+  });
 
-  const { data: DepartmentPerformance } = useQuery(
-    'department-performance',
-    analyticsApi.getDepartmentPerformance
-  );
+  const { data: departmentPerformance } = useQuery({
+    queryKey: ['department-performance'],
+    queryFn: analyticsApi.getDepartmentPerformance,
+  });
 
-  const { data: resourceUtilization } = useQuery(
-    'resource-utilization',
-    analyticsApi.getResourceUtilization
-  );
+  const { data: resourceUtilization } = useQuery({
+    queryKey: ['resource-utilization'],
+    queryFn: analyticsApi.getResourceUtilization,
+  });
 
   if (metricsLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  if (metricsFailed) {
+    return (
+      <div role="alert" className="card">
+        <p className="mb-4">Could not load the dashboard. Check that the MediFlow server is running.</p>
+        <button onClick={() => refetchMetrics()} className="btn btn-primary">
+          Try again
+        </button>
       </div>
     );
   }
@@ -92,28 +101,11 @@ export const Dashboard: React.FC = () => {
     },
   ];
 
-  // Add loading and error states to your query
-const { data: departmentPerformance, isLoading, error } = useQuery({
-  queryKey: ['departmentPerformance'],
-  queryFn: analyticsApi.getDepartmentPerformance
-});
-
-// Now use departmentPerformance (lowercase d)
-const departmentData: DepartmentData[] = (departmentPerformance || []).slice(0, 5).map((dept: DepartmentPerformance) => ({
-  name: dept.department_name,
-  occupancy: dept.occupancy_rate,
-  satisfaction: dept.patient_satisfaction,
-}));
-
-// Handle loading state
-if (isLoading) {
-  return <div>Loading department data...</div>;
-}
-
-// Handle error state
-if (error) {
-  return <div>Error loading department data:</div>;
-}
+  const departmentData: DepartmentData[] = (departmentPerformance || []).slice(0, 5).map((dept: DepartmentPerformance) => ({
+    name: dept.department_name,
+    occupancy: dept.occupancy_rate,
+    satisfaction: dept.patient_satisfaction,
+  }));
 
   const resourceData = resourceUtilization ? [
     { name: 'Beds', value: resourceUtilization.bed_occupancy_rate, color: '#3b82f6' },

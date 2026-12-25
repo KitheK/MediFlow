@@ -1,8 +1,15 @@
-from sqlalchemy import Column, Integer, DateTime, func
+from sqlalchemy import Column, Integer, DateTime, Enum, func
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
 
 Base = declarative_base()
+
+def value_enum(enum_class):
+    """Column type that stores an enum's value ("occupied"), not its name ("OCCUPIED").
+
+    The API, init.sql and the report queries all use the lowercase values.
+    """
+    return Enum(enum_class, values_callable=lambda members: [m.value for m in members])
 
 class TimestampMixin:
     """Mixin to add created_at and updated_at timestamps to models"""

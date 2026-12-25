@@ -1,8 +1,8 @@
 // frontend/src/components/DoctorsSection.tsx
 import React, { useState } from 'react';
-import { doctorsApi } from '../services/api.ts';
+import { doctorsApi } from '../services/api';
 import DoctorForm from '../components/DoctorForm';
-import { Doctor } from '../services/types.ts';
+import { Doctor } from '../services/types';
 
 interface DoctorsSectionProps {
   doctors: Doctor[];
