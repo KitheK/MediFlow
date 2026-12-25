@@ -1,7 +1,15 @@
 # Dependencies
 node_modules/
 yarn.lock
-package-lock.json
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.pytest_cache/
+
+# Local database
+*.db
 
 # Environment variables
 .env

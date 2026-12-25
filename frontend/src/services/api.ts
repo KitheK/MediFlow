@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 // api.ts
-const API_BASE_URL='http://127.0.0.1:8000';
+// Empty means "same address as the page": `npm start` forwards /api to the server
+// (see "proxy" in package.json). Set REACT_APP_API_URL when they are hosted apart.
+const API_BASE_URL = process.env.REACT_APP_API_URL ?? '';
 const API_TIMEOUT = 5000;
 // Use them in your axios config
 const api = axios.create({
@@ -124,13 +126,18 @@ api.interceptors.request.use(
   }
 );
 
+// AuthContext sets this so that an expired session signs the user out.
+let onSessionExpired = () => {};
+export const setSessionExpiredHandler = (handler: () => void) => {
+  onSessionExpired = handler;
+};
+
 // Response interceptor to handle auth errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      window.location.href = '/login';
+      onSessionExpired();
     }
     return Promise.reject(error);
   }
@@ -172,7 +179,7 @@ export const authApi = {
 // Patients API
 export const patientsApi = {
   getPatients: async (params?: { skip?: number; limit?: number; search?: string }) => {
-    const response = await api.get('/api/patients', { params });
+    const response = await api.get('/api/patients/', { params });
     return response.data;
   },
 
@@ -182,7 +189,7 @@ export const patientsApi = {
   },
 
   createPatient: async (patientData: any) => {
-    const response = await api.post('/api/patients', patientData);
+    const response = await api.post('/api/patients/', patientData);
     return response.data;
   },
 

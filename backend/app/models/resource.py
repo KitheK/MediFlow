@@ -1,10 +1,10 @@
-from sqlalchemy import Column, Integer, String, Date, Enum, Text, ForeignKey, Numeric, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Numeric, Boolean, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 from enum import Enum as PyEnum
 
-from .base import Base, TimestampMixin, SoftDeleteMixin
+from .base import Base, TimestampMixin, SoftDeleteMixin, value_enum
 
 class BedStatus(PyEnum):
     AVAILABLE = "available"
@@ -40,7 +40,7 @@ class Department(Base, TimestampMixin, SoftDeleteMixin):
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(100), nullable=False)
-    department_type = Column(Enum(DepartmentType), nullable=False)
+    department_type = Column(value_enum(DepartmentType), nullable=False)
     description = Column(Text, nullable=True)
     head_of_department = Column(String(100), nullable=True)
     total_beds = Column(Integer, default=0)
@@ -61,7 +61,7 @@ class Bed(Base, TimestampMixin, SoftDeleteMixin):
     department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False)
     room_number = Column(String(20), nullable=True)
     bed_type = Column(String(50), nullable=True)  # ICU, Standard, Private, etc.
-    status = Column(Enum(BedStatus), default=BedStatus.AVAILABLE)
+    status = Column(value_enum(BedStatus), default=BedStatus.AVAILABLE)
     last_cleaned = Column(DateTime, nullable=True)
     maintenance_due = Column(Date, nullable=True)
     notes = Column(Text, nullable=True)
@@ -80,7 +80,7 @@ class Staff(Base, TimestampMixin, SoftDeleteMixin):
     email = Column(String(255), unique=True, nullable=False)
     phone = Column(String(20), nullable=True)
     department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False)
-    role = Column(Enum(StaffRole), nullable=False)
+    role = Column(value_enum(StaffRole), nullable=False)
     specialization = Column(String(100), nullable=True)
     license_number = Column(String(50), nullable=True)
     hire_date = Column(Date, nullable=False)
@@ -101,7 +101,7 @@ class Equipment(Base, TimestampMixin, SoftDeleteMixin):
     manufacturer = Column(String(100), nullable=True)
     department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False)
     equipment_type = Column(String(100), nullable=False)  # MRI, X-Ray, Ventilator, etc.
-    status = Column(Enum(EquipmentStatus), default=EquipmentStatus.AVAILABLE)
+    status = Column(value_enum(EquipmentStatus), default=EquipmentStatus.AVAILABLE)
     purchase_date = Column(Date, nullable=True)
     warranty_expiry = Column(Date, nullable=True)
     last_maintenance = Column(Date, nullable=True)

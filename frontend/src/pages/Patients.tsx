@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from 'react-query';
-import { patientsApi } from '../services/api.ts';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { patientsApi } from '../services/api';
 import { 
   Plus, 
   Search, 
@@ -8,7 +8,6 @@ import {
   Trash2, 
   Eye,
   User,
-  Calendar,
   Phone,
   Mail
 } from 'lucide-react';
@@ -20,24 +19,22 @@ export const Patients: React.FC = () => {
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const queryClient = useQueryClient();
 
-  const { data: patients, isLoading } = useQuery(
-    ['patients', searchTerm],
-    () => patientsApi.getPatients({ search: searchTerm || undefined }),
-    { keepPreviousData: true }
-  );
+  const { data: patients, isLoading } = useQuery({
+    queryKey: ['patients', searchTerm],
+    queryFn: () => patientsApi.getPatients({ search: searchTerm || undefined }),
+    placeholderData: keepPreviousData,
+  });
 
-  const deletePatientMutation = useMutation(
-    (patientId: string) => patientsApi.deletePatient(patientId),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries('patients');
-        toast.success('Patient deleted successfully');
-      },
-      onError: () => {
-        toast.error('Failed to delete patient');
-      },
-    }
-  );
+  const deletePatientMutation = useMutation({
+    mutationFn: (patientId: string) => patientsApi.deletePatient(patientId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['patients'] });
+      toast.success('Patient deleted successfully');
+    },
+    onError: () => {
+      toast.error('Failed to delete patient');
+    },
+  });
 
   const handleDelete = (patientId: string) => {
     if (window.confirm('Are you sure you want to delete this patient?')) {

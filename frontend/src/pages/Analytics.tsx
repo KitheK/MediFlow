@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import { useQuery } from 'react-query';
-import { analyticsApi } from '../services/api.ts';
+import { useQuery } from '@tanstack/react-query';
+import { analyticsApi } from '../services/api';
 import { 
   TrendingUp, 
-  TrendingDown, 
   Users, 
   Heart, 
-  DollarSign,
-  Calendar,
-  Filter
+  DollarSign
 } from 'lucide-react';
 import { 
   LineChart, 
@@ -27,45 +24,43 @@ import {
   Area
 } from 'recharts';
 
-const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
-
 export const Analytics: React.FC = () => {
   const [selectedPeriod, setSelectedPeriod] = useState(30);
   const [selectedDepartment, setSelectedDepartment] = useState('');
 
-  const { data: dashboardMetrics } = useQuery(
-    'dashboard-metrics',
-    analyticsApi.getDashboardMetrics
-  );
+  const { data: dashboardMetrics } = useQuery({
+    queryKey: ['dashboard-metrics'],
+    queryFn: analyticsApi.getDashboardMetrics,
+  });
 
-  const { data: occupancyTrends } = useQuery(
-    ['occupancy-trends', selectedPeriod],
-    () => analyticsApi.getOccupancyTrends(selectedPeriod)
-  );
+  const { data: occupancyTrends } = useQuery({
+    queryKey: ['occupancy-trends', selectedPeriod],
+    queryFn: () => analyticsApi.getOccupancyTrends(selectedPeriod),
+  });
 
-  const { data: readmissionTrends } = useQuery(
-    ['readmission-trends', selectedPeriod],
-    () => analyticsApi.getReadmissionTrends(selectedPeriod)
-  );
+  const { data: readmissionTrends } = useQuery({
+    queryKey: ['readmission-trends', selectedPeriod],
+    queryFn: () => analyticsApi.getReadmissionTrends(selectedPeriod),
+  });
 
-  const { data: departmentPerformance } = useQuery(
-    'department-performance',
-    analyticsApi.getDepartmentPerformance
-  );
+  const { data: departmentPerformance } = useQuery({
+    queryKey: ['department-performance'],
+    queryFn: analyticsApi.getDepartmentPerformance,
+  });
 
-  const { data: patientOutcomes } = useQuery(
-    'patient-outcomes',
-    analyticsApi.getPatientOutcomeSummary
-  );
+  const { data: patientOutcomes } = useQuery({
+    queryKey: ['patient-outcomes'],
+    queryFn: analyticsApi.getPatientOutcomeSummary,
+  });
 
-  const { data: resourceUtilization } = useQuery(
-    'resource-utilization',
-    analyticsApi.getResourceUtilization
-  );
+  const { data: resourceUtilization } = useQuery({
+    queryKey: ['resource-utilization'],
+    queryFn: analyticsApi.getResourceUtilization,
+  });
 
-  const { data: costAnalysis } = useQuery(
-    ['cost-analysis', selectedPeriod],
-    () => {
+  const { data: costAnalysis } = useQuery({
+    queryKey: ['cost-analysis', selectedPeriod, selectedDepartment],
+    queryFn: () => {
       const endDate = new Date();
       const startDate = new Date();
       startDate.setDate(endDate.getDate() - selectedPeriod);
@@ -74,8 +69,8 @@ export const Analytics: React.FC = () => {
         endDate.toISOString().split('T')[0],
         selectedDepartment || undefined
       );
-    }
-  );
+    },
+  });
 
   const outcomeData = patientOutcomes ? [
     { name: 'Recovery', value: patientOutcomes.recovery_rate, color: '#10b981' },

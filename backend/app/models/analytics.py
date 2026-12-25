@@ -1,10 +1,10 @@
-from sqlalchemy import Column, Integer, String, Date, Enum, Text, ForeignKey, Numeric, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Numeric, Boolean, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 from enum import Enum as PyEnum
 
-from .base import Base, TimestampMixin, SoftDeleteMixin
+from .base import Base, TimestampMixin, SoftDeleteMixin, value_enum
 
 class EventType(PyEnum):
     PATIENT_ADMISSION = "patient_admission"
@@ -21,7 +21,7 @@ class AnalyticsEvent(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "analytics_events"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    event_type = Column(Enum(EventType), nullable=False)
+    event_type = Column(value_enum(EventType), nullable=False)
     event_date = Column(Date, nullable=False)
     department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=True)
     patient_id = Column(UUID(as_uuid=True), ForeignKey("patients.id"), nullable=True)

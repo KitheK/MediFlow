@@ -9,16 +9,6 @@ export interface Doctor {
     isActive: boolean;
 }
 
-export interface Patient {
-    id: string;
-    name: string;
-    age: number;
-    gender: string;
-    contact: string;
-    diagnosis: string;
-    lastVisit: string;
-    nextAppointment?: string;
-}
 export interface DepartmentPerformance {
   department_name: string;
   occupancy_rate: number;
@@ -42,39 +32,4 @@ export interface Appointment {
     time: string;
     status: 'scheduled' | 'completed' | 'cancelled';
     notes?: string;
-}
-
-export interface DashboardStats {
-    
-    patientStats: {
-        total: number;
-        new: number;
-        active: number;
-        discharged: number;
-    };
-    appointmentStats: {
-        today: number;
-        upcoming: number;
-        completed: number;
-        cancelled: number;
-    };
-    resourceStats: {
-        occupancyRate: number;
-        availableBeds: number;
-        totalStaff: number;
-        activeShifts: number;
-    };
-    revenueStats: {
-        daily: number;
-        weekly: number;
-        monthly: number;
-        yearToDate: number;
-    };
-    performanceMetrics: {
-        averageWaitTime: number;
-        patientSatisfaction: number;
-        treatmentSuccess: number;
-        readmissionRate: number;
-    };
-
 }

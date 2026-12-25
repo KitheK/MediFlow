@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authApi } from '../services/api.ts';
+import { authApi, setSessionExpiredHandler } from '../services/api';
 import toast from 'react-hot-toast';
 
 interface User {
@@ -41,6 +41,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    setSessionExpiredHandler(() => {
+      localStorage.removeItem('token');
+      setToken(null);
+      setUser(null);
+    });
+  }, []);
+
+  useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem('token');
       if (storedToken) {
@@ -72,7 +80,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       toast.success('Login successful!');
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Login failed');
+      toast.error(error.response?.data?.detail || 'Sign-in failed. Check that the MediFlow server is running.');
       throw error;
     }
   };

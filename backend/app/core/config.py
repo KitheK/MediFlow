@@ -6,8 +6,8 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
     
-    # Debug mode
-    DEBUG: bool = True  # Add this line
+    # Prints every database statement, including personal data and password hashes
+    DEBUG: bool = False
     
     # CORS Settings
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]

@@ -280,7 +280,7 @@ async def get_patient_outcome_summary(
     recovery_count = db.query(PatientOutcome).filter(
         and_(
             PatientOutcome.is_deleted == 0,
-            PatientOutcome.outcome_type == "recovery"
+            PatientOutcome.outcome_type == "recovered"
         )
     ).count()
     recovery_rate = (recovery_count / total_patients * 100) if total_patients > 0 else 0
