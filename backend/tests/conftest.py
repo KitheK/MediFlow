@@ -11,13 +11,26 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+def empty_database():
+    """Drop every table in the throwaway database, including the version record."""
+    from sqlalchemy import text
+
+    from app.database import engine
+    from app.models import Base
+
+    Base.metadata.drop_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+
+
 @pytest.fixture
 def client():
     from app.database import engine
     from app.main import app
-    from app.models import Base
+    from app.upgrade_database import upgrade_database
 
-    Base.metadata.drop_all(engine)
+    empty_database()
+    upgrade_database(engine)
     with TestClient(app) as test_client:
         yield test_client
 

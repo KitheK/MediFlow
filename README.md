@@ -99,6 +99,16 @@ npm start
 Sign in at the address it prints, normally `http://localhost:3000`. If another program is using port 3000,
 answer `Y` when asked to use a different one; nothing else needs to change.
 
+**After getting new code**, stop the server and bring the database up to date before starting it again:
+```bash
+cd backend
+venv\Scripts\python -m pip install -r requirements-dev.txt
+venv\Scripts\python -m app.upgrade_database
+```
+It keeps your accounts and records, and saves a copy of the old database beside it first
+(`mediflow.before-<version>.db`). Running it again when nothing is new changes nothing. The server won't start
+until this is done, and says so.
+
 - API documentation: `http://localhost:8000/docs`
 - Appointments and Doctors show sample data only. The server has no endpoints for them yet.
 - Docker is not working yet: `backend/docker-compose.yml` points at folders and a frontend Dockerfile that don't exist.
@@ -137,12 +147,14 @@ mediflow/
 │   │   ├── database.py           # Database configuration and connection
 │   │   ├── main.py               # FastAPI application entry point
 │   │   ├── create_admin.py       # Creates the first admin account
+│   │   ├── upgrade_database.py   # Creates the database or brings it up to date
+│   │   ├── migrations/           # One file for each change to the database
 │   │   └── __init__.py
 │   ├── venv/                     # Python virtual environment
 │   ├── docker-compose.yml        # Docker Compose configuration
 │   ├── Dockerfile               # Docker image definition
 │   ├── init.sql                 # Database initialization script
-│   ├── mediflow.db              # SQLite database file (created on first run)
+│   ├── mediflow.db              # SQLite database file (created with your admin account)
 │   ├── tests/                   # Server tests
 │   ├── requirements.txt         # Python dependencies
 │   └── requirements-dev.txt     # The same, plus test tools
