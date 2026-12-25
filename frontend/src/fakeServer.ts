@@ -4,6 +4,8 @@ import api from './services/api';
 
 export const USERNAME = 'kim';
 export const PASSWORD = 'a-long-password';
+export const REFUSED =
+  'Incorrect username or password. After 5 wrong tries, an account is locked for 15 minutes.';
 const TOKEN = 'token-for-kim';
 
 const user = {
@@ -83,7 +85,7 @@ export function startFakeServer({ role = 'admin', failing = [] as string[] } = {
       const form = config.data as FormData;
       return form.get('username') === USERNAME && form.get('password') === PASSWORD
         ? reply(200, { access_token: TOKEN, token_type: 'bearer', expires_in: 1800 })
-        : reply(401, { detail: 'Incorrect username or password' });
+        : reply(401, { detail: REFUSED });
     }
     if (failing.includes(config.url!)) return reply(500, 'Internal Server Error');
     if (config.headers.Authorization !== `Bearer ${TOKEN}`) return reply(401, { detail: 'Not authenticated' });

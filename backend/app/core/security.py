@@ -19,6 +19,8 @@ security = HTTPBearer()
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a password against its hash"""
+    if len(plain_password.encode()) > 72:
+        return False  # bcrypt can't hash one this long, so no account has it
     return pwd_context.verify(plain_password, hashed_password)
 
 def get_password_hash(password: str) -> str:
