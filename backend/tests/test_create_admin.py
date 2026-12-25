@@ -4,6 +4,8 @@ import sys
 
 import pytest
 
+from conftest import empty_database
+
 
 @pytest.fixture
 def answer(monkeypatch):
@@ -33,9 +35,7 @@ def test_created_admin_can_sign_in_and_use_admin_pages(client, answer):
 
 def test_works_before_the_server_has_ever_run(answer):
     from app.create_admin import main
-    from app.database import engine
-    from app.models import Base
-    Base.metadata.drop_all(engine)
+    empty_database()
     answer("a-long-password")
 
     main()
