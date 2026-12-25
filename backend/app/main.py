@@ -7,11 +7,15 @@ import uvicorn
 from app.database import engine, get_db
 from app.api import auth, patients, analytics, resources
 from app.core.config import settings
+from app.core.startup_checks import secret_key_problem
 from app.upgrade_database import needs_upgrade
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
+    problem = secret_key_problem(settings)
+    if problem:
+        raise RuntimeError(problem)
     if needs_upgrade(engine):
         raise RuntimeError(
             "The database needs upgrading. Stop the server and run: python -m app.upgrade_database"

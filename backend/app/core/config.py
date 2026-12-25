@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
     
+    # Anything but "local" means other people can reach this server
+    ENVIRONMENT: str = "local"
+    
     # Prints every database statement, including personal data and password hashes
     DEBUG: bool = False
     
