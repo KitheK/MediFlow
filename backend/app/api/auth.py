@@ -11,6 +11,7 @@ from app.core.security import (
     get_current_active_user
 )
 from app.core.permissions import ADMIN_ONLY, only
+from app.core.sign_in import REFUSED, check_sign_in
 from app.core.config import settings
 
 router = APIRouter()
@@ -61,12 +62,12 @@ async def login(
     db: Session = Depends(get_db)
 ):
     """Authenticate user and return access token"""
-    user = db.query(User).filter(User.username == form_data.username).first()
+    user = check_sign_in(db, form_data.username, form_data.password)
     
-    if not user or not verify_password(form_data.password, user.hashed_password):
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
+            detail=REFUSED,
             headers={"WWW-Authenticate": "Bearer"},
         )
     
