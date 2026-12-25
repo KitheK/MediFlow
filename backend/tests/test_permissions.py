@@ -79,3 +79,83 @@ def test_a_new_operation_starts_closed(client, login, area):
             assert new_client.delete("/brand/new/operation", headers=login("viewer")).status_code == 403
     finally:
         router.routes[:] = routes_before
+
+
+@pytest.fixture
+def money(client, admin, post, ward):
+    """Records that carry a salary, a cost per day, a maintenance cost and a department cost."""
+    from datetime import date
+    from uuid import UUID
+
+    from app.database import SessionLocal
+    from app.models import CostAnalysis
+
+    department = post("/api/resources/departments", {
+        "name": "Surgery", "department_type": "surgery", "cost_per_day": 900,
+    })["id"]
+    staff = post("/api/resources/staff", {
+        "employee_id": "E1", "first_name": "Sam", "last_name": "Lee", "email": "sam@example.com",
+        "role": "nurse", "hire_date": "2020-01-01", "department_id": department, "salary": 52000,
+    })["id"]
+    equipment = post("/api/resources/equipment", {
+        "equipment_id": "EQ1", "name": "Ventilator", "equipment_type": "Ventilator",
+        "department_id": department, "maintenance_cost": 120,
+    })["id"]
+    with SessionLocal() as db:
+        db.add(CostAnalysis(
+            analysis_date=date(2026, 1, 31), department_id=UUID(department), total_cost=300,
+            period_start=date(2026, 1, 1), period_end=date(2026, 1, 31),
+        ))
+        db.commit()
+    return {"department": department, "staff": staff, "equipment": equipment}
+
+
+@pytest.fixture
+def pages(client, login, admin):
+    """Read several addresses as one role."""
+    def _pages(role, *paths):
+        headers = admin if role == "admin" else login(role)
+        replies = [client.get(path, headers=headers) for path in paths]
+        assert [reply.status_code for reply in replies] == [200] * len(paths)
+        return [reply.json() for reply in replies]
+    return _pages
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_salaries_are_for_managers_and_admins(pages, money, role):
+    [member], same = pages(role, "/api/resources/staff", f"/api/resources/staff/{money['staff']}")
+
+    expected = 52000 if role in ("manager", "admin") else None
+    for record in (member, same):
+        assert record["employee_id"] == "E1"
+        assert (record["salary"] and float(record["salary"])) == expected
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_money_figures_are_for_finance_roles(pages, money, role):
+    dashboard, performance, departments, department, [equipment], same_equipment = pages(
+        role,
+        "/api/analytics/dashboard",
+        "/api/analytics/departments/performance",
+        "/api/resources/departments",
+        f"/api/resources/departments/{money['department']}",
+        "/api/resources/equipment",
+        f"/api/resources/equipment/{money['equipment']}",
+    )
+    [surgery] = [d for d in departments if d["name"] == "Surgery"]
+    [surgery_performance] = [d for d in performance if d["department_name"] == "Surgery"]
+    sees = role in ("manager", "analyst", "admin")
+
+    def check(value, amount):
+        assert (float(value) == amount) if sees else (value is None)
+
+    check(dashboard["total_revenue"], 0)
+    check(dashboard["total_costs"], 300)
+    check(dashboard["profit_margin"], 0)
+    check(surgery_performance["cost_efficiency"], 300)
+    check(surgery["cost_per_day"], 900)
+    check(department["cost_per_day"], 900)
+    check(equipment["maintenance_cost"], 120)
+    check(same_equipment["maintenance_cost"], 120)
+    assert dashboard["total_admissions"] == 0
+    assert equipment["name"] == same_equipment["name"] == "Ventilator"

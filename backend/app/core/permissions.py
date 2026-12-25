@@ -4,6 +4,7 @@ Roles are listed one by one on purpose: a role added later (such as patient)
 gets nothing until someone adds it.
 """
 from fastapi import Depends, HTTPException, Request, status
+from pydantic import BaseModel
 
 from app.core.security import get_current_active_user
 from app.models.user import User, UserRole
@@ -39,3 +40,8 @@ def area(read: frozenset[UserRole], change: frozenset[UserRole]):
     def rule(request: Request, user: User = Depends(get_current_active_user)) -> User:
         return _check(user, read if request.method == "GET" else change)
     return rule
+
+
+def hide(item: BaseModel, *fields: str) -> BaseModel:
+    """A copy with these fields empty. The web app receives them as null."""
+    return item.model_copy(update=dict.fromkeys(fields))
