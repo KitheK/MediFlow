@@ -1,4 +1,7 @@
+from datetime import datetime, timezone
+
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
@@ -6,7 +9,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 from app.models import Base, User, UserRole
-from app.upgrade_database import needs_upgrade, same_type, upgrade_database
+from app.upgrade_database import _config, needs_upgrade, same_type, upgrade_database
 from conftest import empty_database
 
 
@@ -24,7 +27,9 @@ def engine(tmp_path):
 @pytest.fixture
 def old_database(engine):
     """A database made the way the server made them before upgrades existed."""
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        command.upgrade(_config(connection), "0001")
+        connection.execute(text("DROP TABLE alembic_version"))
     with Session(engine) as db:
         db.add(User(
             username="kim", email="kim@example.com", hashed_password="not-a-real-hash",
@@ -72,6 +77,23 @@ def test_a_copy_is_kept_before_an_existing_database_changes(old_database, tmp_pa
         assert [user.username for user in db.query(User.username)] == ["kim"]
     assert "alembic_version" not in inspect(before).get_table_names()
     before.dispose()
+
+
+def test_lock_time_keeps_its_hour(old_database):
+    upgrade_database(old_database)
+    ten_past_nine = datetime(2026, 1, 5, 9, 10, tzinfo=timezone.utc)
+    with Session(old_database) as db:
+        db.query(User).update({"locked_until": ten_past_nine})
+        db.commit()
+        assert db.query(User).one().locked_until.replace(tzinfo=None) == datetime(2026, 1, 5, 9, 10)
+
+
+def test_account_with_an_old_lock_date_can_still_be_read(old_database):
+    with old_database.begin() as connection:
+        connection.execute(text("UPDATE users SET locked_until = '2026-01-05'"))
+    upgrade_database(old_database)
+    with Session(old_database) as db:
+        assert db.query(User).one().locked_until is None
 
 
 def test_server_will_not_start_on_a_database_that_needs_upgrading():
