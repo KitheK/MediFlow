@@ -17,17 +17,18 @@ from app.schemas.outcome import (
     ReadmissionCreate, ReadmissionResponse,
     SatisfactionScoreCreate, SatisfactionScoreResponse
 )
-from app.core.security import get_current_active_user, require_role
+from app.core.permissions import ADMIN_ONLY, CARE, area, only
+from app.core.security import get_current_active_user
 from app.models.user import User
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(area(read=CARE, change=CARE))])
 
 # Patient Management
 @router.post("/", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 async def create_patient(
     patient_data: PatientCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new patient"""
     # Check if patient ID already exists
@@ -90,7 +91,7 @@ async def update_patient(
     patient_id: UUID,
     patient_data: PatientUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update patient information"""
     patient = db.query(Patient).filter(
@@ -113,11 +114,15 @@ async def update_patient(
     
     return patient
 
-@router.delete("/{patient_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{patient_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(only(ADMIN_ONLY))],
+)
 async def delete_patient(
     patient_id: UUID,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Soft delete a patient"""
     patient = db.query(Patient).filter(
@@ -141,7 +146,7 @@ async def create_admission(
     patient_id: UUID,
     admission_data: AdmissionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new admission for a patient"""
     # Verify patient exists
@@ -204,7 +209,7 @@ async def create_discharge(
     admission_id: UUID,
     discharge_data: DischargeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a discharge record for an admission"""
     admission = db.query(Admission).filter(
@@ -247,7 +252,7 @@ async def create_patient_outcome(
     patient_id: UUID,
     outcome_data: PatientOutcomeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a patient outcome record"""
     patient = db.query(Patient).filter(
@@ -302,7 +307,7 @@ async def create_readmission(
     patient_id: UUID,
     readmission_data: ReadmissionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a readmission record"""
     patient = db.query(Patient).filter(
