@@ -13,17 +13,18 @@ from app.schemas.resource import (
     StaffCreate, StaffUpdate, StaffResponse,
     EquipmentCreate, EquipmentUpdate, EquipmentResponse
 )
-from app.core.security import get_current_active_user, require_role
+from app.core.permissions import ALL_STAFF, RUNS_HOSPITAL, area
+from app.core.security import get_current_active_user
 from app.models.user import User
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=RUNS_HOSPITAL))])
 
 # Department Management
 @router.post("/departments", response_model=DepartmentResponse, status_code=status.HTTP_201_CREATED)
 async def create_department(
     department_data: DepartmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new department"""
     db_department = Department(**department_data.dict())
@@ -69,7 +70,7 @@ async def update_department(
     department_id: UUID,
     department_data: DepartmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update department information"""
     department = db.query(Department).filter(
@@ -97,7 +98,7 @@ async def update_department(
 async def create_bed(
     bed_data: BedCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new bed"""
     # Verify department exists
@@ -165,7 +166,7 @@ async def update_bed(
     bed_id: UUID,
     bed_data: BedUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update bed information"""
     bed = db.query(Bed).filter(
@@ -193,7 +194,7 @@ async def update_bed(
 async def create_staff(
     staff_data: StaffCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new staff member"""
     # Verify department exists
@@ -279,7 +280,7 @@ async def update_staff(
     staff_id: UUID,
     staff_data: StaffUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update staff information"""
     staff = db.query(Staff).filter(
@@ -307,7 +308,7 @@ async def update_staff(
 async def create_equipment(
     equipment_data: EquipmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create new equipment"""
     # Verify department exists
@@ -386,7 +387,7 @@ async def update_equipment(
     equipment_id: UUID,
     equipment_data: EquipmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update equipment information"""
     equipment = db.query(Equipment).filter(

@@ -15,10 +15,11 @@ from app.schemas.analytics import (
     DashboardMetrics, TrendData, DepartmentPerformance,
     PatientOutcomeSummary, ResourceUtilization
 )
+from app.core.permissions import ADMIN_ONLY, ALL_STAFF, FINANCES, area, only
 from app.core.security import get_current_active_user
 from app.models.user import User
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=ADMIN_ONLY))])
 
 @router.get("/dashboard", response_model=DashboardMetrics)
 async def get_dashboard_metrics(
@@ -379,7 +380,7 @@ async def get_resource_utilization(
         equipment_out_of_order_count=out_of_order_count
     )
 
-@router.get("/cost-analysis")
+@router.get("/cost-analysis", dependencies=[Depends(only(FINANCES))])
 async def get_cost_analysis(
     start_date: date = Query(...),
     end_date: date = Query(...),
