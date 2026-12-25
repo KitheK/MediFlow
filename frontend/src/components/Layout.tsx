@@ -15,14 +15,20 @@ import {
   User
 } from 'lucide-react';
 import Footer from './Footer';
+import { canOpenPatients } from '../permissions';
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
-const navigation = [
+const navigation: {
+  name: string;
+  href: string;
+  icon: React.ElementType;
+  allowed?: (role: string) => boolean;
+}[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Patients', href: '/patients', icon: Users },
+  { name: 'Patients', href: '/patients', icon: Users, allowed: canOpenPatients },
   { name: 'Appointments', href: '/appointments', icon: CalendarCheck },
   { name: 'Doctors', href: '/doctors', icon: Stethoscope },
   { name: 'Analytics', href: '/analytics', icon: BarChart3 },
@@ -32,11 +38,13 @@ const navigation = [
 
 const Menu: React.FC<{ label: string; onNavigate?: () => void }> = ({ label, onNavigate }) => {
   const location = useLocation();
+  const { user } = useAuth();
+  const items = navigation.filter((item) => !item.allowed || item.allowed(user?.role ?? ''));
 
   return (
     <nav aria-label={label} className="flex-1 px-4 py-4">
       <ul className="space-y-2">
-        {navigation.map((item) => {
+        {items.map((item) => {
           const isActive = location.pathname === item.href;
           return (
             <li key={item.name}>

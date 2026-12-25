@@ -1,6 +1,8 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { analyticsApi } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { canSeeFinances } from '../permissions';
 import { 
   Users, 
   Bed, 
@@ -15,6 +17,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { DepartmentPerformance, DepartmentData } from '../services/types';
 
 export const Dashboard: React.FC = () => {
+  const { user } = useAuth();
   const { data: metrics, isLoading: metricsLoading, isError: metricsFailed, refetch: refetchMetrics } = useQuery({
     queryKey: ['dashboard-metrics'],
     queryFn: analyticsApi.getDashboardMetrics,
@@ -92,13 +95,15 @@ export const Dashboard: React.FC = () => {
       color: 'text-yellow-600',
       bgColor: 'bg-yellow-100',
     },
-    {
-      title: 'Profit Margin',
-      value: `${metrics?.profit_margin || 0}%`,
-      icon: DollarSign,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-100',
-    },
+    ...(canSeeFinances(user?.role ?? '') ? [
+      {
+        title: 'Profit Margin',
+        value: `${metrics?.profit_margin || 0}%`,
+        icon: DollarSign,
+        color: 'text-emerald-600',
+        bgColor: 'bg-emerald-100',
+      },
+    ] : []),
   ];
 
   const departmentData: DepartmentData[] = (departmentPerformance || []).slice(0, 5).map((dept: DepartmentPerformance) => ({

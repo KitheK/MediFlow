@@ -141,3 +141,63 @@ test('logging out returns to the sign-in form', async () => {
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   await waitFor(() => expect(localStorage.getItem('token')).toBeNull());
 });
+
+async function signInAs(role: string) {
+  startFakeServer({ role });
+  render(<App />);
+  await signIn();
+  await screen.findByRole('heading', { name: 'Dashboard' });
+}
+
+test('a manager is not offered the patients page', async () => {
+  await signInAs('manager');
+
+  expect(menu().queryByRole('link', { name: 'Patients' })).not.toBeInTheDocument();
+  expect(menu().getByRole('link', { name: 'Resources' })).toBeInTheDocument();
+});
+
+test('a manager who opens the patients address is told their role cannot', async () => {
+  window.history.pushState({}, '', '/patients');
+  localStorage.setItem('token', 'token-for-kim');
+  startFakeServer({ role: 'manager' });
+
+  render(<App />);
+
+  expect(await screen.findByText("Your role can't open this page")).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Patients' })).not.toBeInTheDocument();
+});
+
+test('a nurse sees the dashboard without a profit margin', async () => {
+  await signInAs('nurse');
+
+  expect(screen.getByText('62.5%')).toBeInTheDocument();
+  expect(screen.queryByText('Profit Margin')).not.toBeInTheDocument();
+});
+
+test('a nurse sees analytics without finances', async () => {
+  await signInAs('nurse');
+
+  userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
+
+  expect(await screen.findByRole('heading', { name: 'Analytics' })).toBeInTheDocument();
+  expect(screen.queryByText('Profit Margin')).not.toBeInTheDocument();
+  expect(screen.queryByText('Cost Analysis')).not.toBeInTheDocument();
+});
+
+test('an analyst still sees finances', async () => {
+  await signInAs('analyst');
+  expect(screen.getByText('Profit Margin')).toBeInTheDocument();
+
+  userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
+
+  expect(await screen.findByText('Cost Analysis')).toBeInTheDocument();
+});
+
+test.each([['nurse', 0], ['admin', 1]])('%s sees %i delete buttons on the patient list', async (role, buttons) => {
+  await signInAs(role);
+
+  userEvent.click(menu().getByRole('link', { name: 'Patients' }));
+
+  expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
+  expect(screen.queryAllByTitle('Delete')).toHaveLength(buttons);
+});

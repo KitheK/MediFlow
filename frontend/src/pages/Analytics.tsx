@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { analyticsApi } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { canSeeFinances } from '../permissions';
 import { 
   TrendingUp, 
   Users, 
@@ -25,6 +27,8 @@ import {
 } from 'recharts';
 
 export const Analytics: React.FC = () => {
+  const { user } = useAuth();
+  const seesFinances = canSeeFinances(user?.role ?? '');
   const [selectedPeriod, setSelectedPeriod] = useState(30);
   const [selectedDepartment, setSelectedDepartment] = useState('');
 
@@ -60,6 +64,7 @@ export const Analytics: React.FC = () => {
 
   const { data: costAnalysis } = useQuery({
     queryKey: ['cost-analysis', selectedPeriod, selectedDepartment],
+    enabled: seesFinances,
     queryFn: () => {
       const endDate = new Date();
       const startDate = new Date();
@@ -165,17 +170,19 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
           </div>
         </div>
 
-        <div className="card">
-          <div className="flex items-center">
-            <div className="p-3 rounded-lg bg-yellow-100">
-              <DollarSign className="h-6 w-6 text-yellow-600" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Profit Margin</p>
-              <p className="text-2xl font-bold text-gray-900">{dashboardMetrics?.profit_margin || 0}%</p>
+        {seesFinances && (
+          <div className="card">
+            <div className="flex items-center">
+              <div className="p-3 rounded-lg bg-yellow-100">
+                <DollarSign className="h-6 w-6 text-yellow-600" />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Profit Margin</p>
+                <p className="text-2xl font-bold text-gray-900">{dashboardMetrics?.profit_margin || 0}%</p>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Trends Charts */}
@@ -340,7 +347,7 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
       </div>
 
       {/* Cost Analysis */}
-      {costAnalysis && (
+      {seesFinances && costAnalysis && (
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Cost Analysis</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
