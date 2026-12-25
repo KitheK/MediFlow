@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { patientsApi } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { canDeletePatients } from '../permissions';
 import { 
   Plus, 
   Search, 
@@ -18,6 +20,7 @@ export const Patients: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const { data: patients, isLoading } = useQuery({
     queryKey: ['patients', searchTerm],
@@ -167,13 +170,15 @@ export const Patients: React.FC = () => {
                       >
                         <Edit className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => handleDelete(patient.id)}
-                        className="text-red-600 hover:text-red-900"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {canDeletePatients(user?.role ?? '') && (
+                        <button
+                          onClick={() => handleDelete(patient.id)}
+                          className="text-red-600 hover:text-red-900"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
