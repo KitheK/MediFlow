@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 from datetime import UTC, datetime
+from itertools import count
 from pathlib import Path
 
 from tools.check_files_allowed import ID_IN_BRANCH
@@ -137,6 +138,11 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
         print("today's run limit is reached")
         return 1 if wanted else 0
 
+    last = gh.run("GET", MAIN_CI)["workflow_runs"]
+    if not last or last[0]["conclusion"] != "success":
+        print("the tests on main have not passed, so nothing starts")
+        return 1 if wanted else 0
+
     pulls = read_pulls(gh, repo)
     taken = taken_by_people(gh, pulls)
     running = set(active(gh).values())
@@ -151,10 +157,6 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
             return 1
         chosen = [iid]
     else:
-        last = gh.run("GET", MAIN_CI)["workflow_runs"]
-        if not last or last[0]["conclusion"] != "success":
-            print("the tests on main have not passed, so nothing starts")
-            return 0
         for pull in stuck(pulls):
             print(f"{pull['issue']} was denied {MOST_DENIALS} times; it is Kithe's now")
             gh.run("POST", f"issues/{pull['number']}/labels", NEEDS_YOU)
@@ -203,15 +205,28 @@ def context(gh, data: dict, iid: str, task: str, number: str, sha: str, folder: 
                if r["user"]["login"] == "github-actions[bot]" and r["commit_id"] == sha]
     (folder / "review.md").write_text(reviews[-1] if reviews else "No review.", encoding="utf-8")
     runs = gh.run("GET", f"actions/workflows/ci.yml/runs?head_sha={sha}")["workflow_runs"]
-    bad = [r["id"] for r in runs if r["conclusion"] in FAILED]
-    log = failed_log(gh.repo, bad[0]) if bad else "The tests passed."
+    newest = runs[0] if runs else {"conclusion": None}
+    if newest["conclusion"] in FAILED:
+        log = failed_log(gh.repo, newest["id"])
+    elif newest["conclusion"] == "success":
+        log = "The tests passed."
+    else:
+        log = "The tests have not finished on GitHub. Run them yourself."
     (folder / "tests.log").write_text(log, encoding="utf-8")
 
 
+def last_run(gh, iid: str) -> list[dict]:
+    path = f"{RUNS}?event=workflow_dispatch&status=completed&per_page=100"
+    for page in count(1):
+        rows = gh.run("GET", f"{path}&page={page}")["workflow_runs"]
+        mine = [r for r in rows if r["display_title"] == f"Build {iid}"]
+        if mine or len(rows) < 100:
+            return mine[:1]
+
+
 def failed(gh, iid: str, number: str) -> None:
-    rows = gh.run("GET", f"{RUNS}?event=workflow_dispatch&status=completed&per_page=100")
     now = {"display_title": f"Build {iid}", "conclusion": "failure"}
-    if should_give_up([now, *rows["workflow_runs"]], iid):
+    if should_give_up([now, *last_run(gh, iid)], iid):
         gh.run("POST", f"issues/{number}/labels", NEEDS_YOU)
         print(f"{iid} failed twice in a row; it is Kithe's now")
 

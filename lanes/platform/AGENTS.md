@@ -40,7 +40,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
 - **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
 - **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
-- **`build-now`** starts one issue even when the loop is off. So does running the workflow by hand with an issue's ID. The issue must still be ready, and the daily limit still counts.
+- **`build-now`** starts one issue even when the loop is off. So does running the workflow by hand with an issue's ID. The issue must still be ready, the tests on `main` must have passed, and the daily limit still counts.
 - **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted. It also stops if `MAX_LANES` older runs are working. `build-now` doesn't share the queue of the other wakes, because GitHub keeps only the newest waiting run and could drop it.
 
 ## Pinned versions

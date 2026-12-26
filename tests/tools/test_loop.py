@@ -202,11 +202,21 @@ def test_two_wakes_at_once_cannot_start_more_runs_than_allowed():
 def test_the_fixer_gets_the_log_of_tests_that_failed_or_ran_out_of_time(
         tmp_path, monkeypatch, conclusion):
     gh = FakeGitHub(**{"pulls/7/reviews": [], "log runs": [
-        {"id": 5, "conclusion": "success"}, {"id": 6, "conclusion": conclusion}]})
+        {"id": 6, "conclusion": conclusion}, {"id": 5, "conclusion": "failure"}]})
     monkeypatch.setattr(loop, "failed_log", lambda repo, run: f"log of {run}")
     gh.repo = "o/r"
     loop.context(gh, data(), "E0-1", "fix", "7", "a" * 40, tmp_path)
     assert (tmp_path / "tests.log").read_text(encoding="utf-8") == "log of 6"
+
+
+@pytest.mark.parametrize("ended, words", [
+    (["success", "failure"], "The tests passed."), ([None, "success"], "not finished"),
+    (["cancelled"], "not finished"), ([], "not finished")])
+def test_the_fixer_is_told_the_tests_passed_only_if_the_newest_run_did(tmp_path, ended, words):
+    gh = FakeGitHub(**{"pulls/7/reviews": [], "log runs": [
+        {"id": n, "conclusion": end} for n, end in enumerate(ended)]})
+    loop.context(gh, data(), "E0-1", "fix", "7", "a" * 40, tmp_path)
+    assert words in (tmp_path / "tests.log").read_text(encoding="utf-8")
 
 
 def test_an_issue_waiting_for_kithe_is_left_alone():
@@ -230,6 +240,12 @@ def test_kithe_can_ask_for_one_issue_while_the_loop_is_off():
     wake(gh, LOOP_ENABLED="false", WANTED="[E1-1] Title of E1-1", NUMBER="7")
     assert started(gh) == ["E1-1"]
     assert gh.sent[-1][:2] == ("DELETE", "issues/7/labels/build-now")
+
+
+def test_nothing_is_built_on_a_broken_main_even_when_asked_by_hand():
+    gh = FakeGitHub(main="failure")
+    assert wake(gh, WANTED="[E1-1] Title of E1-1") == 1
+    assert gh.sent == []
 
 
 def test_asking_by_hand_still_respects_the_daily_limit():
@@ -282,3 +298,19 @@ def test_a_second_failure_hands_the_issue_to_kithe():
     assert loop.should_give_up(failed * 2, "E0-1")
     assert not loop.should_give_up(failed + [
         {"display_title": "Build E0-1", "conclusion": "success"}] + failed, "E0-1")
+
+
+@pytest.mark.parametrize("before, parked", [("failure", True), ("success", False), (None, False)])
+def test_an_earlier_failure_is_found_however_many_runs_came_after_it(before, parked):
+    class Busy(FakeGitHub):
+        def run(self, method, path, payload=None):
+            if "status=completed" not in path:
+                return super().run(method, path, payload)
+            page = int(re.search(r"&page=(\d+)", path).group(1))
+            old = [{"display_title": "Build E0-1", "conclusion": before}] if before else []
+            other = {"display_title": "Build E5-1", "conclusion": "success"}
+            return {"workflow_runs": {1: [other] * 100, 2: old}.get(page, [])}
+
+    gh = Busy()
+    loop.failed(gh, "E0-1", "7")
+    assert gh.sent == ([("POST", "issues/7/labels", {"labels": ["needs-you"]})] if parked else [])
