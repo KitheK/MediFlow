@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { RoleOnly } from './components/RoleOnly';
 import { Analytics } from './pages/Analytics';
 import { SampleAppointments } from './pages/SampleAppointments';
 import { SampleDoctors } from './pages/SampleDoctors';
@@ -14,6 +15,7 @@ import { Login } from './pages/Login';
 import { Patients } from './pages/Patients';
 import { Resources } from './pages/Resources';
 import { Settings } from './pages/Settings';
+import { canOpenPatients } from './permissions';
 
 const createQueryClient = () =>
   new QueryClient({
@@ -45,7 +47,7 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route element={<SignedInPages />}>
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/patients" element={<Patients />} />
+              <Route path="/patients" element={<RoleOnly allowed={canOpenPatients}><Patients /></RoleOnly>} />
               <Route path="/appointments" element={<SampleAppointments />} />
               <Route path="/doctors" element={<SampleDoctors />} />
               <Route path="/analytics" element={<Analytics />} />

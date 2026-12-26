@@ -13,17 +13,31 @@ from app.schemas.resource import (
     StaffCreate, StaffUpdate, StaffResponse,
     EquipmentCreate, EquipmentUpdate, EquipmentResponse
 )
-from app.core.security import get_current_active_user, require_role
+from app.core.permissions import ALL_STAFF, FINANCES, RUNS_HOSPITAL, area, hide
+from app.core.security import get_current_active_user
 from app.models.user import User
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=RUNS_HOSPITAL))])
+
+# What each role sees of a record. Money figures are left empty for the rest.
+def visible_department(department: Department, user: User) -> DepartmentResponse:
+    shown = DepartmentResponse.model_validate(department)
+    return shown if user.role in FINANCES else hide(shown, "cost_per_day")
+
+def visible_staff(member: Staff, user: User) -> StaffResponse:
+    shown = StaffResponse.model_validate(member)
+    return shown if user.role in RUNS_HOSPITAL else hide(shown, "salary")
+
+def visible_equipment(item: Equipment, user: User) -> EquipmentResponse:
+    shown = EquipmentResponse.model_validate(item)
+    return shown if user.role in FINANCES else hide(shown, "maintenance_cost")
 
 # Department Management
 @router.post("/departments", response_model=DepartmentResponse, status_code=status.HTTP_201_CREATED)
 async def create_department(
     department_data: DepartmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new department"""
     db_department = Department(**department_data.dict())
@@ -42,7 +56,7 @@ async def get_departments(
 ):
     """Get all departments"""
     departments = db.query(Department).filter(Department.is_deleted == 0).offset(skip).limit(limit).all()
-    return departments
+    return [visible_department(item, current_user) for item in departments]
 
 @router.get("/departments/{department_id}", response_model=DepartmentResponse)
 async def get_department(
@@ -62,14 +76,14 @@ async def get_department(
             detail="Department not found"
         )
     
-    return department
+    return visible_department(department, current_user)
 
 @router.put("/departments/{department_id}", response_model=DepartmentResponse)
 async def update_department(
     department_id: UUID,
     department_data: DepartmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update department information"""
     department = db.query(Department).filter(
@@ -97,7 +111,7 @@ async def update_department(
 async def create_bed(
     bed_data: BedCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new bed"""
     # Verify department exists
@@ -165,7 +179,7 @@ async def update_bed(
     bed_id: UUID,
     bed_data: BedUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update bed information"""
     bed = db.query(Bed).filter(
@@ -193,7 +207,7 @@ async def update_bed(
 async def create_staff(
     staff_data: StaffCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create a new staff member"""
     # Verify department exists
@@ -252,7 +266,7 @@ async def get_staff(
         query = query.filter(Staff.is_active == is_active)
     
     staff = query.offset(skip).limit(limit).all()
-    return staff
+    return [visible_staff(item, current_user) for item in staff]
 
 @router.get("/staff/{staff_id}", response_model=StaffResponse)
 async def get_staff_member(
@@ -272,14 +286,14 @@ async def get_staff_member(
             detail="Staff member not found"
         )
     
-    return staff
+    return visible_staff(staff, current_user)
 
 @router.put("/staff/{staff_id}", response_model=StaffResponse)
 async def update_staff(
     staff_id: UUID,
     staff_data: StaffUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update staff information"""
     staff = db.query(Staff).filter(
@@ -307,7 +321,7 @@ async def update_staff(
 async def create_equipment(
     equipment_data: EquipmentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Create new equipment"""
     # Verify department exists
@@ -359,7 +373,7 @@ async def get_equipment(
         query = query.filter(Equipment.status == status)
     
     equipment = query.offset(skip).limit(limit).all()
-    return equipment
+    return [visible_equipment(item, current_user) for item in equipment]
 
 @router.get("/equipment/{equipment_id}", response_model=EquipmentResponse)
 async def get_equipment_item(
@@ -379,14 +393,14 @@ async def get_equipment_item(
             detail="Equipment not found"
         )
     
-    return equipment
+    return visible_equipment(equipment, current_user)
 
 @router.put("/equipment/{equipment_id}", response_model=EquipmentResponse)
 async def update_equipment(
     equipment_id: UUID,
     equipment_data: EquipmentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(get_current_active_user)
 ):
     """Update equipment information"""
     equipment = db.query(Equipment).filter(

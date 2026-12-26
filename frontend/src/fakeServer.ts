@@ -21,7 +21,6 @@ const patient = {
 };
 
 const replies: { [path: string]: unknown } = {
-  '/api/auth/me': user,
   '/api/patients/': [patient],
   '/api/analytics/dashboard': {
     total_patients: 1, total_admissions: 1, current_occupancy_rate: 62.5,
@@ -51,13 +50,29 @@ const replies: { [path: string]: unknown } = {
   '/api/resources/staff': [], '/api/resources/equipment': [],
 };
 
+// The same rules as the real server's app/core/permissions.py.
+function replyFor(path: string, role: string) {
+  const seesFinances = ['manager', 'analyst', 'admin'].includes(role);
+  if (path === '/api/auth/me') return { ...user, role };
+  if (path === '/api/patients/' && !['nurse', 'doctor', 'admin'].includes(role)) return null;
+  if (path === '/api/analytics/cost-analysis' && !seesFinances) return null;
+  const reply = replies[path];
+  if (!seesFinances && path === '/api/analytics/dashboard') {
+    return { ...(reply as object), total_revenue: null, total_costs: null, profit_margin: null };
+  }
+  if (!seesFinances && path === '/api/analytics/departments/performance') {
+    return (reply as object[]).map((department) => ({ ...department, cost_efficiency: null }));
+  }
+  return reply;
+}
+
 export function stopFakeServer() {
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
   };
 }
 
-export function startFakeServer({ failing = [] as string[] } = {}) {
+export function startFakeServer({ role = 'admin', failing = [] as string[], hanging = [] as string[] } = {}) {
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const reply = (status: number, data: unknown) => {
       const response = { status, data, statusText: '', headers: new AxiosHeaders(), config };
@@ -70,8 +85,11 @@ export function startFakeServer({ failing = [] as string[] } = {}) {
         ? reply(200, { access_token: TOKEN, token_type: 'bearer', expires_in: 1800 })
         : reply(401, { detail: 'Incorrect username or password' });
     }
+    if (hanging.includes(config.url!)) return new Promise(() => {});
     if (failing.includes(config.url!)) return reply(500, 'Internal Server Error');
     if (config.headers.Authorization !== `Bearer ${TOKEN}`) return reply(401, { detail: 'Not authenticated' });
-    return config.url! in replies ? reply(200, replies[config.url!]) : reply(404, { detail: 'Not Found' });
+    const data = replyFor(config.url!, role);
+    if (data === null) return reply(403, { detail: "Your role can't do this" });
+    return data === undefined ? reply(404, { detail: 'Not Found' }) : reply(200, data);
   };
 }

@@ -15,10 +15,11 @@ from app.schemas.analytics import (
     DashboardMetrics, TrendData, DepartmentPerformance,
     PatientOutcomeSummary, ResourceUtilization
 )
+from app.core.permissions import ADMIN_ONLY, ALL_STAFF, FINANCES, area, hide, only
 from app.core.security import get_current_active_user
 from app.models.user import User
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=ADMIN_ONLY))])
 
 @router.get("/dashboard", response_model=DashboardMetrics)
 async def get_dashboard_metrics(
@@ -87,7 +88,7 @@ async def get_dashboard_metrics(
     if total_revenue > 0:
         profit_margin = float((total_revenue - total_costs) / total_revenue * 100)
     
-    return DashboardMetrics(
+    metrics = DashboardMetrics(
         total_patients=total_patients,
         total_admissions=total_admissions,
         current_occupancy_rate=round(current_occupancy_rate, 2),
@@ -98,6 +99,9 @@ async def get_dashboard_metrics(
         total_costs=total_costs,
         profit_margin=round(profit_margin, 2)
     )
+    if current_user.role not in FINANCES:
+        metrics = hide(metrics, "total_revenue", "total_costs", "profit_margin")
+    return metrics
 
 @router.get("/trends/occupancy", response_model=List[TrendData])
 async def get_occupancy_trends(
@@ -264,6 +268,8 @@ async def get_department_performance(
             staff_utilization=round(staff_utilization, 2)
         ))
     
+    if current_user.role not in FINANCES:
+        performance_data = [hide(item, "cost_efficiency") for item in performance_data]
     return performance_data
 
 @router.get("/patient-outcomes", response_model=PatientOutcomeSummary)
@@ -379,7 +385,7 @@ async def get_resource_utilization(
         equipment_out_of_order_count=out_of_order_count
     )
 
-@router.get("/cost-analysis")
+@router.get("/cost-analysis", dependencies=[Depends(only(FINANCES))])
 async def get_cost_analysis(
     start_date: date = Query(...),
     end_date: date = Query(...),

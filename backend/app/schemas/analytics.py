@@ -72,9 +72,10 @@ class DashboardMetrics(BaseModel):
     average_length_of_stay: float
     readmission_rate: float
     patient_satisfaction_score: float
-    total_revenue: Decimal
-    total_costs: Decimal
-    profit_margin: float
+    # Empty for roles that may not see finances
+    total_revenue: Optional[Decimal]
+    total_costs: Optional[Decimal]
+    profit_margin: Optional[float]
 
 class TrendData(BaseModel):
     date: date
@@ -88,7 +89,7 @@ class DepartmentPerformance(BaseModel):
     average_length_of_stay: float
     readmission_rate: float
     patient_satisfaction: float
-    cost_efficiency: float
+    cost_efficiency: Optional[float]  # Empty for roles that may not see finances
     staff_utilization: float
 
 class PatientOutcomeSummary(BaseModel):

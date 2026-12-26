@@ -8,8 +8,9 @@ from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse, Token, PasswordChange
 from app.core.security import (
     verify_password, get_password_hash, create_access_token,
-    get_current_active_user, require_role
+    get_current_active_user
 )
+from app.core.permissions import ADMIN_ONLY, only
 from app.core.config import settings
 
 router = APIRouter()
@@ -18,7 +19,7 @@ router = APIRouter()
 async def register(
     user_data: UserCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("admin"))
+    current_user: User = Depends(only(ADMIN_ONLY))
 ):
     """Register a new user (admin only)"""
     # Check if username already exists
@@ -123,7 +124,7 @@ async def change_password(
 async def get_users(
     skip: int = 0,
     limit: int = 100,
-    current_user: User = Depends(require_role("admin")),
+    current_user: User = Depends(only(ADMIN_ONLY)),
     db: Session = Depends(get_db)
 ):
     """Get all users (admin only)"""
