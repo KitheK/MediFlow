@@ -76,6 +76,7 @@ jobs:
       - id: start
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_LANES: ${{ vars.MAX_LANES }}
           MAX_RUNS_PER_DAY: ${{ vars.MAX_RUNS_PER_DAY }}
         run: python3 -m tools.loop start
 

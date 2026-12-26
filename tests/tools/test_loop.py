@@ -191,9 +191,15 @@ def test_a_lane_that_is_already_working_takes_nothing_by_hand():
 
 def test_of_two_runs_in_one_lane_only_the_first_goes_on():
     gh = FakeGitHub(in_progress=["Build E0-1", "Build E0-3", "Build E1-1"])
-    assert not loop.lane_is_taken(gh, data(), "E0-1", 1)
-    assert loop.lane_is_taken(gh, data(), "E0-3", 2)
-    assert not loop.lane_is_taken(gh, data(), "E1-1", 3)
+    assert loop.has_room(gh, data(), "E0-1", 1, 3)
+    assert not loop.has_room(gh, data(), "E0-3", 2, 3)
+    assert loop.has_room(gh, data(), "E1-1", 3, 3)
+
+
+def test_two_wakes_at_once_cannot_start_more_runs_than_allowed():
+    gh = FakeGitHub(in_progress=["Build E0-1", "Build E1-1", "Build E5-1"])
+    assert loop.has_room(gh, data(), "E1-1", 2, 2)
+    assert not loop.has_room(gh, data(), "E5-1", 3, 2)
 
 
 @pytest.mark.parametrize("conclusion", ["failure", "timed_out"])
@@ -293,7 +299,7 @@ def test_the_builder_that_runs_ai_can_only_read():
 
 
 def test_the_run_checks_the_limit_and_fetches_the_exact_commit_it_works_on():
-    assert "MAX_RUNS_PER_DAY" in job("start")
+    assert "MAX_RUNS_PER_DAY" in job("start") and "MAX_LANES" in job("start")
     agent = job("agent")
     assert agent.index('git fetch --quiet origin "$PARENT"') < agent.index("git switch")
 

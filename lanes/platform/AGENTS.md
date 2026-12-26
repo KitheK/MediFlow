@@ -55,7 +55,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
 - **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. Its rules are copied from `main` before the pull request is opened up, since a pull request may change its lane's `AGENTS.md`, and project settings are ignored. It sees Cursor's review and the failed test log as data. It has no web access tools.
 - **Claude's token.** Commands need the network to install packages, so the token is kept from them instead. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` removes it from their environment and hides Claude's own process, so `/proc` doesn't show it either. Claude's reading tools may not open `/proc`. Work that contains the token is thrown away.
-- **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted.
+- **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted. It also stops if `MAX_LANES` older runs are working. `build-now` doesn't share the queue of the other wakes, because GitHub keeps only the newest waiting run and could drop it.
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
 
 ## Pinned versions

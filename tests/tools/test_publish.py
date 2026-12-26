@@ -95,7 +95,7 @@ def test_a_fix_stops_if_the_pull_request_moved_during_the_run(work):
     send(work)
     first = remote(work)[0]
     work.git("push", "-q", "--force", "origin", "main:refs/heads/issue/E0-1")
-    work.git("checkout", "-q", "packed")
+    work.git("checkout", "-q", first)
     work.write("app/E0-1/new.py", "x = 2\n")
     pack(work)
     assert send(work, "fix", first)[1] == 1 and remote(work) == [work.parent]
@@ -160,7 +160,7 @@ def test_a_fix_goes_on_top_of_the_pull_request_and_opens_no_second_one(work):
     pack(work)
     send(work)
     first = work.git("ls-remote", "origin", "refs/heads/issue/E0-1").split()[0]
-    work.git("checkout", "-q", "packed")
+    work.git("checkout", "-q", first)
     work.write("app/E0-1/new.py", "x = 2\n")
     pack(work)
     gh, code = send(work, "fix", first)
@@ -178,13 +178,23 @@ def test_a_repaired_conflict_keeps_both_parents(work):
     work.commit("Newer main")
     work.git("push", "-q", "origin", "main")
     work.git("fetch", "-q", "origin")
-    work.git("checkout", "-q", "packed")
+    work.git("checkout", "-q", first)
     work.git("merge", "-q", "main")
     pack(work)
     assert send(work, "merge", first)[1] == 0
     merged = work.git("ls-remote", "origin", "refs/heads/issue/E0-1").split()[0]
     assert work.git("log", "-1", "--format=%P", merged).split() == [
         first, work.git("rev-parse", "main")]
+
+
+def test_a_fix_that_left_the_pull_request_s_branch_is_refused(work):
+    work.write("app/E0-1/old.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.write("app/E0-1/new.py", "x = 2\n")
+    pack(work)
+    assert send(work, "fix", first)[1] == 1 and remote(work) == [first]
 
 
 def test_a_repair_that_never_took_in_main_is_refused(work):

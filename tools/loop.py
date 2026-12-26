@@ -106,11 +106,11 @@ def active(gh) -> dict[int, str]:
             if r["display_title"].startswith("Build ")}
 
 
-def lane_is_taken(gh, data: dict, iid: str, run_id: int) -> bool:
+def has_room(gh, data: dict, iid: str, run_id: int, most: int) -> bool:
     index = by_id(data)
-    return iid in index and any(
-        other < run_id and name in index and index[name]["lane"] == index[iid]["lane"]
-        for other, name in active(gh).items())
+    older = [index[name]["lane"] for other, name in active(gh).items()
+             if other < run_id and name in index]
+    return iid in index and index[iid]["lane"] not in older and len(older) < most
 
 
 def runs_left(gh, env) -> int:
@@ -231,8 +231,8 @@ def main() -> int:
     if step == "start":
         if not within_limit(gh, env):
             raise SystemExit("today's run limit is passed, or MAX_RUNS_PER_DAY is not set")
-        if lane_is_taken(gh, data, iid, int(env["GITHUB_RUN_ID"])):
-            raise SystemExit(f"another run is already working in {iid}'s lane")
+        if not has_room(gh, data, iid, int(env["GITHUB_RUN_ID"]), int(env["MAX_LANES"] or 0)):
+            raise SystemExit(f"{iid}'s lane is busy, or MAX_LANES runs are already working")
         base = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, check=True,
                               text=True).stdout.strip()
         with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:

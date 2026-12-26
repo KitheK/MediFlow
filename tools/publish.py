@@ -60,6 +60,9 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
     bundle = str((folder / "work.bundle").resolve())
     git(repo, "fetch", "--quiet", "--no-tags", bundle, "+packed:refs/loop/work")
     main = "origin/main"
+    if git(repo, "merge-base", parent, "refs/loop/work").strip() != parent:
+        print("::error::not published: the work was not built on the commit it was given")
+        return 1
     parents = [parent]
     if task == "merge":
         parents.append(git(repo, "merge-base", main, "refs/loop/work").strip())
