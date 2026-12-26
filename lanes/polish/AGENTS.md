@@ -8,10 +8,12 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 
 - `complete` is the only thing that sets `passes`. It refuses if a check fails, or if a test command ran no tests.
 - Two issues that could be open at the same time may never be able to change the same file. `validate` fails if they could.
-- The queue gives a lane nothing while it has two pull requests open. It skips Kithe's issues and those marked `session-only`.
+- The queue gives a lane nothing while two of its issues have open pull requests. The parts of one issue count once. It skips Kithe's issues and those marked `session-only`.
 - The scope check reads an issue's file list from `main`, so a branch can't widen its own limits. It compares with the point where the branch started, so later merges aren't held against it.
 - Git is asked not to report renames. Otherwise a file moved out of its folder would show only its new name.
 - `sync_github` finds an issue by its number, its `[ID]` title or the hidden mark in its text, so a second run makes no copies. It ignores issues opened by strangers, never reopens a closed one, keeps labels that people add, and waits a second between changes because GitHub asks for that.
+- **Size limits.** 400 lines of code is about what a person can review well in one sitting. Tests and documents get their own room, up to 800 lines together, because one limit for both would reward leaving tests out. Removed lines count, since they need reading too.
+- There is no way to switch the size check off for one pull request. Kithe can still merge past a red check. A change that only moves files stays small, because moved lines aren't counted.
 - The commit hook is kept with Unix line ends. Git runs it with bash, which can't read Windows ones.
 
 ## Make
