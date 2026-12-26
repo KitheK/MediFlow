@@ -1,0 +1,286 @@
+import api from '../../app/http';
+
+export const appointmentsApi = {
+  getAppointments: async (params?: { 
+    skip?: number; 
+    limit?: number; 
+    date?: string;
+    status?: string;
+    doctor_id?: string;
+  }) => {
+    const response = await api.get('/api/appointments', { params });
+    return response.data;
+  },
+
+  getAppointment: async (appointmentId: string) => {
+    const response = await api.get(`/api/appointments/${appointmentId}`);
+    return response.data;
+  },
+
+  createAppointment: async (appointmentData: any) => {
+    const response = await api.post('/api/appointments', appointmentData);
+    return response.data;
+  },
+
+  updateAppointment: async (appointmentId: string, appointmentData: any) => {
+    const response = await api.put(`/api/appointments/${appointmentId}`, appointmentData);
+    return response.data;
+  },
+
+  deleteAppointment: async (appointmentId: string) => {
+    await api.delete(`/api/appointments/${appointmentId}`);
+  },
+
+  rescheduleAppointment: async (appointmentId: string, newDateTime: string) => {
+    const response = await api.patch(`/api/appointments/${appointmentId}/reschedule`, {
+      new_date_time: newDateTime
+    });
+    return response.data;
+  },
+
+  updateAppointmentStatus: async (appointmentId: string, status: string) => {
+    const response = await api.patch(`/api/appointments/${appointmentId}/status`, {
+      status
+    });
+    return response.data;
+  }
+};
+
+export const doctorsApi = {
+  getDoctors: async (params?: { 
+    skip?: number; 
+    limit?: number; 
+    department_id?: string;
+    specialty?: string;
+    is_active?: boolean;
+  }) => {
+    const response = await api.get('/api/doctors', { params });
+    return response.data;
+  },
+
+  getDoctor: async (doctorId: string) => {
+    const response = await api.get(`/api/doctors/${doctorId}`);
+    return response.data;
+  },
+
+  createDoctor: async (doctorData: any) => {
+    const response = await api.post('/api/doctors', doctorData);
+    return response.data;
+  },
+
+  updateDoctor: async (doctorId: string, doctorData: any) => {
+    const response = await api.put(`/api/doctors/${doctorId}`, doctorData);
+    return response.data;
+  },
+
+  deleteDoctor: async (doctorId: string) => {
+    await api.delete(`/api/doctors/${doctorId}`);
+  },
+
+  getDoctorSchedule: async (doctorId: string) => {
+    const response = await api.get(`/api/doctors/${doctorId}/schedule`);
+    return response.data;
+  },
+
+  updateDoctorSchedule: async (doctorId: string, scheduleData: any) => {
+    const response = await api.put(`/api/doctors/${doctorId}/schedule`, scheduleData);
+    return response.data;
+  },
+
+  getDoctorAvailability: async (doctorId: string, date: string) => {
+    const response = await api.get(`/api/doctors/${doctorId}/availability`, {
+      params: { date }
+    });
+    return response.data;
+  }
+};
+
+export const patientsApi = {
+  getPatients: async (params?: { skip?: number; limit?: number; search?: string }) => {
+    const response = await api.get('/api/patients/', { params });
+    return response.data;
+  },
+
+  getPatient: async (patientId: string) => {
+    const response = await api.get(`/api/patients/${patientId}`);
+    return response.data;
+  },
+
+  createPatient: async (patientData: any) => {
+    const response = await api.post('/api/patients/', patientData);
+    return response.data;
+  },
+
+  updatePatient: async (patientId: string, patientData: any) => {
+    const response = await api.put(`/api/patients/${patientId}`, patientData);
+    return response.data;
+  },
+
+  deletePatient: async (patientId: string) => {
+    await api.delete(`/api/patients/${patientId}`);
+  },
+
+  getPatientAdmissions: async (patientId: string) => {
+    const response = await api.get(`/api/patients/${patientId}/admissions`);
+    return response.data;
+  },
+
+  createAdmission: async (patientId: string, admissionData: any) => {
+    const response = await api.post(`/api/patients/${patientId}/admissions`, admissionData);
+    return response.data;
+  },
+
+  createDischarge: async (admissionId: string, dischargeData: any) => {
+    const response = await api.post(`/api/patients/admissions/${admissionId}/discharge`, dischargeData);
+    return response.data;
+  },
+
+  getPatientOutcomes: async (patientId: string) => {
+    const response = await api.get(`/api/patients/${patientId}/outcomes`);
+    return response.data;
+  },
+
+  createPatientOutcome: async (patientId: string, outcomeData: any) => {
+    const response = await api.post(`/api/patients/${patientId}/outcomes`, outcomeData);
+    return response.data;
+  },
+
+  createReadmission: async (patientId: string, readmissionData: any) => {
+    const response = await api.post(`/api/patients/${patientId}/readmissions`, readmissionData);
+    return response.data;
+  },
+
+  createSatisfactionScore: async (patientId: string, satisfactionData: any) => {
+    const response = await api.post(`/api/patients/${patientId}/satisfaction`, satisfactionData);
+    return response.data;
+  },
+};
+
+export const analyticsApi = {
+  getDashboardMetrics: async () => {
+    const response = await api.get('/api/analytics/dashboard');
+    return response.data;
+  },
+
+  getOccupancyTrends: async (days: number = 30) => {
+    const response = await api.get('/api/analytics/trends/occupancy', { params: { days } });
+    return response.data;
+  },
+
+  getReadmissionTrends: async (days: number = 30) => {
+    const response = await api.get('/api/analytics/trends/readmissions', { params: { days } });
+    return response.data;
+  },
+
+  getDepartmentPerformance: async () => {
+    const response = await api.get('/api/analytics/departments/performance');
+    return response.data;
+  },
+
+  getPatientOutcomeSummary: async () => {
+    const response = await api.get('/api/analytics/patient-outcomes');
+    return response.data;
+  },
+
+  getResourceUtilization: async () => {
+    const response = await api.get('/api/analytics/resource-utilization');
+    return response.data;
+  },
+
+  getCostAnalysis: async (startDate: string, endDate: string, departmentId?: string) => {
+    const params: any = { start_date: startDate, end_date: endDate };
+    if (departmentId) params.department_id = departmentId;
+    
+    const response = await api.get('/api/analytics/cost-analysis', { params });
+    return response.data;
+  },
+};
+
+export const resourcesApi = {
+  getDepartments: async (params?: { skip?: number; limit?: number }) => {
+    const response = await api.get('/api/resources/departments', { params });
+    return response.data;
+  },
+
+  getDepartment: async (departmentId: string) => {
+    const response = await api.get(`/api/resources/departments/${departmentId}`);
+    return response.data;
+  },
+
+  createDepartment: async (departmentData: any) => {
+    const response = await api.post('/api/resources/departments', departmentData);
+    return response.data;
+  },
+
+  updateDepartment: async (departmentId: string, departmentData: any) => {
+    const response = await api.put(`/api/resources/departments/${departmentId}`, departmentData);
+    return response.data;
+  },
+
+  getDepartmentUtilization: async (departmentId: string) => {
+    const response = await api.get(`/api/resources/departments/${departmentId}/utilization`);
+    return response.data;
+  },
+
+  getBeds: async (params?: { department_id?: string; status?: string; skip?: number; limit?: number }) => {
+    const response = await api.get('/api/resources/beds', { params });
+    return response.data;
+  },
+
+  getBed: async (bedId: string) => {
+    const response = await api.get(`/api/resources/beds/${bedId}`);
+    return response.data;
+  },
+
+  createBed: async (bedData: any) => {
+    const response = await api.post('/api/resources/beds', bedData);
+    return response.data;
+  },
+
+  updateBed: async (bedId: string, bedData: any) => {
+    const response = await api.put(`/api/resources/beds/${bedId}`, bedData);
+    return response.data;
+  },
+
+  getStaff: async (params?: { department_id?: string; role?: string; is_active?: boolean; skip?: number; limit?: number }) => {
+    const response = await api.get('/api/resources/staff', { params });
+    return response.data;
+  },
+
+  getStaffMember: async (staffId: string) => {
+    const response = await api.get(`/api/resources/staff/${staffId}`);
+    return response.data;
+  },
+
+  createStaff: async (staffData: any) => {
+    const response = await api.post('/api/resources/staff', staffData);
+    return response.data;
+  },
+
+  updateStaff: async (staffId: string, staffData: any) => {
+    const response = await api.put(`/api/resources/staff/${staffId}`, staffData);
+    return response.data;
+  },
+
+  getEquipment: async (params?: { department_id?: string; equipment_type?: string; status?: string; skip?: number; limit?: number }) => {
+    const response = await api.get('/api/resources/equipment', { params });
+    return response.data;
+  },
+
+  getEquipmentItem: async (equipmentId: string) => {
+    const response = await api.get(`/api/resources/equipment/${equipmentId}`);
+    return response.data;
+  },
+
+  createEquipment: async (equipmentData: any) => {
+    const response = await api.post('/api/resources/equipment', equipmentData);
+    return response.data;
+  },
+
+  updateEquipment: async (equipmentId: string, equipmentData: any) => {
+    const response = await api.put(`/api/resources/equipment/${equipmentId}`, equipmentData);
+    return response.data;
+  },
+
+  
+};
