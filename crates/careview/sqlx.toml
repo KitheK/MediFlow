@@ -1,3 +1,4 @@
 [migrate]
 create-schemas = ["careview"]
 table-name = "careview._sqlx_migrations"
+ignored-chars = ["\r"]

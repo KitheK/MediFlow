@@ -1,3 +1,4 @@
 [migrate]
 create-schemas = ["worker"]
 table-name = "worker._sqlx_migrations"
+ignored-chars = ["\r"]
