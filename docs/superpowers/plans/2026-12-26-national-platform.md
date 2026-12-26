@@ -600,7 +600,7 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 
 - **Needs first:** E0-1, E0-10
 - **Labels:** read-closely, session-only, size:M
-- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/scope.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`, `lanes/**`, `make/**`, `Makefile`, `.gitignore`, `AGENTS.md`, `router.json`, `README.md`
+- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/label.yml`, `.github/workflows/scope.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`, `lanes/**`, `make/**`, `Makefile`, `.gitignore`, `AGENTS.md`, `router.json`, `README.md`, `.github/labels.json`
 
 **Done when**
 
@@ -618,6 +618,7 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 - [ ] The review rules and the scope tools are read from main, not from the pull request
 - [ ] Pull requests open ready for review, not as drafts
 - [ ] A denial starts the fixer within two minutes
+- [ ] Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it
 
 ### E0-3 Kithe: turn on the merge rules and try one issue
 

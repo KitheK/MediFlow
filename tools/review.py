@@ -109,6 +109,12 @@ class GitHub:
             print(f"GitHub refused {path}: {done.stderr or done.stdout}")
         return done.returncode == 0
 
+    def delete(self, path: str) -> bool:
+        done = self._run("-X", "DELETE", f"repos/{self.repo}/{path}")
+        if done.returncode:
+            print(f"GitHub refused {path}: {done.stderr or done.stdout}")
+        return done.returncode == 0
+
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Run one step of the Cursor review.")

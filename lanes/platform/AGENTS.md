@@ -25,6 +25,13 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `@` is broken up in the posted review, because it may repeat text that would notify strangers. The review is cut at 60,000 characters, since GitHub refuses more than 65,536.
 - Pull requests from strangers' copies wait until Kithe starts the review, because each one costs money.
 
+## Labels on pull requests
+
+- `tools/labels.py` gives a pull request the label of every lane whose files it changes. It works again after each push and takes away lane labels that no longer fit. Labels that people add stay.
+- The file list comes from `router.json`, and the closest match wins, so `make/rust.mk` is Platform although Polish owns `make/`. `issue_map.json` counts only when nothing else changed, because every finished issue edits it.
+- GitHub never lets the author of a pull request be changed. `author:Kithe` and the assignee show whose work it is, even when the builder app opened it. A pull request from a stranger's copy gets neither.
+- This is a workflow of its own because it needs to write. It runs from `main` and never runs the pull request's code, so the CI jobs can stay read-only.
+
 ## Pinned versions
 
 - Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.

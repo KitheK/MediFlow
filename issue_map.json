@@ -70,6 +70,7 @@
       "files_allowed": [
         ".github/workflows/build.yml",
         ".github/workflows/review.yml",
+        ".github/workflows/label.yml",
         ".github/workflows/scope.yml",
         ".github/workflows/claude-review.yml",
         ".github/actions/**",
@@ -86,7 +87,8 @@
         ".gitignore",
         "AGENTS.md",
         "router.json",
-        "README.md"
+        "README.md",
+        ".github/labels.json"
       ],
       "what": "Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: each lane has its own checks in lanes/<lane>, chosen by code from the changed files and run at the same time. Tests that cross lanes are a separate set. One job named ci always reports the result.",
       "acceptance": [
@@ -103,7 +105,8 @@
         "Cursor reviews every pull request, including the ones Kithe opens",
         "The review rules and the scope tools are read from main, not from the pull request",
         "Pull requests open ready for review, not as drafts",
-        "A denial starts the fixer within two minutes"
+        "A denial starts the fixer within two minutes",
+        "Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it"
       ],
       "replaces": null,
       "status": "todo",
