@@ -421,14 +421,16 @@
       "lane": "polish",
       "paths": [
         "backend/**",
-        "legacy/python-api/**"
+        "legacy/python-api/**",
+        "make/server.mk"
       ]
     },
     "readme": {
       "lane": "polish",
       "paths": [
         "README.md",
-        "docs/architecture.md"
+        "docs/architecture.md",
+        "legacy/README.md"
       ]
     },
     "reports": {
@@ -661,7 +663,11 @@
     "workflows": {
       "lane": "platform",
       "paths": [
-        ".github/**"
+        ".github/**",
+        "docs/github-setup.md",
+        "docs/runbooks/rollback.md",
+        "make/ci.mk",
+        "make/release.mk"
       ],
       "note": "Session-only: the loop cannot edit workflows"
     },
