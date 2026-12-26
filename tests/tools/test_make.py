@@ -1,0 +1,49 @@
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+needs_make = pytest.mark.skipif(not shutil.which("make"), reason="make is not installed")
+
+
+def plan(target, cwd=ROOT):
+    run = subprocess.run(["make", "-n", target], cwd=cwd, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    return run.stdout
+
+
+def test_the_makefile_only_includes_the_area_files():
+    lines = (ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
+    assert [x for x in lines if x.strip() and not x.startswith("#")] == [
+        "include $(sort $(wildcard make/*.mk))"]
+
+
+@needs_make
+def test_make_test_runs_every_area():
+    commands = plan("test")
+    for words in ("pytest tests/tools", "watchAll=false", "tools.check_docs"):
+        assert words in commands
+    assert re.search(r"cd backend && .*-m pytest", commands)
+
+
+@needs_make
+def test_a_new_area_joins_by_adding_one_file(tmp_path):
+    shutil.copy(ROOT / "Makefile", tmp_path)
+    shutil.copytree(ROOT / "make", tmp_path / "make")
+    (tmp_path / "tools").mkdir()
+    shutil.copy(ROOT / "tools/requirements-dev.txt", tmp_path / "tools")
+    (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
+    commands = plan("test", tmp_path)
+    assert "cargo test" in commands
+    # This copy has no backend or frontend folder, so those areas stay out.
+    assert "watchAll" not in commands and "cd backend" not in commands
+
+
+@needs_make
+@pytest.mark.parametrize("target", [
+    "server-start", "server-admin", "server-upgrade", "web-start", "web-build", "hooks", "help"])
+def test_everyday_commands_exist(target):
+    plan(target)

@@ -1,0 +1,137 @@
+[
+  {
+    "name": "lane:polish",
+    "color": "1d76db",
+    "description": "Polish lane (E0)"
+  },
+  {
+    "name": "lane:platform",
+    "color": "1d76db",
+    "description": "Platform lane (E1)"
+  },
+  {
+    "name": "lane:identity",
+    "color": "1d76db",
+    "description": "Identity lane (E2)"
+  },
+  {
+    "name": "lane:records",
+    "color": "1d76db",
+    "description": "Records lane (E3)"
+  },
+  {
+    "name": "lane:hospital",
+    "color": "1d76db",
+    "description": "Hospital lane (E4)"
+  },
+  {
+    "name": "lane:visits",
+    "color": "1d76db",
+    "description": "Visits lane (E5)"
+  },
+  {
+    "name": "lane:pass",
+    "color": "1d76db",
+    "description": "Care Pass lane (E6)"
+  },
+  {
+    "name": "lane:national",
+    "color": "1d76db",
+    "description": "National lane (E7)"
+  },
+  {
+    "name": "lane:staff-web",
+    "color": "1d76db",
+    "description": "Staff web lane (E8)"
+  },
+  {
+    "name": "lane:patient-web",
+    "color": "1d76db",
+    "description": "Patient web lane (E9)"
+  },
+  {
+    "name": "lane:mobile",
+    "color": "1d76db",
+    "description": "Mobile lane (E10)"
+  },
+  {
+    "name": "lane:proof",
+    "color": "1d76db",
+    "description": "Proof lane (E11)"
+  },
+  {
+    "name": "size:S",
+    "color": "c5def5",
+    "description": "Small"
+  },
+  {
+    "name": "size:M",
+    "color": "c5def5",
+    "description": "Medium"
+  },
+  {
+    "name": "size:L",
+    "color": "c5def5",
+    "description": "Large: needs its own written plan first"
+  },
+  {
+    "name": "status:todo",
+    "color": "ededed",
+    "description": "Not started"
+  },
+  {
+    "name": "status:in_progress",
+    "color": "fbca04",
+    "description": "Being worked on"
+  },
+  {
+    "name": "status:blocked",
+    "color": "d93f0b",
+    "description": "Stuck; see its notes"
+  },
+  {
+    "name": "status:review",
+    "color": "0075ca",
+    "description": "A pull request is open"
+  },
+  {
+    "name": "status:done",
+    "color": "0e8a16",
+    "description": "Merged, and its checks passed"
+  },
+  {
+    "name": "owner:Kithe",
+    "color": "5319e7",
+    "description": "Only Kithe can do this"
+  },
+  {
+    "name": "read-closely",
+    "color": "b60205",
+    "description": "Kithe reads the changes before merging"
+  },
+  {
+    "name": "patient-safety",
+    "color": "b60205",
+    "description": "A mistake here could harm a patient"
+  },
+  {
+    "name": "session-only",
+    "color": "6e7781",
+    "description": "Built in a session that Kithe starts, never by the loop"
+  },
+  {
+    "name": "whole-area",
+    "color": "6e7781",
+    "description": "Changes a whole area; everything else there waits for it"
+  },
+  {
+    "name": "needs-you",
+    "color": "d93f0b",
+    "description": "Stopped until Kithe decides"
+  },
+  {
+    "name": "build-now",
+    "color": "8a63d2",
+    "description": "Kithe asks for this issue to be built now"
+  }
+]
