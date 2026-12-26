@@ -46,7 +46,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## Contracts
 
 - `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. Our own rules are in `rules.mjs`.
-- The fake server is our own, about 100 lines. Prism is the usual choice, but its current version needs Node 24.18 and MediFlow uses Node 22.
+- The fake server is our own, about 80 lines. Prism is the usual choice, but its current version needs Node 24.18 and MediFlow uses Node 22.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
 - Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
 - `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
