@@ -42,3 +42,19 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
+
+## Contracts
+
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. Our own rules are in `rules.mjs`.
+- The fake server is our own, about 100 lines. Prism is the usual choice, but its current version needs Node 24.18 and MediFlow uses Node 22.
+- The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
+- Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
+- `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
+- `public` needs a reason in words, because a patient with a sign-in card has nobody signed in yet. It is the only way to have no list, so a forgotten list can't pass as public.
+- An address can't sit behind a `$ref`. The Rust access rules and the access test can then read `x-callers` straight from the file.
+- The names of roles and services come from `common.yaml`, so the check and the contracts can't disagree.
+- Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
+- The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
+- A `GET` that sits beside a save must return the `version`. A screen can't save without it.
+- The fake server listens only on this computer and doesn't check requests. It says so in the README, so nobody tests a rule against it.
+- `contracts/events` isn't checked. Its shapes are decided in E7-1.

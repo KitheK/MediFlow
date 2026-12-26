@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: Shapes shared by every MediFlow contract
+  version: 1.0.0
+components:
+  schemas:
+    Id:
+      type: string
+      description: A UUID version 7, in lower case.
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    Time:
+      type: string
+      format: date-time
+      description: A moment in UTC, ending in Z.
+      pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+    Version:
+      type: integer
+      minimum: 1
+      description: >-
+        Goes up by one with every save. Send back the version you opened. If somebody saved in
+        between, the answer is 409 and nothing changes.
+    Role:
+      type: string
+      enum: [patient, nurse, doctor, manager, analyst, viewer, admin]
+    Service:
+      type: string
+      enum: [pass, mpi, worker, core]
+    Page:
+      type: object
+      required: [items, next]
+      properties:
+        items:
+          type: array
+        next:
+          type: [string, 'null']
+          maxLength: 200
+          description: >-
+            Send this as `after` to get the next page. Null on the last page. It never holds a name,
+            a birth date or a medical detail, because it goes in the address.
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          description: For programs. It never changes once a screen uses it.
+        message:
+          type: string
+          description: For people. It never holds a name, a birth date or a medical detail.
+        fields:
+          type: array
+          description: The fields that were refused, by name, never with what was typed.
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+                pattern: ^[a-z][a-z0-9_]*$
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: How many items to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    After:
+      name: after
+      in: query
+      description: The `next` value of the page before. Leave it out for the first page.
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    BadRequest:
+      description: The request could not be read
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            bad_request:
+              value:
+                code: bad_request
+                message: The request could not be read.
+    NotSignedIn:
+      description: Nobody is signed in, or the sign-in has ended
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            not_signed_in:
+              value:
+                code: not_signed_in
+                message: Sign in to continue.
+    NotAllowed:
+      description: This role, service or hospital may not do this
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            not_allowed:
+              value:
+                code: not_allowed
+                message: You may not do this.
+    NotFound:
+      description: There is no such record, or the caller may not know about it
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            not_found:
+              value:
+                code: not_found
+                message: There is nothing here.
+    OutdatedVersion:
+      description: Somebody saved this record first, so nothing was changed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            outdated_version:
+              value:
+                code: outdated_version
+                message: Somebody else changed this. Open it again, then make your change.
+    Invalid:
+      description: One or more fields were refused
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid:
+              value:
+                code: invalid
+                message: Check the marked fields.
+                fields:
+                  - field: title
+                    code: required
+    TooManyRequests:
+      description: Too many requests in a short time
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            too_many_requests:
+              value:
+                code: too_many_requests
+                message: Wait a minute, then try again.
