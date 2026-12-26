@@ -43,8 +43,8 @@
         "make test, server-test, web-test and docs-check all work today"
       ],
       "replaces": null,
-      "status": "review",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "tools"
