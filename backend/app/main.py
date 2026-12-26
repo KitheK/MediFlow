@@ -5,15 +5,17 @@ from contextlib import asynccontextmanager
 import uvicorn
 
 from app.database import engine, get_db
-from app.models import Base
 from app.api import auth, patients, analytics, resources
 from app.core.config import settings
+from app.upgrade_database import needs_upgrade
 
-# Create database tables
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    Base.metadata.create_all(bind=engine)
+    if needs_upgrade(engine):
+        raise RuntimeError(
+            "The database needs upgrading. Stop the server and run: python -m app.upgrade_database"
+        )
     yield
     # Shutdown
     pass

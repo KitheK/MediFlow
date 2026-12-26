@@ -9,8 +9,9 @@ from sqlalchemy import or_
 
 from app.core.security import get_password_hash
 from app.database import SessionLocal, engine
-from app.models import Base, User, UserRole
+from app.models import User, UserRole
 from app.schemas.user import UserCreate
+from app.upgrade_database import upgrade_database
 
 
 def main():
@@ -31,7 +32,7 @@ def main():
         problems = "\n".join(f"  {e['loc'][0]}: {e['msg']}" for e in error.errors())
         raise SystemExit(f"Nothing was created. Please fix:\n{problems}")
 
-    Base.metadata.create_all(bind=engine)
+    upgrade_database(engine)
     with SessionLocal() as db:
         taken = or_(User.username == details.username, User.email == details.email)
         if db.query(User).filter(taken).first():

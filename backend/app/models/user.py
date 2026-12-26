@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Boolean, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
@@ -28,7 +28,7 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     is_active = Column(Boolean, default=True)
     last_login = Column(Date, nullable=True)
     failed_login_attempts = Column(Integer, default=0)
-    locked_until = Column(Date, nullable=True)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
     
     # Relationships
     department = relationship("Department")
