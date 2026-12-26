@@ -36,7 +36,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 - `tools/loop.py` decides everything about when and what to build. No AI takes part in that, and a wake with nothing to do never calls a model.
 - **Order.** Each lane first fixes its denied pull request, then repairs a conflict, then takes the best ready issue. Lanes compete for the `MAX_LANES` places in the same order.
-- **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it.
+- **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it. Only the newest `ci` result counts: GitHub sometimes starts two runs for one push and cancels one, and the cancelled one reports a failure.
 - **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
 - **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
 - **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
