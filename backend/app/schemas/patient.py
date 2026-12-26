@@ -1,10 +1,19 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List
-from datetime import date, datetime
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from typing import Annotated, Optional, List
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 from enum import Enum
 
 from app.models.patient import Gender, AdmissionType, DischargeStatus
+
+FURTHEST_AHEAD = timezone(timedelta(hours=14))
+
+def not_in_the_future(day: date) -> date:
+    if day > datetime.now(FURTHEST_AHEAD).date():
+        raise ValueError("The date is in the future")
+    return day
+
+PastOrToday = Annotated[date, AfterValidator(not_in_the_future)]
 
 class PatientBase(BaseModel):
     patient_id: str = Field(..., description="Unique patient identifier")
@@ -57,6 +66,7 @@ class AdmissionBase(BaseModel):
     expected_length_of_stay: Optional[int] = Field(None, ge=1, description="Expected stay in days")
 
 class AdmissionCreate(AdmissionBase):
+    admission_date: PastOrToday
     patient_id: UUID
 
 class AdmissionResponse(AdmissionBase):
@@ -80,6 +90,7 @@ class DischargeBase(BaseModel):
     patient_payment: Optional[float] = Field(None, ge=0)
 
 class DischargeCreate(DischargeBase):
+    discharge_date: PastOrToday
     admission_id: UUID
 
 class DischargeResponse(DischargeBase):

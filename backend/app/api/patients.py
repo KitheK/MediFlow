@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -6,6 +8,7 @@ from uuid import UUID
 
 from app.database import get_db
 from app.models.patient import Patient, Admission, Discharge
+from app.models.resource import Bed, BedStatus
 from app.models.outcome import PatientOutcome, Readmission, SatisfactionScore
 from app.schemas.patient import (
     PatientCreate, PatientUpdate, PatientResponse,
@@ -22,6 +25,65 @@ from app.core.security import get_current_active_user
 from app.models.user import User
 
 router = APIRouter(dependencies=[Depends(area(read=CARE, change=CARE))])
+
+@contextmanager
+def one_step(db: Session):
+    try:
+        yield
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+def hold(db: Session, model, record_id: UUID):
+    db.query(model).filter(model.id == record_id).update(
+        {model.is_deleted: model.is_deleted, model.updated_at: model.updated_at},
+        synchronize_session=False
+    )
+
+def open_stays(db: Session):
+    return db.query(Admission).filter(
+        Admission.is_deleted == 0,
+        ~Admission.discharge.has(Discharge.is_deleted == 0)
+    )
+
+def refuse_if_admitted(db: Session, patient_id: UUID):
+    if open_stays(db).filter(Admission.patient_id == patient_id).first():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This patient is already admitted"
+        )
+
+def take_bed(db: Session, bed_id: UUID):
+    hold(db, Bed, bed_id)
+    bed = db.query(Bed).filter(Bed.id == bed_id, Bed.is_deleted == 0).first()
+    
+    if not bed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bed not found"
+        )
+    
+    if bed.status != BedStatus.AVAILABLE or open_stays(db).filter(Admission.bed_id == bed_id).first():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This bed is not available"
+        )
+    
+    bed.status = BedStatus.OCCUPIED
+
+def free_bed(db: Session, admission: Admission):
+    hold(db, Bed, admission.bed_id)
+    bed = db.query(Bed).filter(Bed.id == admission.bed_id).first()
+    others = open_stays(db).filter(
+        Admission.bed_id == admission.bed_id,
+        Admission.id != admission.id
+    )
+    if bed.status == BedStatus.OCCUPIED and not others.first():
+        bed.status = BedStatus.AVAILABLE
+
+def moment(day: date, clock: str) -> datetime:
+    return datetime.combine(day, datetime.strptime(clock, "%H:%M").time())
 
 @router.post("/", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 async def create_patient(
@@ -123,20 +185,22 @@ async def delete_patient(
     current_user: User = Depends(get_current_active_user)
 ):
     """Soft delete a patient"""
-    patient = db.query(Patient).filter(
-        Patient.id == patient_id,
-        Patient.is_deleted == 0
-    ).first()
+    with one_step(db):
+        hold(db, Patient, patient_id)
+        patient = db.query(Patient).filter(
+            Patient.id == patient_id,
+            Patient.is_deleted == 0
+        ).first()
     
-    if not patient:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Patient not found"
-        )
+        if not patient:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Patient not found"
+            )
     
-    patient.is_deleted = 1
-    patient.deleted_at = datetime.utcnow()
-    db.commit()
+        refuse_if_admitted(db, patient_id)
+        patient.is_deleted = 1
+        patient.deleted_at = datetime.utcnow()
 
 @router.post("/{patient_id}/admissions", response_model=AdmissionResponse, status_code=status.HTTP_201_CREATED)
 async def create_admission(
@@ -146,29 +210,35 @@ async def create_admission(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new admission for a patient"""
-    patient = db.query(Patient).filter(
-        Patient.id == patient_id,
-        Patient.is_deleted == 0
-    ).first()
+    with one_step(db):
+        hold(db, Patient, patient_id)
+        patient = db.query(Patient).filter(
+            Patient.id == patient_id,
+            Patient.is_deleted == 0
+        ).first()
     
-    if not patient:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Patient not found"
-        )
+        if not patient:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Patient not found"
+            )
     
-    if db.query(Admission).filter(Admission.admission_number == admission_data.admission_number).first():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Admission number already exists"
-        )
+        if db.query(Admission).filter(Admission.admission_number == admission_data.admission_number).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Admission number already exists"
+            )
     
-    admission_dict = admission_data.dict()
-    admission_dict["patient_id"] = patient_id
+        refuse_if_admitted(db, patient_id)
+        if admission_data.bed_id:
+            take_bed(db, admission_data.bed_id)
+        
+        admission_dict = admission_data.dict()
+        admission_dict["patient_id"] = patient_id
     
-    db_admission = Admission(**admission_dict)
-    db.add(db_admission)
-    db.commit()
+        db_admission = Admission(**admission_dict)
+        db.add(db_admission)
+    
     db.refresh(db_admission)
     
     return db_admission
@@ -206,34 +276,44 @@ async def create_discharge(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a discharge record for an admission"""
-    admission = db.query(Admission).filter(
-        Admission.id == admission_id,
-        Admission.is_deleted == 0
-    ).first()
+    with one_step(db):
+        admission = db.query(Admission).filter(
+            Admission.id == admission_id,
+            Admission.is_deleted == 0
+        ).first()
     
-    if not admission:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Admission not found"
-        )
+        if not admission:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Admission not found"
+            )
     
-    if db.query(Discharge).filter(Discharge.admission_id == admission_id).first():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Discharge record already exists for this admission"
-        )
+        hold(db, Patient, admission.patient_id)
+        if db.query(Discharge).filter(Discharge.admission_id == admission_id).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Discharge record already exists for this admission"
+            )
     
-    admission_date = datetime.combine(admission.admission_date, datetime.min.time())
-    discharge_date = datetime.combine(discharge_data.discharge_date, datetime.min.time())
-    length_of_stay = (discharge_date - admission_date).days
+        admitted_at = moment(admission.admission_date, admission.admission_time)
+        discharged_at = moment(discharge_data.discharge_date, discharge_data.discharge_time)
+        if discharged_at < admitted_at:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The discharge is before the admission"
+            )
+        length_of_stay = (discharge_data.discharge_date - admission.admission_date).days
+        
+        if admission.bed_id:
+            free_bed(db, admission)
+        
+        discharge_dict = discharge_data.dict()
+        discharge_dict["admission_id"] = admission_id
+        discharge_dict["length_of_stay"] = length_of_stay
     
-    discharge_dict = discharge_data.dict()
-    discharge_dict["admission_id"] = admission_id
-    discharge_dict["length_of_stay"] = length_of_stay
+        db_discharge = Discharge(**discharge_dict)
+        db.add(db_discharge)
     
-    db_discharge = Discharge(**discharge_dict)
-    db.add(db_discharge)
-    db.commit()
     db.refresh(db_discharge)
     
     return db_discharge
