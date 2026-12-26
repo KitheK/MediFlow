@@ -58,13 +58,15 @@ def choose(data: dict, router: dict, pulls: list[dict], running: set[str], parke
     return [iid for _, _, iid in sorted(found)][:room]
 
 
-def task_for(data: dict, iid: str, pulls: list[dict]) -> str | None:
+def task_for(data: dict, iid: str, pulls: list[dict],
+             taken: set[str] | None = None) -> str | None:
     mine = [p for p in pulls if p["issue"] == iid]
     if mine:
         return repair(mine[0])
     issue = by_id(data).get(iid)
     busy = {p["issue"] for p in pulls if not p["parked"]}
-    return "build" if issue and pick(data, issue["lane"], busy, force=iid) else None
+    return "build" if issue and pick(
+        data, issue["lane"], busy, force=iid, skip=taken) else None
 
 
 def should_give_up(runs: list[dict], iid: str) -> bool:
@@ -90,6 +92,11 @@ def read_pulls(gh, repo: str) -> list[dict]:
             "commits": sum(len(c["parents"]) < 2 for c in gh.list(f"pulls/{number}/commits")),
             "parked": any(label["name"] == "needs-you" for label in row["labels"])})
     return out
+
+
+def taken_by_people(gh, pulls: list[dict]) -> set[str]:
+    named = {m.group() for b in gh.list("branches") if (m := ID_IN_BRANCH.search(b["name"]))}
+    return named - {p["issue"] for p in pulls}
 
 
 def runs_in(gh, state: str) -> set[str]:
@@ -119,11 +126,12 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
         return 1 if wanted else 0
 
     pulls = read_pulls(gh, repo)
+    taken = taken_by_people(gh, pulls)
     running = runs_in(gh, "in_progress") | runs_in(gh, "queued")
     if wanted:
         named = TITLE_RE.match(wanted)
         iid = named.group(1) if named else None
-        if iid is None or iid in running or task_for(data, iid, pulls) is None:
+        if iid is None or iid in running or task_for(data, iid, pulls, taken) is None:
             print(f"::error::{iid or 'that'} is not an issue the builder can work on now")
             return 1
         chosen = [iid]
@@ -138,10 +146,7 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
             pull["parked"] = True
         waiting = gh.list("issues?state=open&labels=needs-you")
         parked = {m.group(1) for i in waiting if (m := TITLE_RE.match(i["title"]))}
-        open_pulls = {p["issue"] for p in pulls}
-        started = {m.group() for b in gh.list("branches")
-                   if (m := ID_IN_BRANCH.search(b["name"]))} - open_pulls
-        chosen = choose(data, router, pulls, running, parked | started,
+        chosen = choose(data, router, pulls, running, parked | taken,
                         int(env["MAX_LANES"]), left)
     print("starting:", ", ".join(chosen) or "nothing")
     for iid in chosen:
@@ -154,7 +159,7 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
 
 def start(gh, repo: str, data: dict, iid: str, base: str) -> dict[str, str]:
     pulls = read_pulls(gh, repo)
-    task = task_for(data, iid, pulls)
+    task = task_for(data, iid, pulls, taken_by_people(gh, pulls))
     if task is None:
         print(f"nothing to do for {iid}")
         return {"task": ""}

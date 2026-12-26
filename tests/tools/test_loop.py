@@ -154,6 +154,23 @@ def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():
     assert started(gh) == ["E5-1", "E1-1", "E0-3"]
 
 
+def test_a_branch_someone_already_has_is_safe_when_asked_by_hand_too():
+    gh = FakeGitHub(branches=[{"name": "issue/E1-1"}])
+    assert wake(gh, WANTED="[E1-1] Title of E1-1") == 1
+    assert started(gh) == []
+
+
+def test_a_run_that_starts_after_someone_made_a_branch_stops():
+    gh = FakeGitHub(branches=[{"name": "issue/E1-1"}])
+    assert loop.start(gh, "o/r", data(), "E1-1", "b" * 40) == {"task": ""}
+
+
+def test_a_denied_pull_request_is_fixed_although_its_branch_exists():
+    gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED, "branches": [
+        {"name": "issue/E0-1"}]})
+    assert loop.start(gh, "o/r", data(), "E0-1", "b" * 40)["task"] == "fix"
+
+
 def test_an_issue_waiting_for_kithe_is_left_alone():
     waiting = "issues?state=open&labels=needs-you"
     gh = FakeGitHub(**{waiting: [{"title": "[E5-1] Title of E5-1"}]})

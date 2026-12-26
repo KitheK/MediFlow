@@ -38,6 +38,7 @@ On Windows, write `python` where this page says `python3`.
 ## Building an issue
 
 1. Take one issue whose dependencies have all passed. Name the branch `issue/<ID>`.
+   Only Kithe may have one built earlier. Its pull request then says so and leaves `passes` false.
 2. An issue marked `size:L` needs a written plan first, in `docs/superpowers/plans/<ID>.md`.
 3. Write the failing test, watch it fail, then write the code. Never say a check passed without
    running it.
