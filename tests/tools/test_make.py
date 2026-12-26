@@ -24,8 +24,9 @@ def test_the_makefile_only_includes_the_area_files():
 @needs_make
 def test_make_test_runs_every_area():
     commands = plan("test")
-    for words in ("pytest tests/tools", "watchAll=false", "tools.check_docs"):
+    for words in ("pytest tests/tools", "tools.check_docs"):
         assert words in commands
+    assert "watchAll=false" in commands or "--recursive test" in commands
     assert re.search(r"cd backend && .*-m pytest", commands)
 
 
@@ -38,7 +39,7 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
     commands = plan("test", tmp_path)
     assert "cargo test" in commands
-    assert "watchAll" not in commands and "cd backend" not in commands
+    assert not re.search(r"watchAll|--recursive test|cd backend", commands)
 
 
 @needs_make

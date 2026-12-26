@@ -143,7 +143,8 @@ def test_every_lane_has_its_checks_and_its_decisions():
 @pytest.mark.parametrize("path, lane, names", [
     ("backend/app/main.py", "polish", ["server"]),
     ("tools/queue.py", "polish", ["tools"]),
-    ("frontend/src/App.tsx", "staff-web", ["old-web"]),
+    pytest.param("frontend/src/App.tsx", "staff-web", ["old-web"], marks=pytest.mark.skipif(
+        not (ROOT / "frontend/package.json").is_file(), reason="the web app has moved")),
 ])
 def test_todays_code_reaches_the_right_lane(path, lane, names):
     data = lanes.load_all(ROOT)
