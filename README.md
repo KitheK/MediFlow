@@ -6,7 +6,7 @@ A comprehensive, production-ready medical workflow management system with a mode
 
 ### Prerequisites
 - Python 3.13+
-- Node.js 22 or higher
+- Node.js 22 or 24. Newer versions leave out `corepack`, which the web app will need
 - `make`. On Windows, `winget install ezwinports.make` adds it. Run the `make` commands in Git Bash
 
 The database is a SQLite file that is created for you. See [Installation & Running](#installation--running).
