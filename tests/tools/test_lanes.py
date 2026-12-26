@@ -178,7 +178,7 @@ def test_the_lanes_run_at_once_and_one_failure_does_not_hide_another():
 
 def test_the_final_result_always_reports():
     assert "if: always()" in job("ci")
-    assert "needs: [plan, lane]" in job("ci")
+    assert "needs: [size, plan, lane]" in job("ci")
 
 
 def test_every_action_is_pinned():
