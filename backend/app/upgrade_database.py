@@ -43,7 +43,10 @@ def _version(connection: Connection) -> str | None:
 
 def _keep_a_copy(engine: Engine, newest: str) -> None:
     """Copy a SQLite file beside itself, never over an earlier copy."""
-    if engine.dialect.name != "sqlite" or engine.url.database in (None, "", ":memory:"):
+    if engine.dialect.name != "sqlite":
+        print("No copy was made. Only SQLite databases are copied; back up others yourself.")
+        return
+    if engine.url.database in (None, "", ":memory:"):
         return
     original = Path(engine.url.database)
     copy = original.with_name(f"{original.stem}.before-{newest}.db")
@@ -51,6 +54,8 @@ def _keep_a_copy(engine: Engine, newest: str) -> None:
     while copy.exists():
         copy = original.with_name(f"{original.stem}.before-{newest}-{number}.db")
         number += 1
+    copy.touch(mode=0o600)
+    copy.chmod(original.stat().st_mode)
     source, target = sqlite3.connect(original), sqlite3.connect(copy)
     try:
         source.backup(target)
@@ -81,7 +86,11 @@ def upgrade_database(engine: Engine) -> str:
             "If it is yours, get the newest code first."
         )
     if not version and tables and not tables >= FIRST_TABLES:
-        raise SystemExit("This doesn't look like a MediFlow database. Nothing was changed.")
+        raise SystemExit(
+            "This doesn't look like a MediFlow database. Nothing was changed. "
+            "If it is new, left over from a setup that was interrupted, and holds nothing you need, "
+            "delete it and run this again."
+        )
 
     if tables:
         _keep_a_copy(engine, newest)

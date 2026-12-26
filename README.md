@@ -106,7 +106,8 @@ venv\Scripts\python -m pip install -r requirements-dev.txt
 venv\Scripts\python -m app.upgrade_database
 ```
 It keeps your accounts and records, and saves a copy of the old database beside it first
-(`mediflow.before-<version>.db`). Running it again when nothing is new changes nothing. The server won't start
+(`mediflow.before-<version>.db`). That copy is only made for SQLite: back up PostgreSQL yourself first, with `pg_dump`.
+Running it again when nothing is new changes nothing. The server won't start
 until this is done, and says so.
 
 - API documentation: `http://localhost:8000/docs`
