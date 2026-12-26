@@ -1,0 +1,16 @@
+{
+  "name": "mediflow-contract-tools",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "check": "node check.mjs",
+    "fake": "node fake-server.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@redocly/openapi-core": "2.99.0"
+  }
+}

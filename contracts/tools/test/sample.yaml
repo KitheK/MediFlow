@@ -1,0 +1,206 @@
+openapi: 3.1.0
+info:
+  title: Meals (a sample for the tests, not a real contract)
+  version: 1.0.0
+paths:
+  /meals:
+    get:
+      operationId: list_meals
+      summary: List the meals on offer
+      x-callers:
+        roles: [patient, nurse, doctor, manager]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of meals
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Meal'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000001
+                        version: 1
+                        title: Lentil soup
+                        chef_id: null
+                        changed_at: '2026-12-26T09:30:00Z'
+                    next: 019b5a00-0000-7000-8000-000000000001
+                last_page:
+                  value:
+                    items: []
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+    post:
+      operationId: add_meal
+      summary: Add a meal
+      x-callers:
+        roles: [manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMeal'
+      responses:
+        '201':
+          description: The new meal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+              examples:
+                added:
+                  $ref: '#/components/examples/Soup'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /meals/today:
+    get:
+      operationId: show_todays_menu
+      summary: Show the menu on the screen by the door
+      x-callers:
+        public: The screen by the door has nobody signed in
+      responses:
+        '200':
+          description: The menu as plain text
+          content:
+            text/plain:
+              schema:
+                type: string
+              examples:
+                menu:
+                  value: Lentil soup
+  /meals/{meal_id}:
+    parameters:
+      - name: meal_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    get:
+      operationId: get_meal
+      summary: Open one meal
+      x-callers:
+        roles: [patient, nurse, doctor, manager]
+      responses:
+        '200':
+          description: The meal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+              examples:
+                soup:
+                  $ref: '#/components/examples/Soup'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+    patch:
+      operationId: change_meal
+      summary: Change a meal
+      x-callers:
+        roles: [manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                title:
+                  type: string
+      responses:
+        '200':
+          description: The changed meal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+              examples:
+                changed:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000001
+                    version: 2
+                    title: Tomato soup
+                    chef_id: 019b5a00-0000-7000-8000-000000000002
+                    changed_at: '2026-12-26T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+    delete:
+      operationId: remove_meal
+      summary: Take a meal off the menu
+      x-callers:
+        services: [worker]
+      responses:
+        '204':
+          description: The meal is gone
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+components:
+  schemas:
+    NewMeal:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+    Meal:
+      type: object
+      required: [id, version, title, chef_id, changed_at]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        title:
+          type: string
+        chef_id:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+  examples:
+    Soup:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000001
+        version: 1
+        title: Lentil soup
+        chef_id: null
+        changed_at: '2026-12-26T09:30:00Z'
