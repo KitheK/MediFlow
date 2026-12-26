@@ -54,9 +54,10 @@ def test_a_lane_with_two_open_pull_requests_waits():
     assert choose([pull("E0-1"), pull("E0-3")]) == ["E5-1", "E1-1"]
 
 
-def test_a_parked_pull_request_lets_the_lane_move_on():
-    pulls = [pull("E0-1", parked=True, denied=True), pull("E0-3", parked=True)]
-    assert choose(pulls)[0] == "E0-2"
+def test_a_lane_moves_on_from_a_parked_pull_request_but_never_has_three_open():
+    parked = [pull("E0-1", parked=True, denied=True)]
+    assert choose(parked)[0] == "E0-2"
+    assert "E0-2" not in choose([*parked, pull("E0-3", parked=True)])
     assert choose(parked=["E0-2"])[1:] == ["E1-1", "E0-3"]
 
 
@@ -171,6 +172,13 @@ def test_a_denied_pull_request_is_fixed_although_its_branch_exists():
     assert loop.start(gh, "o/r", data(), "E0-1", "b" * 40)["task"] == "fix"
 
 
+@pytest.mark.parametrize("today, limit, allowed", [
+    (20, "20", True), (21, "20", False), (1, "", False)])
+def test_a_run_named_by_hand_cannot_pass_the_daily_limit(today, limit, allowed):
+    gh = FakeGitHub(today=today)
+    assert loop.within_limit(gh, {"MAX_RUNS_PER_DAY": limit}) is allowed
+
+
 def test_an_issue_waiting_for_kithe_is_left_alone():
     waiting = "issues?state=open&labels=needs-you"
     gh = FakeGitHub(**{waiting: [{"title": "[E5-1] Title of E5-1"}]})
@@ -225,7 +233,8 @@ def test_a_full_lane_takes_no_new_issue_even_when_asked_by_hand():
     full = [pull("E0-1"), pull("E0-2")]
     assert loop.task_for(data(), "E0-3", full) is None
     assert loop.task_for(data(), "E1-1", full) == "build"
-    assert loop.task_for(data(), "E0-3", [pull("E0-1"), pull("E0-2", parked=True)]) == "build"
+    assert loop.task_for(data(), "E0-3", [pull("E0-1"), pull("E0-2", parked=True)]) is None
+    assert loop.task_for(data(), "E0-3", [pull("E0-2", parked=True)]) == "build"
 
 
 @pytest.mark.parametrize("fields", [
@@ -253,6 +262,12 @@ def test_the_builder_that_runs_ai_can_only_read():
     agent = job("agent")
     assert "CLAUDE_CODE_OAUTH_TOKEN" in agent and ": write" not in agent
     assert "BUILDER_APP_PRIVATE_KEY" not in agent
+
+
+def test_the_run_checks_the_limit_and_fetches_the_exact_commit_it_works_on():
+    assert "MAX_RUNS_PER_DAY" in job("start")
+    agent = job("agent")
+    assert agent.index('git fetch --quiet origin "$PARENT"') < agent.index("git switch")
 
 
 def test_the_builder_s_rules_are_copied_from_main_before_the_pull_request_is_opened():

@@ -41,8 +41,7 @@ def choose(data: dict, router: dict, pulls: list[dict], running: set[str], parke
            lanes: int, left: int) -> list[str]:
     index = by_id(data)
     working = {index[i]["lane"] for i in running if i in index}
-    busy = {p["issue"] for p in pulls if not p["parked"]}
-    skip = parked | running | {p["issue"] for p in pulls if p["parked"]}
+    busy = {p["issue"] for p in pulls}
     found = []
     for lane in router["lanes"]:
         if lane in working:
@@ -52,7 +51,8 @@ def choose(data: dict, router: dict, pulls: list[dict], running: set[str], parke
                    for p in mine if (task := repair(p))]
         if repairs:
             found.append(min(repairs))
-        elif iid := pick(data, lane, busy, router["wip_per_lane"], skip=skip):
+        elif iid := pick(data, lane, busy, router["wip_per_lane"],
+                         skip=parked | running):
             found.append((2, -index[iid]["priority"], iid))
     room = max(0, min(lanes - len(working), left))
     return [iid for _, _, iid in sorted(found)][:room]
@@ -64,7 +64,7 @@ def task_for(data: dict, iid: str, pulls: list[dict],
     if mine:
         return repair(mine[0])
     issue = by_id(data).get(iid)
-    busy = {p["issue"] for p in pulls if not p["parked"]}
+    busy = {p["issue"] for p in pulls}
     return "build" if issue and pick(
         data, issue["lane"], busy, force=iid, skip=taken) else None
 
@@ -109,6 +109,10 @@ def runs_left(gh, env) -> int:
     today = datetime.now(UTC).date().isoformat()
     path = f"{RUNS}?event=workflow_dispatch&created=%3E%3D{today}&per_page=1"
     return int(env["MAX_RUNS_PER_DAY"]) - gh.run("GET", path)["total_count"]
+
+
+def within_limit(gh, env) -> bool:
+    return env.get("MAX_RUNS_PER_DAY", "").isdecimal() and runs_left(gh, env) >= 0
 
 
 def wake(gh, repo: str, data: dict, router: dict, env) -> int:
@@ -212,6 +216,8 @@ def main() -> int:
     if not re.fullmatch(r"E\d+-\d+", iid):
         raise SystemExit("ISSUE must look like E2-3")
     if step == "start":
+        if not within_limit(gh, env):
+            raise SystemExit("today's run limit is passed, or MAX_RUNS_PER_DAY is not set")
         base = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, check=True,
                               text=True).stdout.strip()
         with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:

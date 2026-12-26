@@ -58,6 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       checks: read
       contents: read
       issues: read
@@ -75,6 +76,7 @@ jobs:
       - id: start
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_RUNS_PER_DAY: ${{ vars.MAX_RUNS_PER_DAY }}
         run: python3 -m tools.loop start
 
   agent:
@@ -119,6 +121,7 @@ jobs:
           cp tools/build-prompt.md "$RUNNER_TEMP/prompt.md"
           git config user.name mediflow-builder
           git config user.email mediflow-builder@users.noreply.github.com
+          git fetch --quiet origin "$PARENT"
           git switch --quiet --create "issue/$ISSUE" "$PARENT"
           if [ "$TASK" = merge ]; then git merge --no-edit "$BASE" || true; fi
 
