@@ -74,7 +74,7 @@ export function stopFakeServer() {
   };
 }
 
-export function startFakeServer({ role = 'admin', failing = [] as string[] } = {}) {
+export function startFakeServer({ role = 'admin', failing = [] as string[], hanging = [] as string[] } = {}) {
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const reply = (status: number, data: unknown) => {
       const response = { status, data, statusText: '', headers: new AxiosHeaders(), config };
@@ -87,6 +87,7 @@ export function startFakeServer({ role = 'admin', failing = [] as string[] } = {
         ? reply(200, { access_token: TOKEN, token_type: 'bearer', expires_in: 1800 })
         : reply(401, { detail: REFUSED });
     }
+    if (hanging.includes(config.url!)) return new Promise(() => {});
     if (failing.includes(config.url!)) return reply(500, 'Internal Server Error');
     if (config.headers.Authorization !== `Bearer ${TOKEN}`) return reply(401, { detail: 'Not authenticated' });
     const data = replyFor(config.url!, role);

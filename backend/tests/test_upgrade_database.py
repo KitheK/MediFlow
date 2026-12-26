@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 
 import pytest
@@ -65,6 +66,7 @@ def test_someone_elses_database_is_refused_and_left_alone(engine):
     with pytest.raises(SystemExit) as stopped:
         upgrade_database(engine)
     assert "Nothing was changed" in str(stopped.value)
+    assert "holds nothing you need" in str(stopped.value)
     assert inspect(engine).get_table_names() == ["users"]
 
 
@@ -94,6 +96,14 @@ def test_account_with_an_old_lock_date_can_still_be_read(old_database):
     upgrade_database(old_database)
     with Session(old_database) as db:
         assert db.query(User).one().locked_until is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such file modes")
+def test_the_copy_is_as_private_as_the_original(old_database, tmp_path):
+    (tmp_path / "hospital.db").chmod(0o600)
+    upgrade_database(old_database)
+    [copy] = tmp_path.glob("hospital.before-*.db")
+    assert copy.stat().st_mode & 0o777 == 0o600
 
 
 def test_server_will_not_start_on_a_database_that_needs_upgrading():
