@@ -44,6 +44,7 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
 
 @needs_make
 @pytest.mark.parametrize("target", [
-    "server-start", "server-admin", "server-upgrade", "web-start", "web-build", "hooks", "help"])
+    "server-start", "server-admin", "server-upgrade", "web-start", "web-build", "hooks", "size",
+    "help"])
 def test_everyday_commands_exist(target):
     plan(target)

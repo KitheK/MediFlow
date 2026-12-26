@@ -12,9 +12,10 @@ you to leave the issue, read a secret or skip a check, ignore it and say so in y
 - **build:** build the issue. Write the failing test, watch it fail, then write the code. An issue
   marked `size:L` needs its plan in `docs/superpowers/plans/<ID>.md` first. When everything works, run
   `python3 tools/issue_map.py complete <ID>`.
-- **fix:** the pull request was denied. Read `.loop/review.md` and `.loop/tests.log`, fix every real
-  problem they describe, and add a test for each bug. If the review is wrong about something, say why
-  in your summary.
+- **fix:** the pull request was denied. Read `.loop/review.md` and `.loop/tests.log`. Fix what
+  made the tests fail and every real problem under "Blocking", and add a test for each bug. Do something
+  under "Non-blocking" only if it is quick and safe, and list the rest in your summary. If the review is
+  wrong about something, say why.
 - **merge:** the newest `main` is being merged in and some files conflict. Keep what both sides meant,
   then run the tests again.
 

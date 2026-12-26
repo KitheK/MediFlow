@@ -144,7 +144,7 @@ def test_an_issue_may_mark_itself_as_finished_but_no_other(work):
     data["issues"][1] |= {"status": "done", "passes": True}
     work.write_map(data)
     pack(work)
-    assert send(work)[1] == 1
+    assert send(work)[1] == 1 and remote(work) == []
 
 
 @pytest.mark.parametrize("name", [
@@ -162,13 +162,13 @@ def test_the_loop_s_own_rules_are_out_of_reach_even_if_the_issue_lists_them(work
 
 def test_no_change_is_a_failure(work):
     pack(work)
-    assert send(work)[1] == 1
+    assert send(work)[1] == 1 and remote(work) == []
 
 
 def test_a_leftover_conflict_marker_is_refused(work):
     work.write("app/E0-1/new.py", "<<<<<<< HEAD\nx = 1\n=======\nx = 2\n>>>>>>> main\n")
     pack(work)
-    assert send(work)[1] == 1
+    assert send(work)[1] == 1 and remote(work) == []
 
 
 def test_a_fix_goes_on_top_of_the_pull_request_and_opens_no_second_one(work):
@@ -218,7 +218,7 @@ def test_a_repair_that_never_took_in_main_is_refused(work):
     pack(work)
     send(work)
     first = work.git("ls-remote", "origin", "refs/heads/issue/E0-1").split()[0]
-    assert send(work, "merge", first)[1] == 1
+    assert send(work, "merge", first)[1] == 1 and remote(work) == [first]
 
 
 def test_a_question_goes_to_kithe_and_nothing_is_pushed(work):

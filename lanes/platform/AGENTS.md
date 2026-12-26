@@ -65,7 +65,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the new branch is deleted, or the loop would take it for someone's work and skip the issue. A push or a delete goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
-- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
+- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 
 ## Building
 
