@@ -1,0 +1,48 @@
+{
+  "checks": [
+    {
+      "name": "map",
+      "when": [
+        "issue_map.json",
+        "router.json",
+        "lanes/**"
+      ],
+      "needs": [
+        "python"
+      ],
+      "run": "make map-check"
+    },
+    {
+      "name": "tools",
+      "when": [
+        "tools/**",
+        "tests/tools/**",
+        "make/**",
+        "Makefile",
+        ".github/**",
+        "lanes/**",
+        "router.json",
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".gitignore"
+      ],
+      "needs": [
+        "python"
+      ],
+      "run": "make tools-test"
+    },
+    {
+      "name": "server",
+      "when": [
+        "backend/**",
+        "legacy/python-api/**",
+        "make/server.mk"
+      ],
+      "exists": "make/server.mk",
+      "needs": [
+        "python"
+      ],
+      "run": "make server-test"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+# Setting up the Cursor review
+
+Cursor reviews every pull request into `main`, whoever opens it. It either approves or asks for
+changes, and it sets a status called `cursor-review`. If Cursor approves, no other review is needed
+and Kithe merges. Nothing here merges on its own.
+
+Only Kithe can do the steps below. Never paste the key into a chat, an issue or a file.
+
+## 1. Get a Cursor key
+
+Cursor's dashboard now belongs to Grok Build, so some pages carry that name. The key still works
+with the Cursor program that the review uses.
+
+1. Open <https://grok.com/dashboard/api-keys> and sign in with your Cursor account. The older
+   address is <https://cursor.com/dashboard/api>.
+2. Pick the **User** tab, then **New API Key**. A Team key does not work here.
+3. Name it `mediflow-review` and choose when it expires. 180 days is what Cursor suggests.
+4. Under **Permissions**, choose **Sign in to the Grok Build CLI and SDK**. It needs nothing else.
+5. Copy the key from the window that appears. It is shown only once, and the shortened version in
+   the list does not work.
+
+Each review uses some of your Cursor plan's allowance, or credit if the plan has run out. If the
+account allows paying for extra use, set a limit on it in the dashboard's billing pages.
+
+## 2. Give the key to GitHub
+
+1. In the repository, open **Settings > Environments > New environment** and name it
+   `cursor-review`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `main`.
+   This is what stops a workflow on another branch from reading the key.
+3. Leave **Required reviewers** off, or every review will wait for a click.
+4. Under **Environment secrets**, add `CURSOR_API_KEY` and paste the key there.
+
+Don't also add it under **Secrets and variables > Actions**, where every branch could use it.
+
+To choose a model, add an environment variable called `CURSOR_MODEL`. Without it, Cursor uses the
+account's default.
+
+## 3. Let the review approve
+
+Open **Settings > Actions > General > Workflow permissions**, tick **Allow GitHub Actions to create
+and approve pull requests** and save. Leave the choice above it on read-only.
+
+Without this, GitHub refuses the approval. The review then appears as a comment and `cursor-review`
+fails.
+
+## 4. Try it
+
+The workflow runs from `main`, so it starts with the first pull request opened or updated after it
+is merged. For one that is already open, go to **Actions > Cursor review > Run workflow** and enter
+its number.
+
+Try one clean pull request and one with a deliberate bug. The first should be approved and the
+second should get a request for changes.
+
+## 5. Make it required
+
+Do this only after step 4 has worked, because it blocks every pull request that has no review.
+
+1. Open **Settings > Rules > Rulesets > New branch ruleset**, set it to **Active** and target the
+   default branch.
+2. Tick **Require a pull request before merging** and leave the required approvals at 0. The status
+   does the job, and GitHub may not count an approval from a workflow.
+3. Tick **Require status checks to pass** and add `cursor-review`.
+
+A new commit has no status until Cursor has reviewed it, so an old approval never carries over.
+
+## What the status means
+
+| `cursor-review` | Meaning | What to do |
+| --- | --- | --- |
+| Pending | Cursor is reading, or the pull request comes from a stranger's copy | Wait, or read the change and then run the workflow by hand |
+| Success | Approved | Merge |
+| Failure | Changes requested | Fix and push. The review runs again |
+| Error | The review did not finish, or GitHub refused it | Open the run log, then run the workflow by hand |
+
+Draft pull requests are reviewed once they are marked ready.
+
+## Replacing the key
+
+Make a new key as in step 1, save it over `CURSOR_API_KEY`, then delete the old one in the
+dashboard. Do this before it expires, and at once if it may have leaked.

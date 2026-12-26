@@ -1,14 +1,3 @@
-#!/usr/bin/env python3
-"""Issue map: check it, list what is ready, and mark an issue as passing.
-
-Taken from Medici, with lanes and the project router added. Rules kept here (see AGENTS.md):
-  * Agents may set `status`. Only `complete` may set `passes`.
-  * `complete` runs the acceptance lines that start with "$ " and refuses if one fails, or if a
-    test command ran no tests.
-  * An issue is ready only when everything it depends on is done and has passed.
-  * Two issues that could run at the same time may never be able to change the same file.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,7 +21,7 @@ REQUIRED = [
     "acceptance", "replaces", "status", "passes", "notes", "router", "priority",
 ]
 ID_RE = re.compile(r"^E\d+-\d+$")
-COMMAND_PREFIX = "$ "  # acceptance lines starting with this are run; the rest are for a reviewer
+COMMAND_PREFIX = "$ "
 
 
 def load(path: Path) -> dict:
@@ -47,8 +36,6 @@ def save(path: Path, data: dict) -> None:
 def by_id(data: dict) -> dict[str, dict]:
     return {i["id"]: i for i in data["issues"]}
 
-
-# --- file patterns: `**` is any number of folders, `*` is any part of one name ---------------
 
 def glob_to_regex(pattern: str) -> re.Pattern:
     out, i = "", 0
@@ -69,13 +56,11 @@ def glob_to_regex(pattern: str) -> re.Pattern:
 
 
 def covers(wide: str, narrow: str) -> bool:
-    """True when every file that matches `narrow` also matches `wide`."""
     sample = narrow.replace("**", "\0/\0").replace("*", "\0")
     return wide == narrow or bool(glob_to_regex(wide).fullmatch(sample))
 
 
 def overlap(one: str, other: str) -> bool:
-    """True when some file name could match both patterns."""
     return _meet(one.split("/"), other.split("/"), "**", _names_meet)
 
 
@@ -93,15 +78,12 @@ def _meet(one: list[str], other: list[str], any_run: str, same) -> bool:
     return same(one[0], other[0]) and _meet(one[1:], other[1:], any_run, same)
 
 
-# --- validation -------------------------------------------------------------------------------
-
 def validate(data: dict, router: dict) -> list[str]:
-    """Return a list of problems; empty means the map is valid."""
     issues = data.get("issues", [])
     problems = [f"{i.get('id', '<missing id>')}: missing field '{key}'"
                 for i in issues for key in REQUIRED if key not in i]
     if problems:
-        return problems  # nothing below can be trusted until every field is there
+        return problems
 
     seen: set[str] = set()
     replaced: dict[int, str] = {}
@@ -188,7 +170,6 @@ def find_cycle(issues: list[dict]) -> list[str] | None:
 
 
 def clashes(data: dict) -> list[str]:
-    """Pairs that could be worked on at the same time and could change the same file."""
     index = by_id(data)
     needs: dict[str, set[str]] = {}
 
@@ -211,21 +192,16 @@ def clashes(data: dict) -> list[str]:
     return problems
 
 
-# --- what is ready ----------------------------------------------------------------------------
-
 def passed(issue: dict) -> bool:
     return issue["status"] == "done" and issue["passes"] is True
 
 
 def ready(data: dict) -> list[dict]:
-    """Issues still to do whose dependencies have all passed, highest priority first."""
     index = by_id(data)
     found = [i for i in data["issues"]
              if i["status"] == "todo" and all(passed(index[d]) for d in i["depends_on"])]
     return sorted(found, key=lambda i: -i["priority"])
 
-
-# --- complete ---------------------------------------------------------------------------------
 
 def command_checks(issue: dict) -> list[list[str]]:
     return [shlex.split(line[len(COMMAND_PREFIX):]) for line in issue["acceptance"]
@@ -233,10 +209,8 @@ def command_checks(issue: dict) -> list[list[str]]:
 
 
 def runnable(argv: list[str]) -> list[str] | None:
-    """The command as this computer runs it, or None when the program is not installed."""
     if argv[0] in {"python", "python3"}:
         return [sys.executable, *argv[1:]]
-    # On Windows pnpm is pnpm.cmd, which subprocess does not find by its bare name.
     program = shutil.which(argv[0])
     return [program, *argv[1:]] if program else None
 
@@ -246,7 +220,6 @@ def is_test_command(argv: list[str]) -> bool:
 
 
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")
-# cargo, pytest, vitest, jest and Playwright say "12 passed"; Node's own runner says "# pass 12".
 COUNT = re.compile(r"\b(\d+) pass(?:ed|ing)\b|(?:#|ℹ) pass (\d+)")
 
 
@@ -255,7 +228,6 @@ def tests_that_ran(output: str) -> int:
 
 
 def run(argv: list[str], cwd: Path) -> tuple[int, str]:
-    """Run a command, showing its output as it comes, and return its exit code and output."""
     lines = []
     with subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8", errors="replace") as process:
@@ -309,15 +281,14 @@ def complete(path: Path, issue_id: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description="Check the issue map, list what is ready, or finish an issue.")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("validate", help="check the map against itself and router.json")
     sub.add_parser("ready", help="list every issue that can start now")
     c = sub.add_parser("complete", help="run an issue's checks and mark it as passing")
     c.add_argument("issue_id")
     args = p.parse_args(argv)
-    # A Windows terminal may not have every character that a test runner prints.
     sys.stdout.reconfigure(errors="replace")
 
     if args.cmd == "complete":

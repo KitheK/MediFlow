@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "pass-code",
+      "when": [
+        "crates/pass-code/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p pass-code"
+    },
+    {
+      "name": "careview",
+      "when": [
+        "crates/careview/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p careview"
+    },
+    {
+      "name": "pass",
+      "when": [
+        "services/pass/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p pass"
+    }
+  ]
+}

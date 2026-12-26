@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "name": "seed",
+      "when": [
+        "bench/seed/**",
+        "make/bench.mk"
+      ],
+      "exists": "make/bench.mk",
+      "run": "make seed-check"
+    },
+    {
+      "name": "speed",
+      "when": [
+        "bench/load/**",
+        "bench/results/**",
+        "make/load.mk"
+      ],
+      "exists": "make/load.mk",
+      "heavy": true,
+      "run": "make bench"
+    },
+    {
+      "name": "failure",
+      "when": [
+        "tests/failure/**",
+        "make/failure.mk"
+      ],
+      "exists": "make/failure.mk",
+      "heavy": true,
+      "run": "make failure-drill"
+    },
+    {
+      "name": "security",
+      "when": [
+        "tests/security/**",
+        "make/security.mk"
+      ],
+      "exists": "make/security.mk",
+      "run": "make security-test"
+    }
+  ]
+}

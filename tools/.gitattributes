@@ -1,2 +1,1 @@
-# Git runs these with bash, which cannot read Windows line ends.
 hooks/* text eol=lf

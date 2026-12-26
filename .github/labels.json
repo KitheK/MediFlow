@@ -105,6 +105,11 @@
     "description": "Only Kithe can do this"
   },
   {
+    "name": "author:Kithe",
+    "color": "5319e7",
+    "description": "Kithe's work, whoever opened the pull request"
+  },
+  {
     "name": "read-closely",
     "color": "b60205",
     "description": "Kithe reads the changes before merging"

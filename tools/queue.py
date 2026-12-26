@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-"""Queue: choose the next issue for one lane.
-
-An issue can be picked when it is ready, belongs to the lane, has no open pull request, and is
-built by the loop (not by Kithe, and not `session-only`). The highest priority goes first. A lane
-that already has `wip_per_lane` open pull requests (router.json) gets nothing.
-
-Usage:
-  python -m tools.queue pick --lane visits [--busy E5-2,E3-3] [--issue E5-3]
---busy lists every issue with an open pull request, in any lane. Prints the issue's ID, or nothing
-(exit 1) when the lane has no work.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -21,7 +8,6 @@ from tools.issue_map import DEFAULT_MAP, DEFAULT_ROUTER, by_id, load, ready
 
 def pick(data: dict, lane: str, busy: set[str] | None = None, wip: int = 2,
          force: str | None = None) -> str | None:
-    """Return the ID this lane should take, or None. `force` names one issue, if it is ready."""
     busy = busy or set()
     index = by_id(data)
     if sum(1 for iid in busy if iid in index and index[iid]["lane"] == lane) >= wip:
@@ -35,8 +21,7 @@ def pick(data: dict, lane: str, busy: set[str] | None = None, wip: int = 2,
 
 def main(argv: list[str] | None = None) -> int:
     router = load(DEFAULT_ROUTER)
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Choose the next issue for one lane.")
     s = p.add_subparsers(dest="cmd", required=True).add_parser("pick")
     s.add_argument("--lane", required=True, choices=sorted(router["lanes"]))
     s.add_argument("--busy", default="", help="IDs with an open pull request, comma-separated")

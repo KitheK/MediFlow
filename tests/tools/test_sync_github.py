@@ -10,8 +10,6 @@ from tools import sync_github as sg
 
 
 class FakeGitHub:
-    """Holds issues and labels in memory, and answers like GitHub does."""
-
     def __init__(self, issues=(), labels=()):
         self.issues = [self.shape(**i) for i in issues]
         self.labels = list(labels)
@@ -54,7 +52,6 @@ class FakeGitHub:
 
 
 def like_mediflow():
-    """GitHub as it stands: 24 issues, 4 of them closed, and 5 pull requests."""
     return FakeGitHub(
         [{"number": n, "title": f"Old {n}", "state": "closed" if n < 5 else "open"}
          for n in range(1, 25)]
@@ -145,7 +142,6 @@ def test_a_replaced_issue_that_is_missing_or_a_pull_request_stops_the_sync():
 
 
 def test_a_stranger_cannot_plant_an_issue_for_the_sync_to_adopt():
-    """The repository is public, so anyone can open an issue with any title."""
     gh = FakeGitHub([{"number": 1, "title": "[E0-1] mine", "user": "stranger",
                       "body": "<!-- mediflow-issue-id: E0-1 -->", "author_association": "NONE"}])
     sg.sync(gh, mapof(issue("E0-1")))

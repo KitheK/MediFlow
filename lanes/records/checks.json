@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "patients",
+      "when": [
+        "crates/patients/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p patients"
+    },
+    {
+      "name": "medicines",
+      "when": [
+        "crates/medicines/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p medicines"
+    },
+    {
+      "name": "findings",
+      "when": [
+        "crates/findings/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p findings"
+    }
+  ]
+}

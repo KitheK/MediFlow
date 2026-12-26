@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Choose the lanes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -m tools.lanes validate
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python3 -m tools.lanes plan --base HEAD^1
+          else
+            python3 -m tools.lanes plan --everything
+          fi
+
+  lane:
+    name: ${{ matrix.job.name }}
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    runs-on: ${{ matrix.job.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: matrix.job.python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: "**/requirements*.txt"
+      - if: matrix.job.node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('frontend/package-lock.json') != '' && 'npm' || '' }}
+          cache-dependency-path: frontend/package-lock.json
+      - if: matrix.job.node && hashFiles('pnpm-lock.yaml') != ''
+        run: corepack enable
+      - env:
+          LANE: ${{ matrix.job.lane }}
+          CHECKS: ${{ join(matrix.job.checks, ' ') }}
+        run: python3 -m tools.lanes run "$LANE" $CHECKS
+
+  ci:
+    if: always()
+    needs: [plan, lane]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          JOBS: ${{ needs.plan.outputs.jobs }}
+          LANE: ${{ needs.lane.result }}
+        run: |
+          echo "plan: $PLAN, lanes: $LANE"
+          test "$PLAN" = success
+          test "$LANE" = success || { test "$LANE" = skipped && test "$JOBS" = '[]'; }

@@ -57,7 +57,6 @@ def test_the_hook_adds_the_line_once(repo):
 
 
 def test_the_hook_keeps_unix_line_ends_everywhere():
-    """Windows would otherwise check it out in a form that git can't run."""
     found = subprocess.run(["git", "check-attr", "eol", "--", "tools/hooks/commit-msg"],
                            cwd=HOOKS.parents[1], capture_output=True, text=True).stdout
     assert found.strip().endswith("eol: lf")

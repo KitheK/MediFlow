@@ -45,6 +45,5 @@ def test_a_named_issue_must_still_be_ready():
 
 def test_the_command_prints_the_choice_and_reads_the_limit_from_the_router(capsys):
     assert im.load(im.DEFAULT_ROUTER)["wip_per_lane"] == 2
-    # Two open pull requests fill the lane, whatever state the real map is in.
     assert q.main(["pick", "--lane", "polish", "--busy", "E0-4,E0-5"]) == 1
     assert capsys.readouterr().out == ""

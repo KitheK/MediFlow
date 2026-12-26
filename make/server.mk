@@ -1,4 +1,3 @@
-# The Python server
 SERVER := backend
 
 ifneq ($(wildcard $(SERVER)/requirements.txt),)
@@ -8,7 +7,6 @@ SERVER_VENV := $(VENVS)/server
 SERVER_PY := "$(SERVER_VENV)/$(VENV_BIN)/python"
 SERVER_READY := .venv/server.ready
 
-# Runs again only when the list of packages changes
 $(SERVER_READY): $(SERVER)/requirements.txt $(SERVER)/requirements-dev.txt
 	$(PY) -m venv "$(SERVER_VENV)"
 	$(SERVER_PY) -m pip install --quiet -r $(SERVER)/requirements-dev.txt

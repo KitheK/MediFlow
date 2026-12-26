@@ -70,6 +70,7 @@
       "files_allowed": [
         ".github/workflows/build.yml",
         ".github/workflows/review.yml",
+        ".github/workflows/label.yml",
         ".github/workflows/scope.yml",
         ".github/workflows/claude-review.yml",
         ".github/actions/**",
@@ -79,21 +80,33 @@
         ".github/workflows/ci.yml",
         ".github/workflows/tests.yml",
         "tools/**",
-        "tests/tools/**"
+        "tests/tools/**",
+        "lanes/**",
+        "make/**",
+        "Makefile",
+        ".gitignore",
+        "AGENTS.md",
+        "router.json",
+        "README.md",
+        ".github/labels.json"
       ],
-      "what": "Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: one job named ci that always runs and calls make test, so a new area is tested without a workflow edit.",
+      "what": "Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: each lane has its own checks in lanes/<lane>, chosen by code from the changed files and run at the same time. Tests that cross lanes are a separate set. One job named ci always reports the result.",
       "acceptance": [
         "$ python3 -m pytest tests/tools -q",
         "A pull request with a planted bug is denied, and a clean one is approved, by Cursor",
         "A review that did not run counts as a failure",
         "A lane fixes its own denied pull request before it takes a new issue",
         "Text from issues and pull requests is treated as data, never as instructions",
-        "The ci job always reports, names no folder, and has Rust, pnpm, Docker and PostgreSQL 18 ready",
+        "Every lane has its own checks, and a change to one lane does not run another lane's",
+        "Tests that cross lanes run when a shared file changes, or when two lanes change together",
+        "The same change always gives the same CI jobs, and no AI or secret takes part",
+        "The ci job always reports, and a changed file that no check covers runs everything",
         "cursor-review is a commit status, set by a job that always runs, so a skipped review can never look like a pass",
         "Cursor reviews every pull request, including the ones Kithe opens",
         "The review rules and the scope tools are read from main, not from the pull request",
         "Pull requests open ready for review, not as drafts",
-        "A denial starts the fixer within two minutes"
+        "A denial starts the fixer within two minutes",
+        "Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it"
       ],
       "replaces": null,
       "status": "todo",
@@ -101,7 +114,8 @@
       "notes": "",
       "router": [
         "workflows",
-        "tools"
+        "tools",
+        "readme"
       ],
       "priority": 99
     },
@@ -571,9 +585,10 @@
       ],
       "files_allowed": [
         ".github/workflows/ci.yml",
-        "make/ci.mk"
+        "make/ci.mk",
+        "lanes/*/checks.json"
       ],
-      "what": "Format, lint, tests with PostgreSQL, dependency and licence checks. Only the parts a pull request touches are run.",
+      "what": "Format, lint, tests with PostgreSQL, dependency and licence checks. Add them to the checks that E0-2 gave each lane, so only the parts a pull request touches are run.",
       "acceptance": [
         "$ make ci",
         "A change to one crate does not run the mobile or web jobs",
@@ -585,7 +600,8 @@
       "passes": false,
       "notes": "",
       "router": [
-        "workflows"
+        "workflows",
+        "tools"
       ],
       "priority": 22
     },

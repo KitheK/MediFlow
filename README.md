@@ -259,9 +259,9 @@ npm test
 ```
 
 ### Checks on Pull Requests
-Every pull request runs both test suites and the web build (`.github/workflows/tests.yml`), and Claude leaves a
-review on it (`.github/workflows/claude-review.yml`). The review needs a key in the repository's Actions secrets;
-the top of that file lists which.
+Each part of the project belongs to a lane, and each lane has its own checks. A pull request runs the checks of
+every lane it touches, all at once, plus shared tests when lanes meet. [The lanes folder](lanes/) holds them.
+Cursor then reviews the change: see [Setting up the Cursor review](docs/github-setup.md).
 
 ### Development Scripts
 ```bash

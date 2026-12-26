@@ -1,0 +1,44 @@
+# Platform: decisions
+
+The Rust base, gateway, cache, containers, backups, releases, safety documents and the GitHub workflows.
+
+`make lane L=platform` runs these checks on your computer. [checks.json](checks.json) lists them.
+
+## How CI chooses what to run
+
+- `tools/lanes.py` compares the changed files with the patterns in each lane's `checks.json`. The same change always gives the same jobs. No AI and no secret takes part.
+- Every lane that a change touches gets its own job, and they all run at once. One failure doesn't stop the others, so a pull request shows everything that is wrong.
+- `when` lists the files a check is responsible for. `also` lists other files that should start it. Only `when` counts as covering a file, so a wide test can't hide a missing focused one.
+- `across` starts a check when a change touches those files in two or more lanes. `exists` holds a check back until its command has been built. `heavy` keeps slow drills out of the full run.
+- A changed file that no check covers starts every check except the heavy ones. Slow is safer than untested.
+- `python -m tools.lanes validate` fails if any path in `router.json` has no check.
+- A push to `main` runs everything except the heavy drills. It catches two changes that pass alone and fail together.
+- The merge rule needs only the job called `ci`. It always reports, and it fails if a lane failed, was cancelled or never started.
+
+## The Cursor review
+
+- The review is separate from CI. It starts with `pull_request_target`, so its workflow, rules and tools come from `main` and a pull request can't change how it is judged.
+- The job that has the key can't write to GitHub, and the job that writes never has the key. Nothing from the pull request is run.
+- Links and rule files are removed from the copy Cursor reads. A link could lead outside the copy, and Cursor would obey a rule file. Changes to them still show in the diff.
+- A review that didn't finish is an error, never a pass. So is one whose first line isn't exactly the verdict.
+- A review of an older commit never approves a newer one.
+- `@` is broken up in the posted review, because it may repeat text that would notify strangers. The review is cut at 60,000 characters, since GitHub refuses more than 65,536.
+- Pull requests from strangers' copies wait until Kithe starts the review, because each one costs money.
+
+## Labels on pull requests
+
+- `tools/labels.py` gives a pull request the label of every lane whose files it changes. It works again after each push and takes away lane labels that no longer fit. Labels that people add stay.
+- The file list comes from `router.json`, and the closest match wins, so `make/rust.mk` is Platform although Polish owns `make/`. `issue_map.json` counts only when nothing else changed, because every finished issue edits it.
+- GitHub never lets the author of a pull request be changed. `author:Kithe` and the assignee show whose work it is, even when the builder app opened it. A pull request from a stranger's copy gets neither.
+- This is a workflow of its own because it needs to write. It runs from `main` and never runs the pull request's code, so the CI jobs can stay read-only.
+
+## Pinned versions
+
+- Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.
+- The Cursor program is pinned to 2026.12.23-045d656 by its published checksum.
+
+## Building
+
+- Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
+- Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
+- Until the cache is built, its stub reads the database every time.

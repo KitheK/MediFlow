@@ -1,4 +1,3 @@
-# The web app
 WEB := frontend
 
 ifneq ($(wildcard $(WEB)/package.json),)
@@ -6,7 +5,6 @@ ifneq ($(wildcard $(WEB)/package.json),)
 
 WEB_READY := $(WEB)/node_modules/.package-lock.json
 
-# Runs again only when the list of packages changes
 $(WEB_READY): $(WEB)/package-lock.json
 	cd $(WEB) && npm ci
 	touch $@

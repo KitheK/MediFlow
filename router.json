@@ -603,6 +603,7 @@
         "Makefile",
         "make/**",
         "tools/**",
+        "lanes/**",
         "tests/tools/**",
         ".github/labels.json",
         "docs/superpowers/plans/**",

@@ -1,0 +1,114 @@
+{
+  "checks": [
+    {
+      "name": "appointments",
+      "when": [
+        "apps/web/src/patient/appointments/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/appointments/ --passWithNoTests"
+    },
+    {
+      "name": "checkin",
+      "when": [
+        "apps/web/src/patient/checkin/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/checkin/ --passWithNoTests"
+    },
+    {
+      "name": "decisions",
+      "when": [
+        "apps/web/src/patient/decisions/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/decisions/ --passWithNoTests"
+    },
+    {
+      "name": "details",
+      "when": [
+        "apps/web/src/patient/details/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/details/ --passWithNoTests"
+    },
+    {
+      "name": "frame",
+      "when": [
+        "apps/web/src/patient/frame/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/frame/ --passWithNoTests"
+    },
+    {
+      "name": "home",
+      "when": [
+        "apps/web/src/patient/home/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/home/ --passWithNoTests"
+    },
+    {
+      "name": "join",
+      "when": [
+        "apps/web/src/patient/join/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/join/ --passWithNoTests"
+    },
+    {
+      "name": "pass",
+      "when": [
+        "apps/web/src/patient/pass/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/pass/ --passWithNoTests"
+    },
+    {
+      "name": "record",
+      "when": [
+        "apps/web/src/patient/record/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/patient/record/ --passWithNoTests"
+    },
+    {
+      "name": "install",
+      "when": [
+        "apps/web/src/pwa/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/pwa/ --passWithNoTests"
+    }
+  ]
+}

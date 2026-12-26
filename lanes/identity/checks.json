@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "name": "access",
+      "when": [
+        "crates/access/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p access"
+    },
+    {
+      "name": "accounts",
+      "when": [
+        "crates/accounts/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p accounts"
+    },
+    {
+      "name": "keycloak",
+      "when": [
+        "infra/keycloak/**",
+        "make/keycloak.mk"
+      ],
+      "exists": "make/keycloak.mk",
+      "run": "make keycloak-test"
+    }
+  ]
+}

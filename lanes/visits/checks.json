@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "scheduling",
+      "when": [
+        "crates/scheduling/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p scheduling"
+    },
+    {
+      "name": "decisions",
+      "when": [
+        "crates/decisions/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p decisions"
+    },
+    {
+      "name": "worklist",
+      "when": [
+        "crates/worklist/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p worklist"
+    }
+  ]
+}
