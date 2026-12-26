@@ -1,6 +1,6 @@
 import asyncio
 from datetime import date, timedelta
-from threading import Thread
+from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import pytest
@@ -350,12 +350,18 @@ def at_the_same_moment(first, second):
         finally:
             db.close()
 
-    waiting = Thread(target=run, args=("second", second, SessionLocal()))
-    db = SessionLocal()
+    db, other_db = SessionLocal(), SessionLocal()
+    waiting = Thread(target=run, args=("second", second, other_db))
+    second_has_asked = Event()
+
+    @event.listens_for(other_db, "do_orm_execute")
+    def note_the_question(_):
+        second_has_asked.set()
 
     @event.listens_for(db, "before_commit", once=True)
     def let_the_second_one_catch_up(_):
         waiting.start()
+        assert second_has_asked.wait(timeout=30)
         waiting.join(timeout=0.5)
 
     run("first", first, db)
