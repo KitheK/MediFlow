@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
-import { PASSWORD, USERNAME, startFakeServer, stopFakeServer } from './fakeServer';
+import { PASSWORD, REFUSED, USERNAME, startFakeServer, stopFakeServer } from './fakeServer';
 
 beforeEach(() => {
   localStorage.clear();
@@ -40,7 +40,7 @@ test('a wrong password is explained and leaves you on the sign-in form', async (
 
   await signIn('not-the-password');
 
-  expect(await screen.findByText('Incorrect username or password')).toBeInTheDocument();
+  expect(await screen.findByText(REFUSED)).toBeInTheDocument();
   expect(screen.getByLabelText('Username')).toHaveValue(USERNAME);
 });
 
