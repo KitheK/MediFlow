@@ -231,10 +231,8 @@ gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
 ```bash
 # Build for production
 make web-build
-
-# Serve the "build" folder it makes with nginx or a static server, such as
-serve -s <the build folder> -l 3000
 ```
+Then serve the `build` folder it makes, inside the web app's folder, with nginx or another static server.
 
 ## 🧪 Testing & Development
 
