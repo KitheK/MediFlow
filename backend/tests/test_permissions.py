@@ -8,6 +8,26 @@ PUBLIC = {("get", "/"), ("get", "/health"), ("post", "/api/auth/login")}
 ANYONE_SIGNED_IN = {("get", "/api/auth/me"), ("put", "/api/auth/change-password")}
 
 
+# Reads open to all staff, one by one: a new one fails the test until someone decides.
+READ_BY_ALL_STAFF = {
+    "/api/analytics/dashboard",
+    "/api/analytics/trends/occupancy",
+    "/api/analytics/trends/readmissions",
+    "/api/analytics/departments/performance",
+    "/api/analytics/patient-outcomes",
+    "/api/analytics/resource-utilization",
+    "/api/resources/departments",
+    "/api/resources/departments/{department_id}",
+    "/api/resources/departments/{department_id}/utilization",
+    "/api/resources/beds",
+    "/api/resources/beds/{bed_id}",
+    "/api/resources/staff",
+    "/api/resources/staff/{staff_id}",
+    "/api/resources/equipment",
+    "/api/resources/equipment/{equipment_id}",
+}
+
+
 def who_may(method, path):
     if (method, path) == ("delete", "/api/patients/{patient_id}"):
         return {"admin"}
@@ -15,10 +35,10 @@ def who_may(method, path):
         return {"nurse", "doctor", "admin"}
     if path == "/api/analytics/cost-analysis":
         return {"manager", "analyst", "admin"}
-    if path.startswith("/api/analytics"):
+    if method == "get" and path in READ_BY_ALL_STAFF:
         return set(ROLES)
-    if path.startswith("/api/resources"):
-        return set(ROLES) if method == "get" else {"manager", "admin"}
+    if method != "get" and path.startswith("/api/resources"):
+        return {"manager", "admin"}
     if path in ("/api/auth/register", "/api/auth/users"):
         return {"admin"}
     raise AssertionError(f"Decide who may use {method} {path}, then add it here")

@@ -201,3 +201,16 @@ test.each([['nurse', 0], ['admin', 1]])('%s sees %i delete buttons on the patien
   expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
   expect(screen.queryAllByTitle('Delete')).toHaveLength(buttons);
 });
+
+test('the next person to sign in never sees figures loaded for the last one', async () => {
+  await signInAs('nurse');
+  userEvent.click(screen.getByTitle('Logout'));
+  await screen.findByRole('button', { name: 'Sign in' });
+  startFakeServer({ role: 'manager', hanging: ['/api/analytics/dashboard'] });
+
+  await signIn();
+
+  expect(await screen.findByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
+  expect(screen.queryByText('62.5%')).not.toBeInTheDocument();
+  expect(screen.queryByText('Profit Margin')).not.toBeInTheDocument();
+});

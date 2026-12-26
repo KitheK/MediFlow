@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { authApi, setSessionExpiredHandler } from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -36,6 +37,7 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [isLoading, setIsLoading] = useState(true);
@@ -43,10 +45,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   useEffect(() => {
     setSessionExpiredHandler(() => {
       localStorage.removeItem('token');
+      queryClient.clear();
       setToken(null);
       setUser(null);
     });
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -87,6 +90,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('token');
+    queryClient.clear(); // The next person may not be allowed to see what this one loaded
     setToken(null);
     setUser(null);
     toast.success('Logged out successfully');
