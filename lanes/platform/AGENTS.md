@@ -55,6 +55,8 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - The names of roles and services come from `common.yaml`, so the check and the contracts can't disagree.
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
 - The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
+- The check knows moments and dates by the ends of their names, `_at` and `_date`. FHIR calls some moments a date, such as `recordedDate`, so `_date` also accepts the shared `Time`. No program can spot a moment called `started`, so the README asks the reviewer to.
+- When an answer has a shape for each role, every shape must follow the rules.
 - A `GET` that sits beside a save must return the `version`. A screen can't save without it.
 - The fake server listens only on this computer and doesn't check requests. It says so in the README, so nobody tests a rule against it.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.

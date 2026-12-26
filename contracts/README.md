@@ -92,8 +92,10 @@ The check refuses a contract that breaks one of these:
 
 - **IDs:** a field or address part called `id`, or ending in `_id` or `_ids`, uses the shared `Id`.
   For one that may be empty, use `oneOf` with `Id` and `type: 'null'`.
-- **Times:** a moment uses the shared `Time`, which is always UTC. A plain date, such as a birth date, is
-  `type: string` with `format: date`.
+- **Times:** a field or address part ending in `_at`, or with `format: date-time`, uses the shared
+  `Time`, which is always UTC.
+- **Dates:** one ending in `_date` uses `format: date`, or the shared `Time` if it is a moment.
+  `birth_date`, `date_of_birth` and `dob` always use `format: date`.
 - **Saves:** `PUT` and `PATCH` require the shared `Version` in the body. They answer 409 with the code
   `outdated_version` when somebody saved first. So does any other operation that takes a `version`. The
   record's `GET`, and the answer to the save, return the `version` for the next save.
@@ -111,8 +113,11 @@ The check refuses a contract that breaks one of these:
 If a 409 can mean more than one thing, write your own answer with the shared `Error` and one example for
 each code. Include `outdated_version` if the operation saves a record.
 
-The check can't see everything. A reviewer still has to look for personal details in descriptions,
-error messages and the `next` value of a page.
+The check knows an ID, a moment or a date by its name or format, so use the endings above. Names in
+FHIR style, such as `patientId`, count too.
+
+The check can't see everything. A reviewer still has to look for a moment or a date under another name,
+and for personal details in descriptions, error messages and the `next` value of a page.
 
 ## Use the fake server
 

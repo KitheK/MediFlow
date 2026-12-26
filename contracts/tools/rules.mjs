@@ -3,44 +3,81 @@ import { follow, operations, step } from './document.mjs'
 const JSON_TYPE = 'application/json'
 const FHIR_TYPE = 'application/fhir+json'
 const PERSONAL = /^(q|query|search|name|address)$|_name$|birth|dob|phone|email|diagnos/
+const BIRTH_DATE = /^(dob|birth_date|date_of_birth)$/
 const isSuccess = ({ status }) => /^2\d\d$/.test(status)
 const isError = ({ status }) => /^[45]\d\d$/.test(status)
 const snake = (name) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()
+
+const choicesOf = (schema) =>
+  (schema?.oneOf ?? schema?.anyOf ?? []).filter((choice) => choice.type !== 'null')
 
 function isShared(contract, node, name, section = 'schemas') {
   while (node?.$ref) {
     if (node.$ref === `#/components/${section}/${name}`) return true
     node = step(contract, node)
   }
-  const choices = node?.oneOf ?? node?.anyOf
-  const real = choices?.filter((choice) => choice.type !== 'null') ?? []
-  return real.length > 0 && real.every((choice) => isShared(contract, choice, name, section))
+  const choices = choicesOf(node)
+  return choices.length > 0 && choices.every((choice) => isShared(contract, choice, name, section))
+}
+
+function isDate(contract, node) {
+  const schema = follow(contract, node)
+  const choices = choicesOf(schema)
+  return schema?.format === 'date' || (choices.length > 0 && choices.every((choice) => isDate(contract, choice)))
 }
 
 function fieldsOf(contract, node) {
   const schema = follow(contract, node) ?? {}
-  const required = new Set(schema.required)
-  const fields = new Map(Object.entries(schema.properties ?? {}).map(([name, value]) => [name, { value }]))
+  const fields = new Map()
+  const add = (name, values, required) => {
+    const known = fields.get(name) ?? { values: [], required: false }
+    fields.set(name, { values: [...known.values, ...values], required: known.required || required })
+  }
+  for (const [name, value] of Object.entries(schema.properties ?? {})) add(name, [value], false)
+  for (const name of schema.required ?? []) add(name, [], true)
   for (const part of schema.allOf ?? []) {
-    for (const [name, field] of fieldsOf(contract, part)) {
-      if (field.required) required.add(name)
-      if (!fields.has(name)) fields.set(name, field)
-    }
+    for (const [name, { values, required }] of fieldsOf(contract, part)) add(name, values, required)
   }
-  const branches = (schema.oneOf ?? schema.anyOf ?? [])
-    .filter((branch) => branch.type !== 'null')
-    .map((branch) => fieldsOf(contract, branch))
-  for (const [name, field] of branches[0] ?? []) {
-    if (!branches.every((branch) => branch.has(name))) continue
-    if (branches.every((branch) => branch.get(name).required)) required.add(name)
-    if (!fields.has(name)) fields.set(name, field)
+  const branches = choicesOf(schema).map((choice) => fieldsOf(contract, choice))
+  for (const name of new Set(branches.flatMap((branch) => [...branch.keys()]))) {
+    add(name, branches.flatMap((branch) => branch.get(name)?.values ?? []),
+      branches.every((branch) => branch.get(name)?.required))
   }
-  return new Map([...fields].map(([name, { value }]) => [name, { value, required: required.has(name) }]))
+  return fields
 }
 
 const hasVersion = (contract, schema) => {
   const version = fieldsOf(contract, schema).get('version')
-  return Boolean(version?.required) && isShared(contract, version.value, 'Version')
+  return Boolean(version?.required) && version.values.length > 0
+    && version.values.every((value) => isShared(contract, value, 'Version'))
+}
+
+function isList(contract, node) {
+  const schema = follow(contract, node)
+  return [schema?.type].flat().includes('array') || fieldsOf(contract, schema).has('items')
+    || [...(schema?.allOf ?? []), ...choicesOf(schema)].some((part) => isList(contract, part))
+}
+
+function isPage(contract, node) {
+  if (isShared(contract, node, 'Page')) return true
+  const schema = follow(contract, node)
+  const choices = choicesOf(schema)
+  return (schema?.allOf ?? []).some((part) => isPage(contract, part))
+    || (choices.length > 0 && choices.every((choice) => isPage(contract, choice)))
+}
+
+function* formats(contract, name, value) {
+  const words = snake(name)
+  const isTime = isShared(contract, value, 'Time')
+  if (/^id$|_id$/.test(words) && !isShared(contract, value, 'Id')) yield `${name} must use the shared Id`
+  if (/_ids$/.test(words) && !isShared(contract, follow(contract, value)?.items, 'Id')) {
+    yield `${name} must be a list of the shared Id`
+  }
+  if (/_at$/.test(words) && !isTime) yield `${name} must use the shared Time`
+  if (BIRTH_DATE.test(words) && !isDate(contract, value)) yield `${name} must use format: date`
+  else if (/_date$/.test(words) && !isTime && !isDate(contract, value)) {
+    yield `${name} must use format: date, or the shared Time if it is a moment`
+  }
 }
 
 function* callers({ operation }, allowed) {
@@ -73,9 +110,7 @@ function* parameters({ parameters: listed }, contract) {
     if (PERSONAL.test(snake(name))) {
       yield `${name} may hold personal details, so send it in the body and not in the address`
     }
-    if (/^id$|_id$/.test(snake(name)) && !isShared(contract, schema, 'Id')) {
-      yield `${name} must use the shared Id`
-    }
+    yield* formats(contract, name, schema)
   }
 }
 
@@ -125,11 +160,8 @@ function* versions({ method, path, operation, responses: listed }, contract) {
 function* pages({ parameters: listed, responses: answers }, contract) {
   for (const { response } of answers.filter(isSuccess)) {
     const schema = response.content?.[JSON_TYPE]?.schema
-    const fields = fieldsOf(contract, schema)
-    const isList = [follow(contract, schema)?.type].flat().includes('array')
-    if (!isList && !fields.has('items')) continue
-    const parts = [schema, ...(follow(contract, schema)?.allOf ?? [])]
-    if (!parts.some((part) => isShared(contract, part, 'Page'))) yield 'a list must use the shared Page'
+    if (!isList(contract, schema)) continue
+    if (!isPage(contract, schema)) yield 'a list must use the shared Page'
     for (const name of ['Limit', 'After']) {
       if (!listed.some((node) => isShared(contract, node, name, 'parameters'))) {
         yield `a list must take the shared ${name} parameter`
@@ -147,9 +179,7 @@ function* shapes(contract, node, where) {
   }
   if (node.properties && typeof node.properties === 'object') {
     for (const [name, value] of Object.entries(node.properties)) {
-      const isOne = /^id$|_id$/.test(snake(name)) && !isShared(contract, value, 'Id')
-      const isMany = /_ids$/.test(snake(name)) && !isShared(contract, follow(contract, value)?.items, 'Id')
-      if (isOne || isMany) yield `${where}.${name} must use the shared Id`
+      for (const problem of formats(contract, name, value)) yield `${where}.${problem}`
     }
   }
   for (const [key, value] of Object.entries(node)) {

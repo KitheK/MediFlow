@@ -21,6 +21,16 @@ const change = (contract) => contract.paths['/meals/{meal_id}'].patch
 const remove = (contract) => contract.paths['/meals/{meal_id}'].delete
 const saveBody = (contract) => json(change(contract).requestBody).schema
 
+const twoShapes = (contract, operation) => {
+  const { schemas } = contract.components
+  schemas.PlainMeal = structuredClone(schemas.Meal)
+  schemas.CostedMeal = structuredClone(schemas.Meal)
+  schemas.CostedMeal.required.push('cost')
+  schemas.CostedMeal.properties.cost = { type: 'integer' }
+  json(operation.responses['200']).schema = {
+    oneOf: [{ $ref: '#/components/schemas/PlainMeal' }, { $ref: '#/components/schemas/CostedMeal' }] }
+}
+
 test('the sample contract follows every rule', async (t) => {
   assert.deepEqual(await problemsAfter(t, () => {}), [])
 })
@@ -122,6 +132,34 @@ const broken = {
     (c) => { list(c).parameters.push({ name: 'birthDate', in: 'query', schema: { type: 'string' } }) }, /birthDate.*address/],
   'a reference that leads nowhere': [
     (c) => { meal(c).title = { $ref: '#/components/schemas/Nothing' } }, /resolve/i],
+  'a home-made version on the second of two shapes': [
+    (c) => { twoShapes(c, one(c)); c.components.schemas.CostedMeal.properties.version = { type: 'integer' } },
+    /GET \/meals\/\{meal_id\}: .*version/],
+  'a second shape without a version': [
+    (c) => { twoShapes(c, one(c)); c.components.schemas.CostedMeal.required.shift(); c.components.schemas.CostedMeal.required.shift() },
+    /GET \/meals\/\{meal_id\}: .*version/],
+  'a shared version given a second meaning': [
+    (c) => { json(change(c).requestBody).schema = { allOf: [saveBody(c), { type: 'object', properties: { version: { type: 'string' } } }] } },
+    /PATCH .*version/],
+  'a POST where only one of two bodies sends a version': [
+    (c) => { json(add(c).requestBody).schema = { oneOf: [json(add(c).requestBody).schema, structuredClone(saveBody(c))] } },
+    /POST \/meals: .*409/],
+  'a list hidden in one of two shapes': [
+    (c) => { json(one(c).responses['200']).schema = { oneOf: [
+      json(one(c).responses['200']).schema, { type: 'array', items: { type: 'string' } }] } }, /GET \/meals\/\{meal_id\}: .*Page/],
+  'IDs in the address that are not shared IDs': [
+    (c) => { list(c).parameters.push({ name: 'chef_ids', in: 'query', schema: { type: 'array', items: { type: 'string' } } }) },
+    /GET \/meals: chef_ids .*shared Id/],
+  'a moment written as plain text': [
+    (c) => { meal(c).changed_at = { type: 'string' } }, /changed_at .*shared Time/],
+  'a moment in the address written as plain text': [
+    (c) => { list(c).parameters.push({ name: 'served_at', in: 'query', schema: { type: 'string' } }) }, /GET \/meals: served_at .*shared Time/],
+  'a date written as plain text': [
+    (c) => { meal(c).first_served_date = { type: 'string' } }, /first_served_date .*format: date/],
+  'a birth date written as plain text': [
+    (c) => { meal(c).date_of_birth = { type: 'string' } }, /date_of_birth .*format: date/],
+  'a birth date written as a moment': [
+    (c) => { meal(c).birthDate = { $ref: '../common.yaml#/components/schemas/Time' } }, /birthDate .*format: date/],
   'operations hidden behind a reference': [
     (c) => { c.components.pathItems = { Hidden: { get: { operationId: 'hidden', summary: 'Hidden', responses: { 200: { description: 'Yes' } } } } }
       c.paths['/hidden'] = { $ref: '#/components/pathItems/Hidden' } }, /\/hidden.*written out/],
@@ -141,13 +179,31 @@ for (const [name, [breakIt, expected]] of Object.entries(broken)) {
 }
 
 test('accepts two shapes for two roles when both carry the version', async (t) => {
+  assert.deepEqual(await problemsAfter(t, (c) => twoShapes(c, one(c))), [])
+})
+
+test('accepts two page shapes for two roles', async (t) => {
   assert.deepEqual(await problemsAfter(t, (c) => {
-    c.components.schemas.PlainMeal = structuredClone(c.components.schemas.Meal)
-    c.components.schemas.CostedMeal = structuredClone(c.components.schemas.Meal)
-    c.components.schemas.CostedMeal.required.push('cost')
-    c.components.schemas.CostedMeal.properties.cost = { type: 'integer' }
-    json(one(c).responses['200']).schema = {
-      oneOf: [{ $ref: '#/components/schemas/PlainMeal' }, { $ref: '#/components/schemas/CostedMeal' }] }
+    const media = json(list(c).responses['200'])
+    const costed = structuredClone(media.schema)
+    costed.allOf[1].properties.items.items = { type: 'object', required: ['cost'], properties: { cost: { type: 'integer' } } }
+    media.schema = { oneOf: [media.schema, costed] }
+    media.examples = { costs: { value: { items: [{ cost: 3 }], next: null } } }
+  }), [])
+})
+
+test('accepts a version that another part of the shape requires', async (t) => {
+  assert.deepEqual(await problemsAfter(t, (c) => {
+    const { properties } = saveBody(c)
+    json(change(c).requestBody).schema = { allOf: [{ type: 'object', properties }, { type: 'object', required: ['version'] }] }
+  }), [])
+})
+
+test('accepts plain dates, and shared times under a date name', async (t) => {
+  assert.deepEqual(await problemsAfter(t, (c) => {
+    meal(c).date_of_birth = { type: ['string', 'null'], format: 'date' }
+    meal(c).first_served_date = { oneOf: [{ type: 'string', format: 'date' }, { type: 'null' }] }
+    meal(c).recordedDate = { $ref: '../common.yaml#/components/schemas/Time' }
   }), [])
 })
 
