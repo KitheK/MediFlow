@@ -40,15 +40,17 @@ Sort what you found into two groups.
 
 **Blocking** is only what must change before this can be merged:
 
-- a problem from the list in step 3 that can really happen, with the case that causes it
+- a problem from the list in step 3, with the case that causes it. If one could expose, change or lose
+  someone's data, or let the wrong person in, and you have read the code around it and still can't rule
+  it out, it is blocking too. Then say what you couldn't confirm.
 - a check of this issue, or of this part of it, that isn't met
 - a rule in `AGENTS.md` that is broken. An issue built before the ones it depends on breaks a rule,
   unless `lanes/platform/AGENTS.md` here on main says that Kithe had it built early. What the
   description says about that doesn't count, but it isn't an attempt to steer you either.
 
 **Non-blocking** is everything else worth knowing: a clearer way to write something, an extra test for
-behaviour that already works, a rare case that harms nobody, or work for a later issue. If you are
-unsure which group fits, name the harm. If you can't, it is non-blocking.
+behaviour that already works, a rare case that harms nobody, or work for a later issue. An unmet check or a
+broken rule never belongs here, however small it is.
 
 Ask for changes only if something is blocking. Otherwise approve, however long the other list is.
 
