@@ -6,6 +6,7 @@ yarn.lock
 __pycache__/
 *.pyc
 venv/
+.venv/
 .pytest_cache/
 
 # Local database
@@ -52,3 +53,6 @@ coverage/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Git worktrees, one for each issue being built
+.worktrees/
