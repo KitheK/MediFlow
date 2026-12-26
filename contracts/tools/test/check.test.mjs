@@ -81,6 +81,20 @@ const broken = {
     (c) => { c.components.examples.Soup.value.changed_at = '2026-12-26T09:30:00+01:00' }, /pattern/],
   'an example with a field the shape lacks': [
     (c) => { c.components.examples.Soup.value.salary = 1 }, /salary/],
+  'a page example with a field the shape lacks': [
+    (c) => { json(list(c).responses['200']).examples.last_page.value.total = 1 }, /total/],
+  'a nested object in a page example with a field the shape lacks': [
+    (c) => {
+      meal(c).kitchen = { allOf: [{ type: 'object', properties: { floor: { type: 'integer' } } }] }
+      json(list(c).responses['200']).examples.first_page.value.items[0].kitchen = { floor: 1, salary: 2 }
+    }, /salary/],
+  'a request example with a field the shape lacks': [
+    (c) => { json(add(c).requestBody).schema = { allOf: [{ $ref: '#/components/schemas/NewMeal' }] }
+      json(add(c).requestBody).examples = { soup: { value: { title: 'Soup', salary: 1 } } } }, /salary/],
+  'an item in a page example with a field the shape lacks': [
+    (c) => { json(list(c).responses['200']).examples.first_page.value.items[0].salary = 1 }, /salary/],
+  'an example with a field that neither of two shapes has': [
+    (c) => { twoShapes(c, one(c)); c.components.examples.Soup.value.salary = 1 }, /salary/],
   'a response without an example': [
     (c) => delete json(one(c).responses['200']).examples, /GET \/meals\/\{meal_id\}: .*200.*example/],
   'an example without a value': [
@@ -204,6 +218,13 @@ test('accepts plain dates, and shared times under a date name', async (t) => {
     meal(c).date_of_birth = { type: ['string', 'null'], format: 'date' }
     meal(c).first_served_date = { oneOf: [{ type: 'string', format: 'date' }, { type: 'null' }] }
     meal(c).recordedDate = { $ref: '../common.yaml#/components/schemas/Time' }
+  }), [])
+})
+
+test('accepts example fields that a shape leaves open', async (t) => {
+  assert.deepEqual(await problemsAfter(t, (c) => {
+    meal(c).tags = { type: 'object', additionalProperties: { type: 'string' } }
+    c.components.examples.Soup.value.tags = { spice: 'mild' }
   }), [])
 })
 

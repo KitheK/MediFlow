@@ -100,13 +100,14 @@ The check refuses a contract that breaks one of these:
   `outdated_version` when somebody saved first. So does any other operation that takes a `version`. The
   record's `GET`, and the answer to the save, return the `version` for the next save.
 - **Lists:** a list takes the shared `Limit` and `After`, and answers with the shared `Page`. Give `items`
-  its own shape with `allOf`.
+  its own shape with `allOf`. Keep the name `items` for lists.
 - **Errors:** every 4xx and 5xx answer uses the shared `Error`. Every operation that isn't public has 401
   and 403. FHIR addresses may answer in `application/fhir+json` instead.
 - **Privacy:** no name, birth date, phone number, email or free search in the address. Send them in the
   body of a `POST`.
 - **Examples:** every answer with a body has at least one example under `examples`, and it must fit its
-  shape. The fake server has nothing else to send. Use made-up people only.
+  shape, with no field the shape doesn't list. The fake server has nothing else to send. Use made-up
+  people only.
 - **Names:** each `operationId`, and each method and address, appears once across all contracts. A
   contract can't redefine a name from `common.yaml`.
 

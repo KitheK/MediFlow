@@ -66,6 +66,43 @@ function isPage(contract, node) {
     || (choices.length > 0 && choices.every((choice) => isPage(contract, choice)))
 }
 
+function partsOf(contract, node) {
+  const schema = follow(contract, node)
+  return schema ? [schema, ...[...(schema.allOf ?? []), ...choicesOf(schema)]
+    .flatMap((part) => partsOf(contract, part))] : []
+}
+
+function* unlisted(contract, schemas, value) {
+  if (value === null || typeof value !== 'object') return
+  const parts = schemas.flatMap((schema) => partsOf(contract, schema))
+  if (Array.isArray(value)) {
+    const items = parts.map((part) => part.items).filter(Boolean)
+    for (const item of value) yield* unlisted(contract, items, item)
+    return
+  }
+  const isOpen = parts.some((part) => part.additionalProperties || part.patternProperties)
+  const fields = parts.flatMap((part) => Object.entries(part.properties ?? {}))
+  for (const [name, inner] of Object.entries(value)) {
+    const known = fields.filter(([field]) => field === name).map(([, schema]) => schema)
+    if (known.length) yield* unlisted(contract, known, inner)
+    else if (!isOpen && fields.length) yield name
+  }
+}
+
+function* examples({ operation, responses: listed }, contract) {
+  const messages = [['the request', follow(contract, operation.requestBody)],
+    ...listed.map(({ status, response }) => [`response ${status}`, response])]
+  for (const [where, message] of messages) {
+    for (const media of Object.values(message?.content ?? {})) {
+      for (const [name, example] of Object.entries(media.examples ?? {})) {
+        for (const field of unlisted(contract, [media.schema], follow(contract, example)?.value)) {
+          yield `${where}: the example ${name} has ${field}, which its shape doesn't list`
+        }
+      }
+    }
+  }
+}
+
 function* formats(contract, name, value) {
   const words = snake(name)
   const isTime = isShared(contract, value, 'Time')
@@ -191,7 +228,7 @@ function* shapes(contract, node, where) {
 
 export function* breaches(contract, allowed) {
   for (const entry of operations(contract)) {
-    for (const rule of [callers, parameters, responses, versions, pages]) {
+    for (const rule of [callers, parameters, responses, examples, versions, pages]) {
       for (const problem of rule(entry, rule === callers ? allowed : contract)) {
         yield `${entry.method} ${entry.path}: ${problem}`
       }
