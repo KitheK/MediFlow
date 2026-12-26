@@ -8,8 +8,11 @@ from app.models.patient import Gender, AdmissionType, DischargeStatus
 
 FURTHEST_AHEAD = timezone(timedelta(hours=14))
 
+def is_in_the_future(day: date) -> bool:
+    return day > datetime.now(FURTHEST_AHEAD).date()
+
 def not_in_the_future(day: date) -> date:
-    if day > datetime.now(FURTHEST_AHEAD).date():
+    if is_in_the_future(day):
         raise ValueError("The date is in the future")
     return day
 
@@ -90,7 +93,6 @@ class DischargeBase(BaseModel):
     patient_payment: Optional[float] = Field(None, ge=0)
 
 class DischargeCreate(DischargeBase):
-    discharge_date: PastOrToday
     admission_id: UUID
 
 class DischargeResponse(DischargeBase):

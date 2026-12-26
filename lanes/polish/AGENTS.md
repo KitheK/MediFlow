@@ -48,6 +48,8 @@ The Rust version must match these rules.
 - Discharging marks the bed `available` in the same transaction, but only if it is still `occupied` and nobody else is in it. A bed under maintenance stays that way. Older records can hold two patients in one bed, and the last to leave frees it.
 - A discharge before the admission, by date or by time on the same day, returns 400. So does a second discharge.
 - An admission or discharge dated in the future returns 422, because the bed changes hands now. "Today" is the date in the time zone furthest ahead, UTC+14, so no hospital is refused its own date.
+- Older records can hold an admission dated in the future. It can be discharged on its own admission date, or the patient would be stuck until then.
+- Older records can also name a bed that doesn't exist. The discharge is saved and no bed changes.
 - A patient with an open stay can't be deleted (409). Otherwise the bed would stay taken by a hidden patient.
 - A bed in another department is allowed, because wards lend beds.
 - Every change locks the patient first and then the bed. The lock is an update that changes nothing, because SQLite ignores `FOR UPDATE`. The second of two requests waits, then sees what the first one did.

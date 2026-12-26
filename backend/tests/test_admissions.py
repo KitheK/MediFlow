@@ -199,14 +199,9 @@ def test_discharging_keeps_a_bed_under_maintenance(
 def test_a_bed_shared_in_old_records_is_freed_by_the_last_discharge(
     admit, discharge, add_patient, ward, bed_status
 ):
-    from app.database import SessionLocal
-    from app.models.patient import Admission
-
     first = admit("ADM1").json()["id"]
     second = admit("ADM2", patient=add_patient("PAT2"), bed=None).json()["id"]
-    with SessionLocal() as db:
-        db.get(Admission, UUID(second)).bed_id = UUID(ward["bed"])
-        db.commit()
+    change_old_record(second, bed_id=UUID(ward["bed"]))
 
     discharge(first)
     assert bed_status(ward["bed"]) == "occupied"
@@ -252,6 +247,41 @@ def test_a_discharge_in_the_future_is_refused(admit, discharge, ward, bed_status
 
     assert discharge(stay, discharge_date=str(TODAY + timedelta(days=3))).status_code == 422
     assert bed_status(ward["bed"]) == "occupied"
+
+
+def change_old_record(stay, **details):
+    from app.database import SessionLocal
+    from app.models.patient import Admission
+
+    with SessionLocal() as db:
+        for field, value in details.items():
+            setattr(db.get(Admission, UUID(stay)), field, value)
+        db.commit()
+
+
+def test_an_old_stay_dated_in_the_future_can_be_discharged_on_that_date(
+    admit, discharge, ward, bed_status
+):
+    stay = admit("ADM1").json()["id"]
+    starts = TODAY + timedelta(days=4)
+    change_old_record(stay, admission_date=starts)
+
+    assert discharge(stay, discharge_date=str(TODAY)).status_code == 400
+    assert discharge(stay, discharge_date=str(starts + timedelta(days=1))).status_code == 422
+
+    response = discharge(stay, discharge_date=str(starts), discharge_time="11:00")
+
+    assert response.status_code == 201
+    assert response.json()["length_of_stay"] == 0
+    assert bed_status(ward["bed"]) == "available"
+
+
+def test_an_old_stay_in_a_bed_that_does_not_exist_can_be_discharged(admit, discharge):
+    stay = admit("ADM1", bed=None).json()["id"]
+    change_old_record(stay, bed_id=uuid4())
+
+    assert discharge(stay).status_code == 201
+    assert admit("ADM2").status_code == 201
 
 
 def test_an_admitted_patient_cannot_be_deleted(client, admin, admit, discharge, ward):

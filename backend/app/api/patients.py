@@ -13,7 +13,7 @@ from app.models.outcome import PatientOutcome, Readmission, SatisfactionScore
 from app.schemas.patient import (
     PatientCreate, PatientUpdate, PatientResponse,
     AdmissionCreate, AdmissionResponse,
-    DischargeCreate, DischargeResponse
+    DischargeCreate, DischargeResponse, is_in_the_future
 )
 from app.schemas.outcome import (
     PatientOutcomeCreate, PatientOutcomeResponse,
@@ -79,7 +79,7 @@ def free_bed(db: Session, admission: Admission):
         Admission.bed_id == admission.bed_id,
         Admission.id != admission.id
     )
-    if bed.status == BedStatus.OCCUPIED and not others.first():
+    if bed and bed.status == BedStatus.OCCUPIED and not others.first():
         bed.status = BedStatus.AVAILABLE
 
 def moment(day: date, clock: str) -> datetime:
@@ -301,6 +301,11 @@ async def create_discharge(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="The discharge is before the admission"
+            )
+        if discharge_data.discharge_date != admission.admission_date and is_in_the_future(discharge_data.discharge_date):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="The discharge is in the future"
             )
         length_of_stay = (discharge_data.discharge_date - admission.admission_date).days
         
