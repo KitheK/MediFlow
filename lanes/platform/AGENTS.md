@@ -42,3 +42,10 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
+
+## Contracts
+
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files.
+- The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
+- Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
+- `contracts/events` isn't checked. Its shapes are decided in E7-1.
