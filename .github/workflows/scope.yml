@@ -1,0 +1,35 @@
+name: Scope
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scope-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: origin/${{ github.event.pull_request.base.ref }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin "refs/pull/$PR/head"
+          git cat-file -e "$SHA"
+          python3 -m tools.check_files_allowed --base="$BASE" --head="$SHA" \
+            --branch="$BRANCH" --author="$AUTHOR"
+          python3 -m tools.check_commits --base="$BASE" --head="$SHA"

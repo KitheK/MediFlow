@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+from tools.check_commits import CO_AUTHOR
+from tools.check_files_allowed import changed_files, git, problems
+from tools.issue_map import DEFAULT_MAP, by_id, glob_to_regex, load
+from tools.sync_github import GitHub
+
+BOT = "mediflow-builder[bot]"
+PROTECTED = [glob_to_regex(p) for p in (
+    ".github/**", "tools/**", "tests/tools/**", "lanes/*/checks.json", "AGENTS.md", "CLAUDE.md",
+    "router.json")]
+MARKERS = ("+<<<<<<< ", "+>>>>>>> ")
+SUBJECTS = {"build": "{id}: {title}", "fix": "{id}: Fix what the checks found",
+            "merge": "{id}: Bring in the newest main"}
+LONGEST = 60000
+
+
+def words(path: Path) -> str:
+    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    return text.strip()[:LONGEST].replace("@", "@\u200b")
+
+
+def commit(repo: Path, tree: str, parents: list[str], message: str) -> str:
+    email = f"{BOT}@users.noreply.github.com"
+    env = {**os.environ, "GIT_AUTHOR_NAME": BOT, "GIT_AUTHOR_EMAIL": email,
+           "GIT_COMMITTER_NAME": BOT, "GIT_COMMITTER_EMAIL": email}
+    links = [word for parent in parents for word in ("-p", parent)]
+    return subprocess.run(["git", "-C", str(repo), "commit-tree", tree, *links, "-F", "-"],
+                          input=message, env=env, capture_output=True, check=True, text=True,
+                          encoding="utf-8").stdout.strip()
+
+
+def refusals(repo: Path, issue: dict, task: str, parent: str, main: str, new: str) -> list[str]:
+    if task != "merge" and not changed_files(repo, parent, new):
+        return ["the agent changed nothing"]
+    branch = f"issue/{issue['id']}"
+    out = problems(repo, main, new, branch, BOT)
+    start = git(repo, "merge-base", main, new).strip()
+    out += [f"the loop may never change {name}" for name in changed_files(repo, start, new)
+            if any(p.fullmatch(name) for p in PROTECTED)]
+    added = git(repo, "diff", "--no-ext-diff", "--no-textconv", "-U0", start, new)
+    if any(line.startswith(MARKERS) for line in added.splitlines()):
+        out.append("a conflict was left in a file")
+    return out
+
+
+def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
+            parent: str) -> int:
+    question = words(folder / "question.md")
+    if question:
+        gh.run("POST", f"issues/{number}/comments", {
+            "body": f"The builder stopped with a question for Kithe:\n\n{question}"})
+        gh.run("POST", f"issues/{number}/labels", {"labels": ["needs-you"]})
+        return 0
+
+    bundle = str((folder / "work.bundle").resolve())
+    git(repo, "fetch", "--quiet", "--no-tags", bundle, "+packed:refs/loop/work")
+    main = "origin/main"
+    parents = [parent]
+    if task == "merge":
+        parents.append(git(repo, "merge-base", main, "refs/loop/work").strip())
+        if parents[1] == git(repo, "merge-base", main, parent).strip():
+            print("::error::not published: main was not brought in")
+            return 1
+    message = (f"{SUBJECTS[task].format(**issue)}\n\n"
+               f"Co-Authored-By: Claude <noreply@anthropic.com>\nCo-authored-by: {CO_AUTHOR}\n")
+    tree = git(repo, "rev-parse", "refs/loop/work^{tree}").strip()
+    new = commit(repo, tree, parents, message)
+    found = refusals(repo, issue, task, parent, main, new)
+    if found:
+        print("::error::not published:", *found, sep="\n  ")
+        return 1
+
+    branch = f"issue/{issue['id']}"
+    pushed = subprocess.run(["git", "-C", str(repo), "push", "--quiet", "origin",
+                             f"{new}:refs/heads/{branch}"], capture_output=True, text=True)
+    if pushed.returncode:
+        print(f"::error::could not push {branch}: {pushed.stderr}")
+        return 1
+    summary = words(folder / "summary.md") or "The agent left no summary."
+    if task == "build":
+        gh.run("POST", "pulls", {
+            "title": f"{issue['id']}: {issue['title']}", "head": branch, "base": "main",
+            "draft": False,
+            "body": f"Closes #{number}\n\n{summary}\n\n---\n"
+                    "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
+    else:
+        gh.run("POST", f"issues/{number}/comments", {"body": summary})
+    return 0
+
+
+def main() -> int:
+    env = os.environ
+    issue = by_id(load(DEFAULT_MAP))[env["ISSUE"]]
+    return publish(GitHub(env["GITHUB_REPOSITORY"]), Path("."), Path(env["FOLDER"]), issue,
+                   int(env["NUMBER"]), env["TASK"], env["PARENT"])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

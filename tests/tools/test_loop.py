@@ -1,0 +1,257 @@
+import re
+from pathlib import Path
+
+import pytest
+from conftest import make_issue as issue
+from conftest import make_map as mapof
+
+from tools import loop
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
+SCOPE = (ROOT / ".github/workflows/scope.yml").read_text(encoding="utf-8")
+ROUTER = {"wip_per_lane": 2, "lanes": {"polish": {}, "platform": {}, "visits": {}}}
+
+
+def pull(iid, **fields):
+    return {"number": 7, "issue": iid, "sha": "a" * 40, "bot": True, "denied": False,
+            "conflict": False, "commits": 1, "parked": False} | fields
+
+
+def data():
+    return mapof(issue("E0-1", priority=1), issue("E0-2", priority=9), issue("E0-3", priority=5),
+                 issue("E1-1", lane="platform", priority=7),
+                 issue("E5-1", lane="visits", priority=8))
+
+
+def choose(pulls=(), running=(), parked=(), lanes=3, left=9):
+    return loop.choose(data(), ROUTER, list(pulls), set(running), set(parked), lanes, left)
+
+
+def test_each_lane_gets_its_best_issue_and_the_best_go_first():
+    assert choose() == ["E0-2", "E5-1", "E1-1"]
+
+
+def test_the_limits_hold():
+    assert choose(lanes=2) == ["E0-2", "E5-1"]
+    assert choose(left=1) == ["E0-2"]
+    assert choose(left=0) == [] and choose(left=-3) == []
+    assert choose(running=["E5-1"], lanes=2) == ["E0-2"]
+
+
+def test_a_lane_fixes_its_own_denied_pull_request_before_new_work():
+    assert choose([pull("E0-1", denied=True)])[0] == "E0-1"
+    assert "E0-2" not in choose([pull("E0-1", denied=True)])
+
+
+def test_a_denial_comes_before_a_conflict_and_both_before_new_issues():
+    pulls = [pull("E0-1", conflict=True), pull("E0-3", denied=True)]
+    assert choose(pulls)[0] == "E0-3"
+    assert choose([pull("E1-1", conflict=True)])[0] == "E1-1"
+
+
+def test_a_lane_with_two_open_pull_requests_waits():
+    assert choose([pull("E0-1"), pull("E0-3")]) == ["E5-1", "E1-1"]
+
+
+def test_a_parked_pull_request_lets_the_lane_move_on():
+    pulls = [pull("E0-1", parked=True, denied=True), pull("E0-3", parked=True)]
+    assert choose(pulls)[0] == "E0-2"
+    assert choose(parked=["E0-2"])[1:] == ["E1-1", "E0-3"]
+
+
+def test_a_pull_request_that_a_person_opened_is_never_fixed_by_the_loop():
+    assert "E0-1" not in choose([pull("E0-1", denied=True, bot=False)])
+
+
+def test_one_lane_never_runs_twice_at_once():
+    assert choose([pull("E0-1", denied=True)], running=["E0-3"]) == ["E5-1", "E1-1"]
+
+
+def test_the_third_denial_stops_the_fixer():
+    denied = [pull("E0-1", denied=True, commits=3), pull("E1-1", denied=True, commits=2)]
+    assert [p["issue"] for p in loop.stuck(denied)] == ["E0-1"]
+    assert "E0-1" not in choose(denied) and "E1-1" in choose(denied)
+
+
+class FakeGitHub:
+    def __init__(self, **answers):
+        self.answers = {
+            "pulls?state=open&base=main": [], "issues?state=open&labels=needs-you": [],
+            "branches": [], "in_progress": [], "queued": [], "today": 0, "main": "success", "status": [],
+            "ci": [], "pull": {"mergeable": True}, "commits": [{"parents": [1]}]} | answers
+        self.sent = []
+
+    def list(self, path):
+        if path.endswith("/commits"):
+            return self.answers["commits"]
+        return self.answers[path]
+
+    def run(self, method, path, payload=None):
+        if method != "GET":
+            self.sent.append((method, path, payload))
+            return {}
+        if "ci.yml/runs" in path:
+            return {"workflow_runs": [{"conclusion": self.answers["main"]}]}
+        if "created=" in path:
+            return {"total_count": self.answers["today"]}
+        if "build.yml/runs" in path:
+            state = re.search(r"status=(\w+)", path).group(1)
+            return {"workflow_runs": [{"display_title": t} for t in self.answers.get(state, [])]}
+        if path.endswith("/status"):
+            return {"statuses": self.answers["status"]}
+        if "check-runs" in path:
+            return {"check_runs": [{"conclusion": c} for c in self.answers["ci"]]}
+        return self.answers["pull"]
+
+
+def row(iid, kind="Bot", repo="o/r", labels=()):
+    return {"number": 7, "user": {"type": kind}, "labels": [{"name": n} for n in labels],
+            "head": {"ref": f"issue/{iid}", "sha": "a" * 40, "repo": {"full_name": repo}}}
+
+
+OPEN = "pulls?state=open&base=main"
+DENIED = [{"context": "cursor-review", "state": "failure"}]
+
+
+def test_the_open_pull_requests_are_read_from_github():
+    gh = FakeGitHub(**{OPEN: [row("E0-1"), row("E0-2", repo="stranger/r")], "status": DENIED,
+                       "pull": {"mergeable": False}, "commits": [{"parents": [1]}] * 2 + [
+                           {"parents": [1, 2]}]})
+    assert loop.read_pulls(gh, "o/r") == [
+        pull("E0-1", denied=True, conflict=True, commits=2)]
+
+
+@pytest.mark.parametrize("answers, denied", [
+    ({"status": DENIED}, True), ({"ci": ["failure"]}, True), ({"ci": ["success"]}, False),
+    ({"status": [{"context": "cursor-review", "state": "error"}]}, False),
+    ({"status": [{"context": "cursor-review", "state": "pending"}]}, False)])
+def test_a_denial_is_a_refused_review_or_failing_tests(answers, denied):
+    assert loop.read_pulls(FakeGitHub(**{OPEN: [row("E0-1")]}, **answers),
+                           "o/r")[0]["denied"] is denied
+
+
+def wake(gh, **env):
+    return loop.wake(gh, "o/r", data(), ROUTER, {"LOOP_ENABLED": "true", "MAX_LANES": "3",
+                                                "MAX_RUNS_PER_DAY": "20"} | env)
+
+
+def started(gh):
+    return [p["inputs"]["issue"] for m, path, p in gh.sent if path.endswith("/dispatches")]
+
+
+def test_waking_starts_one_run_for_each_choice():
+    gh = FakeGitHub()
+    wake(gh)
+    assert started(gh) == ["E0-2", "E5-1", "E1-1"]
+    assert all(p["ref"] == "main" for _, _, p in gh.sent)
+
+
+def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():
+    gh = FakeGitHub(branches=[{"name": "issue/E0-2"}, {"name": "main"}])
+    wake(gh)
+    assert started(gh) == ["E5-1", "E1-1", "E0-3"]
+
+
+def test_an_issue_waiting_for_kithe_is_left_alone():
+    waiting = "issues?state=open&labels=needs-you"
+    gh = FakeGitHub(**{waiting: [{"title": "[E5-1] Title of E5-1"}]})
+    wake(gh)
+    assert started(gh) == ["E0-2", "E1-1"]
+
+
+@pytest.mark.parametrize("env, answers", [
+    ({"LOOP_ENABLED": "false"}, {}), ({"LOOP_ENABLED": ""}, {}), ({}, {"main": "failure"}),
+    ({}, {"today": 20}), ({"MAX_RUNS_PER_DAY": ""}, {}), ({"MAX_LANES": "many"}, {})])
+def test_the_loop_stays_still_when_it_should(env, answers):
+    gh = FakeGitHub(**answers)
+    wake(gh, **env)
+    assert gh.sent == []
+
+
+def test_kithe_can_ask_for_one_issue_while_the_loop_is_off():
+    gh = FakeGitHub()
+    wake(gh, LOOP_ENABLED="false", WANTED="[E1-1] Title of E1-1", NUMBER="7")
+    assert started(gh) == ["E1-1"]
+    assert gh.sent[-1][:2] == ("DELETE", "issues/7/labels/build-now")
+
+
+def test_asking_by_hand_still_respects_the_daily_limit():
+    gh = FakeGitHub(today=20)
+    assert wake(gh, WANTED="[E1-1] Title of E1-1") == 1
+    assert gh.sent == []
+
+
+def test_a_label_on_anything_else_starts_nothing():
+    gh = FakeGitHub()
+    assert wake(gh, WANTED="Please run E1-1") == 1
+    assert gh.sent == []
+
+
+def test_a_stuck_pull_request_is_handed_to_kithe():
+    gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED, "commits": [{"parents": [1]}] * 3})
+    wake(gh)
+    assert ("POST", "issues/7/labels", {"labels": ["needs-you"]}) in gh.sent
+    assert started(gh)[0] == "E0-2"
+
+
+@pytest.mark.parametrize("pulls, task", [
+    ([], "build"), ([pull("E0-1", denied=True)], "fix"), ([pull("E0-1", conflict=True)], "merge"),
+    ([pull("E0-1")], None), ([pull("E0-1", denied=True, bot=False)], None),
+    ([pull("E0-1", denied=True, parked=True)], None)])
+def test_a_run_looks_again_at_what_is_needed_before_it_starts(pulls, task):
+    assert loop.task_for(data(), "E0-1", pulls) == task
+
+
+@pytest.mark.parametrize("fields", [
+    {"owner": "human"}, {"labels": ["session-only"]}, {"status": "done", "passes": True},
+    {"depends_on": ["E0-2"]}])
+def test_an_issue_that_is_not_the_loop_s_is_refused(fields):
+    one = mapof(issue("E0-1", **fields), issue("E0-2"))
+    assert loop.task_for(one, "E0-1", []) is None
+    assert loop.task_for(one, "E9-9", []) is None
+
+
+def test_a_second_failure_hands_the_issue_to_kithe():
+    failed = [{"display_title": "Build E0-1", "conclusion": "failure"}]
+    assert not loop.should_give_up(failed, "E0-1")
+    assert loop.should_give_up(failed * 2, "E0-1")
+    assert not loop.should_give_up(failed + [
+        {"display_title": "Build E0-1", "conclusion": "success"}] + failed, "E0-1")
+
+
+def job(name, text=BUILD):
+    return re.search(rf"^  {name}:\n(.*?)(?=^  \w+:\n|\Z)", text, re.S | re.M).group(1)
+
+
+def test_the_builder_that_runs_ai_can_only_read():
+    agent = job("agent")
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in agent and ": write" not in agent
+    assert "BUILDER_APP_PRIVATE_KEY" not in agent
+
+
+def test_the_job_that_pushes_runs_no_ai():
+    publish = job("publish")
+    assert "BUILDER_APP_PRIVATE_KEY" in publish and "CLAUDE" not in publish
+    assert "claude-code-action" not in publish and "tools.publish" in publish
+
+
+def test_nothing_ever_merges():
+    assert not re.search(r"pr merge|auto-merge|/merge\b|enablePullRequestAutoMerge", BUILD)
+
+
+def test_a_denial_and_a_merge_both_wake_the_loop():
+    assert 'workflows: ["Cursor review", CI]' in BUILD and "schedule:" in BUILD
+
+
+def test_the_scope_check_runs_main_s_copy_and_none_of_the_pull_request_s_code():
+    assert "pull_request_target:" in SCOPE and "\n  pull_request:" not in SCOPE
+    assert ": write" not in SCOPE and "secrets." not in SCOPE and "ref:" not in SCOPE
+
+
+@pytest.mark.parametrize("text", [BUILD, SCOPE])
+def test_actions_are_pinned_and_no_outside_text_reaches_a_command(text):
+    assert all(re.search(r"@[0-9a-f]{40}$", u) for u in re.findall(r"\buses: (\S+)", text))
+    for block in re.findall(r"run: \|\n((?: {10,}.*\n|\n)+)", text):
+        assert "${{" not in block
+    assert not re.search(r"run: .*\$\{\{", text)

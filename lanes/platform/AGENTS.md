@@ -32,10 +32,31 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - GitHub never lets the author of a pull request be changed. `author:Kithe` and the assignee show whose work it is, even when the builder app opened it. A pull request from a stranger's copy gets neither.
 - This is a workflow of its own because it needs to write. It runs from `main` and never runs the pull request's code, so the CI jobs can stay read-only.
 
+## The scope check
+
+- It runs with `pull_request_target`, so the tools and the issue map come from `main`. The pull request is only read as Git data and nothing in it runs.
+- It also checks that every commit ends with the co-author line.
+
+## The building loop
+
+- `tools/loop.py` decides everything about when and what to build. No AI takes part in that, and a wake with nothing to do never calls a model.
+- **Order.** Each lane first fixes its denied pull request, then repairs a conflict, then takes the best ready issue. Lanes compete for the `MAX_LANES` places in the same order.
+- **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke isn't one, because more commits wouldn't mend it.
+- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
+- **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on and no longer counts it.
+- **Waking.** The end of any review or CI run wakes the loop, which covers a denial and a merge. The timer every 30 minutes is a safety net, because GitHub may delay it.
+- **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped.
+- **`build-now`** starts one issue even when the loop is off. The issue must still be ready, and the daily limit still counts.
+- **Three jobs, three sets of rights.** The job that runs Claude can only read GitHub. The job that pushes has the builder app's key and runs no AI and none of the new code. They pass a Git bundle between them.
+- **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first.
+- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
+- **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. It sees Cursor's review and the failed test log as data. It has no web access tools, and the key is kept out of the commands it runs.
+- Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
+
 ## Pinned versions
 
-- Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.
-- The Cursor program is pinned to 2026.12.23-045d656 by its published checksum.
+- Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2, download-artifact 8.0.2 and create-github-app-token 3.5.0.
+- The Cursor program is pinned to 2026.12.23-045d656 by its published checksum. Claude Code is pinned to 2.1.352.
 
 ## Building
 

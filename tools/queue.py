@@ -7,13 +7,13 @@ from tools.issue_map import DEFAULT_MAP, DEFAULT_ROUTER, by_id, load, ready
 
 
 def pick(data: dict, lane: str, busy: set[str] | None = None, wip: int = 2,
-         force: str | None = None) -> str | None:
-    busy = busy or set()
+         force: str | None = None, skip: set[str] | None = None) -> str | None:
+    busy, skip = busy or set(), skip or set()
     index = by_id(data)
     if sum(1 for iid in busy if iid in index and index[iid]["lane"] == lane) >= wip:
         return None
     for i in ready(data):
-        if (i["lane"] == lane and i["id"] not in busy and i["owner"] != "human"
+        if (i["lane"] == lane and i["id"] not in busy | skip and i["owner"] != "human"
                 and "session-only" not in i["labels"] and force in (None, i["id"])):
             return i["id"]
     return None

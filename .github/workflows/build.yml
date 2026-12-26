@@ -1,0 +1,223 @@
+name: Build
+run-name: ${{ inputs.issue && format('Build {0}', inputs.issue) || 'Wake' }}
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_run:
+    workflows: ["Cursor review", CI]
+    types: [completed]
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue to work on, such as E0-8. Leave empty to wake the loop
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: >-
+    ${{ inputs.issue && format('build-{0}', inputs.issue)
+    || github.event_name == 'issues' && format('label-{0}-{1}', github.event.issue.number, github.event.label.name)
+    || 'wake' }}
+  cancel-in-progress: false
+
+env:
+  ISSUE: ${{ inputs.issue }}
+
+jobs:
+  wake:
+    if: ${{ !inputs.issue && (github.event_name != 'issues' || github.event.label.name == 'build-now') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LOOP_ENABLED: ${{ vars.LOOP_ENABLED }}
+          MAX_LANES: ${{ vars.MAX_LANES }}
+          MAX_RUNS_PER_DAY: ${{ vars.MAX_RUNS_PER_DAY }}
+          WANTED: ${{ github.event_name == 'issues' && github.event.issue.title || '' }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: python3 -m tools.loop wake
+
+  start:
+    if: ${{ inputs.issue }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      task: ${{ steps.start.outputs.task }}
+      number: ${{ steps.start.outputs.number }}
+      parent: ${{ steps.start.outputs.parent }}
+      base: ${{ steps.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: start
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m tools.loop start
+
+  agent:
+    needs: start
+    if: needs.start.outputs.task != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    environment: builder
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    env:
+      TASK: ${{ needs.start.outputs.task }}
+      NUMBER: ${{ needs.start.outputs.number }}
+      PARENT: ${{ needs.start.outputs.parent }}
+      BASE: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.start.outputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Collect what the builder may read
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLDER: .loop
+        run: |
+          set -euo pipefail
+          corepack enable
+          echo /.loop/ >> .git/info/exclude
+          python3 -m tools.loop context
+          cp tools/build-prompt.md "$RUNNER_TEMP/prompt.md"
+          git config user.name mediflow-builder
+          git config user.email mediflow-builder@users.noreply.github.com
+          git switch --quiet --create "issue/$ISSUE" "$PARENT"
+          if [ "$TASK" = merge ]; then git merge --no-edit "$BASE" || true; fi
+
+      - name: Install Claude
+        env:
+          CLAUDE_VERSION: 2.1.352
+        run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_VERSION"
+
+      - name: Work
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+          MODEL: ${{ vars.CLAUDE_MODEL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN is not set. See docs/github-setup.md"
+            exit 1
+          fi
+          model=()
+          if [ -n "$MODEL" ]; then model=(--model "$MODEL"); fi
+          { cat "$RUNNER_TEMP/prompt.md"; echo "The issue is $ISSUE and the task is: $TASK."; } |
+            timeout 85m claude -p "${model[@]}" --permission-mode acceptEdits \
+              --allowedTools "Read,Write,Edit,Glob,Grep,Bash" \
+              --disallowedTools "WebFetch,WebSearch"
+
+      - name: Pack the work
+        env:
+          KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          for name in summary.md question.md; do
+            if [ -f ".loop/$name" ] && [ ! -L ".loop/$name" ]; then cp ".loop/$name" "$out/"; fi
+          done
+          git add --all
+          git commit --quiet --allow-empty --no-verify --message "Work"
+          git update-ref refs/heads/packed HEAD
+          git bundle create --quiet "$out/work.bundle" packed --not "$BASE"
+          if grep -rqF -- "$KEY" "$out" || git log -p "$BASE..packed" | grep -F -- "$KEY" > "$RUNNER_TEMP/found"; then
+            rm -rf "$out"
+            echo "::error::The work contained the key, so it was thrown away. Replace the key."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: work
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [start, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: builder
+    permissions:
+      contents: read
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: ${{ vars.BUILDER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BUILDER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: work
+          path: ${{ runner.temp }}/out
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          FOLDER: ${{ runner.temp }}/out
+          TASK: ${{ needs.start.outputs.task }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          PARENT: ${{ needs.start.outputs.parent }}
+        run: python3 -m tools.publish
+
+  failed:
+    needs: [start, agent, publish]
+    if: ${{ failure() && needs.start.outputs.task != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.start.outputs.number }}
+        run: python3 -m tools.loop failed
