@@ -76,8 +76,11 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
         return 1
 
     branch = f"issue/{issue['id']}"
-    pushed = subprocess.run(["git", "-C", str(repo), "push", "--quiet", "origin",
-                             f"{new}:refs/heads/{branch}"], capture_output=True, text=True)
+    ref = f"refs/heads/{branch}"
+    expected = "" if task == "build" else parent
+    pushed = subprocess.run(["git", "-C", str(repo), "push", "--quiet",
+                             f"--force-with-lease={ref}:{expected}", "origin", f"{new}:{ref}"],
+                            capture_output=True, text=True)
     if pushed.returncode:
         print(f"::error::could not push {branch}: {pushed.stderr}")
         return 1
@@ -90,7 +93,8 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
                 "body": f"Closes #{number}\n\n{summary}\n\n---\n"
                         "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
         except SystemExit:
-            git(repo, "push", "--quiet", "origin", "--delete", branch)
+            subprocess.run(["git", "-C", str(repo), "push", "--quiet",
+                            f"--force-with-lease={ref}:{new}", "origin", f":{ref}"])
             raise
     else:
         gh.run("POST", f"issues/{number}/comments", {"body": summary})

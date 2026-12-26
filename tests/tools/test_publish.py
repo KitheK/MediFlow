@@ -77,6 +77,44 @@ def test_a_branch_without_a_pull_request_is_not_left_behind(work):
     assert work.git("ls-remote", "origin", "refs/heads/issue/E0-1") == ""
 
 
+def remote(work):
+    return work.git("ls-remote", "origin", "refs/heads/issue/E0-1").split()[:1]
+
+
+def test_a_branch_someone_made_during_the_run_is_not_taken_over(work):
+    work.git("push", "-q", "origin", "main:refs/heads/issue/E0-1")
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    gh, code = send(work)
+    assert code == 1 and gh.sent == [] and remote(work) == [work.parent]
+
+
+def test_a_fix_stops_if_the_pull_request_moved_during_the_run(work):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.git("push", "-q", "--force", "origin", "main:refs/heads/issue/E0-1")
+    work.git("checkout", "-q", "packed")
+    work.write("app/E0-1/new.py", "x = 2\n")
+    pack(work)
+    assert send(work, "fix", first)[1] == 1 and remote(work) == [work.parent]
+
+
+def test_a_branch_someone_else_moved_is_not_deleted(work):
+    class Refuses(FakeGitHub):
+        def run(self, method, path, payload=None):
+            work.git("push", "-q", "--force", "origin", "main:refs/heads/issue/E0-1")
+            raise SystemExit("GitHub is down")
+
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    with pytest.raises(SystemExit):
+        publish.publish(Refuses(), work.path, work.out, work.data["issues"][0], 12, "build",
+                        work.parent)
+    assert remote(work) == [work.parent]
+
+
 def test_work_outside_the_issue_is_never_pushed(work):
     work.write("app/E0-2/other.py", "x = 1\n")
     pack(work)
