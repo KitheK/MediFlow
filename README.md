@@ -253,6 +253,11 @@ cd frontend
 npm test
 ```
 
+### Checks on Pull Requests
+Every pull request runs both test suites and the web build (`.github/workflows/tests.yml`), and Claude leaves a
+review on it (`.github/workflows/claude-review.yml`). The review needs a key in the repository's Actions secrets;
+the top of that file lists which.
+
 ### Development Scripts
 ```bash
 # Build the web app for production (also runs the type checker and linter)
