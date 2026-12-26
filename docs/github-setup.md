@@ -48,7 +48,21 @@ and approve pull requests** and save. Leave the choice above it on read-only.
 Without this, GitHub refuses the approval. The review then appears as a comment and `cursor-review`
 fails.
 
-## 4. Try it
+## 4. Let the review start by itself
+
+GitHub blocks the trigger `pull_request_target` in public repositories unless the owner allows it. It
+is risky when a workflow runs a pull request's own code. These three workflows run only the code on
+`main`, so allow it for them and for nothing else.
+
+1. Open **Settings > Actions > Policies** and create a policy called `Checks that run from main`. Set
+   its enforcement to **Active**.
+2. Target these workflow files only: `.github/workflows/review.yml`, `.github/workflows/label.yml` and
+   `.github/workflows/scope.yml`.
+3. Restrict the events to `pull_request_target` and `workflow_dispatch`, and save.
+
+Without this, all three end in "Startup failure". The review can still be started by hand.
+
+## 5. Try it
 
 The workflow runs from `main`, so it starts with the first pull request opened or updated after it
 is merged. For one that is already open, go to **Actions > Cursor review > Run workflow** and enter
@@ -57,9 +71,9 @@ its number.
 Try one clean pull request and one with a deliberate bug. The first should be approved and the
 second should get a request for changes.
 
-## 5. Make it required
+## 6. Make it required
 
-Do this only after step 4 has worked, because it blocks every pull request that has no review.
+Do this only after step 5 has worked, because it blocks every pull request that has no review.
 
 1. Open **Settings > Rules > Rulesets > New branch ruleset**, set it to **Active** and target the
    default branch.

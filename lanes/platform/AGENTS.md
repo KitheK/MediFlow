@@ -25,6 +25,8 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `@` is broken up in the posted review, because it may repeat text that would notify strangers. The review is cut at 60,000 characters, since GitHub refuses more than 65,536.
 - Pull requests from strangers' copies wait until Kithe starts the review, because each one costs money.
 
+- GitHub blocks `pull_request_target` in public repositories by default. A policy allows it for `review.yml`, `label.yml` and `scope.yml` alone, because none of them runs a pull request's code. A new workflow with that trigger needs the same care before it is added.
+
 ## Labels on pull requests
 
 - `tools/labels.py` gives a pull request the label of every lane whose files it changes. It works again after each push and takes away lane labels that no longer fit. Labels that people add stay.
