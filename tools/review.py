@@ -1,15 +1,3 @@
-#!/usr/bin/env python3
-"""Turn Cursor's review of a pull request into an approval or a denial.
-
-.github/workflows/review.yml runs these three steps, always from main's copy of this file:
-  start    decide whether to review, and set the `cursor-review` status to pending
-  context  print the issue that the pull request is for, from main's issue map
-  decide   post the review, then set the status
-
-The reviewer's first line must be "Verdict: APPROVE" or "Verdict: CHANGES". Anything else counts as
-a review that did not run, and never as a pass.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -24,7 +12,7 @@ from tools.issue_map import DEFAULT_MAP, by_id, load
 
 STATUS = "cursor-review"
 VERDICT = re.compile(r"^Verdict: (APPROVE|CHANGES)$")
-LONGEST = 60000  # GitHub refuses a review of more than 65,536 characters
+LONGEST = 60000
 
 
 def set_status(gh, sha: str, state: str, description: str, run_url: str) -> None:
@@ -35,7 +23,6 @@ def set_status(gh, sha: str, state: str, description: str, run_url: str) -> None
 
 
 def start(gh, repo: str, number: int, asked: bool, run_url: str) -> dict[str, str]:
-    """Say whether to review now. `asked` is true when someone started the workflow by hand."""
     pr = gh.get(f"pulls/{number}")
     head = pr["head"]
     out = {"go": "false", "sha": head["sha"], "branch": head["ref"]}
@@ -82,7 +69,6 @@ def decide(gh, number: int, sha: str, text: str | None, result: str, run_url: st
         print("newer commits arrived; their own review decides")
         return 0
 
-    # The reviewer's words may repeat text from the pull request, so they must not notify anyone.
     words = text.strip()[:LONGEST].replace("@", "@\u200b")
     body = f"{words}\n\n---\n_Reviewed by Cursor at {sha[:7]}. [Run log]({run_url})_"
 
@@ -103,8 +89,6 @@ def decide(gh, number: int, sha: str, text: str | None, result: str, run_url: st
 
 
 class GitHub:
-    """The GitHub API, through the `gh` program."""
-
     def __init__(self, repo: str):
         self.repo = repo
 
@@ -127,8 +111,7 @@ class GitHub:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Run one step of the Cursor review.")
     p.add_argument("step", choices=["start", "context", "decide"])
     step = p.parse_args().step
     env = os.environ

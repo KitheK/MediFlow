@@ -1,0 +1,53 @@
+{
+  "checks": [
+    {
+      "name": "audit",
+      "when": [
+        "crates/audit/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p audit"
+    },
+    {
+      "name": "matching",
+      "when": [
+        "crates/matching/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p matching"
+    },
+    {
+      "name": "reports",
+      "when": [
+        "crates/reports/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p reports"
+    },
+    {
+      "name": "mpi",
+      "when": [
+        "services/mpi/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p mpi"
+    },
+    {
+      "name": "worker",
+      "when": [
+        "services/worker/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p worker"
+    },
+    {
+      "name": "exchange",
+      "when": [
+        "crates/exchange/**",
+        "make/fhir.mk"
+      ],
+      "exists": "make/fhir.mk",
+      "run": "make fhir-validate"
+    }
+  ]
+}

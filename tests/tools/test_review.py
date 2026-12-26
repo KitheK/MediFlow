@@ -45,8 +45,6 @@ def decide(gh, text=OK, result="success", sha=SHA):
     return review.decide(gh, 7, sha, text, result, "https://run")
 
 
-# --- which pull requests are reviewed -------------------------------------------
-
 def test_an_open_pull_request_is_reviewed_and_waits_until_then():
     gh = FakeGitHub()
     assert start(gh) == {"go": "true", "sha": SHA, "branch": "issue/E0-1"}
@@ -60,7 +58,6 @@ def test_it_does_not_matter_who_opened_it(login):
 
 @pytest.mark.parametrize("repo", [{"full_name": "stranger/r"}, None])
 def test_a_stranger_s_copy_waits_for_kithe_to_ask(repo):
-    """Each review costs money, and the repository is public."""
     head = {"sha": SHA, "ref": "main", "repo": repo}
     gh = FakeGitHub(head=head)
     assert start(gh)["go"] == "false"
@@ -74,8 +71,6 @@ def test_closed_and_draft_pull_requests_are_left_alone():
     assert start(FakeGitHub(draft=True), asked=True)["go"] == "true"
 
 
-# --- what the reviewer is given ---------------------------------------------------
-
 def test_the_reviewer_gets_the_issue_from_main_s_map():
     data = mapof(issue("E0-1"), issue("E0-2"))
     text = review.issue_text(data, "claude/issue-E0-2-tidy")
@@ -83,8 +78,6 @@ def test_the_reviewer_gets_the_issue_from_main_s_map():
     assert "no issue" in review.issue_text(data, "tidy-up")
     assert "not in the issue map" in review.issue_text(data, "issue/E0-9")
 
-
-# --- the decision -------------------------------------------------------------------
 
 def test_an_approval_becomes_a_real_approval_of_the_commit_that_was_read():
     gh = FakeGitHub()
@@ -135,8 +128,6 @@ def test_a_review_cannot_ping_people_and_is_cut_to_what_github_accepts():
     assert len(gh.reviews[0]["body"]) < 65536
 
 
-# --- the workflow file: the rules that keep the key and main safe ------------------
-
 WORKFLOW = (ROOT / ".github/workflows/review.yml").read_text(encoding="utf-8")
 
 
@@ -147,7 +138,6 @@ def job(name):
 def test_the_rules_and_the_workflow_come_from_main():
     assert "pull_request_target:" in WORKFLOW and "\n  pull_request:" not in WORKFLOW
     assert "\npermissions: {}\n" in WORKFLOW
-    # The default checkout is main. Nothing may check out the pull request as the project itself.
     assert "ref:" not in WORKFLOW
 
 

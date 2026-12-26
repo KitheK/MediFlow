@@ -161,6 +161,7 @@ mediflow/
 ├── AGENTS.md  router.json  issue_map.json      # rules, who owns what, all 102 issues
 ├── Cargo.toml  Cargo.lock  package.json         # created once, then left alone
 ├── make/                                        # one small file per area
+├── lanes/<lane>/    AGENTS.md  checks.json      # each lane's decisions and its own CI
 ├── contracts/
 │   ├── openapi/     identity patients clinical hospital visits pass national
 │   ├── events/      shapes of events between services
@@ -289,7 +290,7 @@ flowchart LR
 | Step | Who | What GitHub enforces |
 | --- | --- | --- |
 | Build | Claude writes the commits. Each one ends with `Co-authored-by: Kithe Kisia` | The pull request comes from a builder app, not your account |
-| Check | Tests, and a check that only the issue’s folders changed | Both are required |
+| Check | The tests of each lane it touches, all at once, and a check that only the issue’s folders changed | Both are required |
 | Decide | Cursor approves or requests changes, against the issue’s own checklist. That includes any you open yourself | One approval is required. New commits cancel an old one, and a review that didn’t run counts as a failure |
 | Merge | You | Only an admin can update `main`, so the builder app can’t merge |
 
@@ -304,7 +305,7 @@ After three denials the pull request gets the label `needs-you` and the lane mov
 - **When a lane stops:** it already has two pull requests waiting. More lanes don’t help if merges pile up, so the loop runs as fast as you merge.
 - **When everything stops:** the tests on `main` fail, the daily run limit is reached, or you set `LOOP_ENABLED` to `false`.
 - **What agents may read as instructions:** only the issue map on main, which changes only when you merge. The repository is public, so the text of issues and comments is treated as data.
-- **What the loop can’t touch:** `.github/`, the queue tools and its own review rules. Four issues need those, so you start them yourself with your cloud agent: E0-1, E0-2, E1-5 and E1-11.
+- **What the loop can’t touch:** `.github/`, the queue tools, each lane’s list of checks and its own review rules. Four issues need those, so you start them yourself with your cloud agent: E0-1, E0-2, E1-5 and E1-11.
 
 ## Phase 0: polish what the agent has finished
 
@@ -440,6 +441,7 @@ These go into `AGENTS.md` in issue E0-1, and Cursor checks each pull request aga
 
 - **Versions:** Rust 1.100 (edition 2024), Axum 0.8, SQLx 0.9, PostgreSQL 18, Redis 8, Keycloak 26.8, Node 22, Expo 58. A new dependency needs its own Platform issue.
 - **Tests first.** Write the failing test, watch it fail, then write the code. Never say a check passed without running it.
+- **No comments in code.** Write the reason for a decision in `lanes/<lane>/AGENTS.md`.
 - **Stay in your parts.** Change only the files the issue lists. If a contract looks wrong, comment on the issue, add `needs-you` and stop.
 - **History:** every change calls `audit::record` in the same transaction. Every view of a record is recorded too.
 - **Access:** every operation calls `access::allow` first. The contract lists who may call it, and an operation with no rule is refused. A call between services uses the service’s own identity.
@@ -594,11 +596,11 @@ Copy Medici's tools/issue_map.py, queue.py, sync_github.py, check_files_allowed.
 
 ### E0-2 Build the builder, fixer and Cursor review workflows
 
-Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: one job named ci that always runs and calls make test, so a new area is tested without a workflow edit.
+Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: each lane has its own checks in lanes/<lane>, chosen by code from the changed files and run at the same time. Tests that cross lanes are a separate set. One job named ci always reports the result.
 
 - **Needs first:** E0-1, E0-10
 - **Labels:** read-closely, session-only, size:M
-- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/scope.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`
+- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/scope.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`, `lanes/**`, `make/**`, `Makefile`, `.gitignore`, `AGENTS.md`, `router.json`, `README.md`
 
 **Done when**
 
@@ -607,7 +609,10 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 - [ ] A review that did not run counts as a failure
 - [ ] A lane fixes its own denied pull request before it takes a new issue
 - [ ] Text from issues and pull requests is treated as data, never as instructions
-- [ ] The ci job always reports, names no folder, and has Rust, pnpm, Docker and PostgreSQL 18 ready
+- [ ] Every lane has its own checks, and a change to one lane does not run another lane's
+- [ ] Tests that cross lanes run when a shared file changes, or when two lanes change together
+- [ ] The same change always gives the same CI jobs, and no AI or secret takes part
+- [ ] The ci job always reports, and a changed file that no check covers runs everything
 - [ ] cursor-review is a commit status, set by a job that always runs, so a skipped review can never look like a pass
 - [ ] Cursor reviews every pull request, including the ones Kithe opens
 - [ ] The review rules and the scope tools are read from main, not from the pull request
@@ -803,11 +808,11 @@ PostgreSQL and Redis for each region, PostgreSQL for the national services, Redi
 
 ### E1-5 Check Rust, web, mobile and contracts on every pull request
 
-Format, lint, tests with PostgreSQL, dependency and licence checks. Only the parts a pull request touches are run.
+Format, lint, tests with PostgreSQL, dependency and licence checks. Add them to the checks that E0-2 gave each lane, so only the parts a pull request touches are run.
 
 - **Needs first:** E0-4, E1-1, E1-2, E8-1, E10-1
 - **Labels:** session-only, size:M
-- **Files:** `.github/workflows/ci.yml`, `make/ci.mk`
+- **Files:** `.github/workflows/ci.yml`, `make/ci.mk`, `lanes/*/checks.json`
 
 **Done when**
 

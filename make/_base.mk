@@ -1,8 +1,3 @@
-# Shared by the other files here. The name starts with _ so that it is read first.
-#
-# To add an area, create make/<area>.mk with a line "test: <area>-test" and that target.
-# `make test` then runs it, in CI as well. Wrap an area in "ifneq ($(wildcard <file>),)" so that
-# it is left out when its folder is not there.
 .DEFAULT_GOAL := help
 .PHONY: help test
 
@@ -14,7 +9,6 @@ PY ?= python3
 VENV_BIN := bin
 endif
 
-# Python packages are installed here, one folder for each area. Git ignores it.
 VENVS := $(CURDIR)/.venv
 
 help:
@@ -27,6 +21,8 @@ help:
 	@echo "make web-build      build the web app"
 	@echo "make web-test       test the web app, and check that it builds"
 	@echo "make tools-test     test the issue map, queue and checks"
+	@echo "make map-check      check the issue map and the checks of each lane"
+	@echo "make lane L=visits  run the checks of one lane"
 	@echo "make docs-check     check the links in the documents"
 	@echo "make scope          check this branch against its issue"
 	@echo "make hooks          add the co-author line to every commit"

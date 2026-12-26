@@ -1,0 +1,67 @@
+{
+  "checks": [
+    {
+      "name": "platform",
+      "when": [
+        "crates/platform/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p platform"
+    },
+    {
+      "name": "cache",
+      "when": [
+        "crates/cache/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p cache"
+    },
+    {
+      "name": "gateway",
+      "when": [
+        "services/gateway/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p gateway"
+    },
+    {
+      "name": "images",
+      "when": [
+        "infra/images/**",
+        "make/images.mk"
+      ],
+      "exists": "make/images.mk",
+      "heavy": true,
+      "run": "make images-test"
+    },
+    {
+      "name": "backup",
+      "when": [
+        "infra/backup/**",
+        "make/backup.mk"
+      ],
+      "exists": "make/backup.mk",
+      "heavy": true,
+      "run": "make restore-drill"
+    },
+    {
+      "name": "kubernetes",
+      "when": [
+        "infra/k8s/**",
+        "make/k8s.mk"
+      ],
+      "exists": "make/k8s.mk",
+      "heavy": true,
+      "run": "make k8s-smoke"
+    },
+    {
+      "name": "rollback",
+      "when": [
+        "make/release.mk"
+      ],
+      "exists": "make/release.mk",
+      "heavy": true,
+      "run": "make rollback-drill"
+    }
+  ]
+}

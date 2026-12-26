@@ -3,7 +3,8 @@ decides whether it can be merged, so be exact and check everything yourself.
 
 The files:
 
-- `AGENTS.md`: the project's rules. They bind the pull request.
+- `AGENTS.md`: the project's rules. They bind the pull request. `lanes/<lane>/AGENTS.md` holds the
+  decisions of each lane.
 - `review/issue.txt`: the issue being built, from the issue map on main, with its checks.
 - `review/description.json`: what the author says the pull request does.
 - `review/changes.diff`: what changed. `review/commits.txt`: the commit messages.

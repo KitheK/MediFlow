@@ -19,8 +19,6 @@ def problems(*issues, routes=None):
     return im.validate(mapof(*issues), routes or router())
 
 
-# --- what is ready ------------------------------------------------------------
-
 def test_an_issue_is_ready_when_everything_it_needs_has_passed():
     data = mapof(issue("E0-1", status="done", passes=True), issue("E0-2", ["E0-1"]),
                  issue("E0-3", ["E0-2"]))
@@ -31,8 +29,6 @@ def test_done_without_passing_does_not_count():
     data = mapof(issue("E0-1", status="done"), issue("E0-2", ["E0-1"]))
     assert im.ready(data) == []
 
-
-# --- validation ---------------------------------------------------------------
 
 def test_a_good_map_has_no_problems():
     assert problems(issue("E0-1"), issue("E0-2", ["E0-1"])) == []
@@ -124,8 +120,6 @@ def test_saving_the_real_map_changes_only_what_was_changed(tmp_path):
     im.save(tmp_path / "copy.json", json.loads(before))
     assert (tmp_path / "copy.json").read_bytes().decode() == before.rstrip("\n") + "\n"
 
-
-# --- complete -----------------------------------------------------------------
 
 def finish(tmp_path, *acceptance, **fields):
     path = write(tmp_path, mapof(issue("E0-1", acceptance=list(acceptance), **fields)))

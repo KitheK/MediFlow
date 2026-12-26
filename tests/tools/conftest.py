@@ -34,8 +34,6 @@ def make_router(**parts):
 
 
 class Repo:
-    """A throwaway git repository, kept away from the person's own git settings."""
-
     def __init__(self, path):
         self.path = path
         self.env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}

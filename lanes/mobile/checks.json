@@ -1,0 +1,16 @@
+{
+  "checks": [
+    {
+      "name": "app",
+      "when": [
+        "apps/mobile/**",
+        "make/mobile.mk"
+      ],
+      "exists": "make/mobile.mk",
+      "needs": [
+        "node"
+      ],
+      "run": "make mobile-test"
+    }
+  ]
+}

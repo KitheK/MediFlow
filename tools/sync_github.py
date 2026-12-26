@@ -1,18 +1,3 @@
-#!/usr/bin/env python3
-"""Make the GitHub issues match issue_map.json.
-
-An issue that `replaces` an older one takes over that number: it is renamed and keeps its history.
-Every other issue is created once. Later runs find each issue by its number, its "[ID]" title or
-the hidden mark in its text, so running this again never makes a second copy. If two GitHub issues
-claim one ID, nothing is changed.
-
-The repository is public, so issues opened by strangers are never matched. Closed issues are never
-reopened, and labels that people add are kept.
-
-Usage: python -m tools.sync_github [--repo OWNER/NAME] [--dry-run]
-Needs `gh`, signed in.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,7 +14,7 @@ LABELS = ROOT / ".github/labels.json"
 MARK = "<!-- mediflow-issue-id: {} -->"
 MARK_RE = re.compile(r"<!-- mediflow-issue-id: (E\d+-\d+) -->")
 TITLE_RE = re.compile(r"^\[(E\d+-\d+)\] ")
-OURS = ("lane:", "size:", "status:", "owner:")  # label groups that this tool looks after
+OURS = ("lane:", "size:", "status:", "owner:")
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 
@@ -69,7 +54,6 @@ class Result:
 
 
 def match(data: dict, on_github: list[dict]) -> dict[str, dict]:
-    """Pair each ID with the GitHub issue that already stands for it. Stops if that is unclear."""
     trusted = {i["number"]: i for i in on_github if "pull_request" not in i
                and (i["author_association"] in TRUSTED or i["user"]["type"] == "Bot")}
     claims: dict[str, set[int]] = {i["id"]: set() for i in data["issues"]}
@@ -115,7 +99,7 @@ def sync(gh, data: dict, dry: bool = False) -> Result:
             write("PATCH", f"labels/{want['name']}", want)
 
     numbers = {iid: issue["number"] for iid, issue in found.items()}
-    for issue in data["issues"]:  # first, make sure every issue exists
+    for issue in data["issues"]:
         if issue["id"] in found:
             continue
         print(f"create {title_of(issue)}")
@@ -127,10 +111,10 @@ def sync(gh, data: dict, dry: bool = False) -> Result:
             found[issue["id"]] = made
             numbers[issue["id"]] = made["number"]
 
-    for issue in data["issues"]:  # then fill in the rest, now that every number is known
+    for issue in data["issues"]:
         now = found.get(issue["id"])
         if now is None:
-            continue  # a dry run: it would have been created above
+            continue
         number, names = now["number"], {label["name"] for label in now["labels"]}
         kept = {n for n in names if not n.startswith(OURS)}
         want = {"title": title_of(issue), "body": render_body(issue, index, numbers)}
@@ -156,8 +140,6 @@ def sync(gh, data: dict, dry: bool = False) -> Result:
 
 
 class GitHub:
-    """The GitHub API, through the `gh` program."""
-
     def __init__(self, repo: str, pause: float = 1.0):
         self.repo, self.pause = repo, pause
 
@@ -174,7 +156,7 @@ class GitHub:
         return json.loads(done.stdout) if done.stdout.strip() else {}
 
     def call(self, method: str, path: str, payload: dict):
-        time.sleep(self.pause)  # GitHub asks for a second between changes
+        time.sleep(self.pause)
         return self.run(method, path, payload)
 
     def list(self, path: str) -> list[dict]:
@@ -190,8 +172,7 @@ class GitHub:
 
 def main(argv: list[str] | None = None) -> int:
     data = load(DEFAULT_MAP)
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Make the GitHub issues match issue_map.json.")
     p.add_argument("--repo", default=data["repo"])
     p.add_argument("--dry-run", action="store_true", help="say what would change, and stop")
     args = p.parse_args(argv)

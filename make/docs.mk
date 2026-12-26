@@ -1,4 +1,3 @@
-# The documents
 .PHONY: docs-check
 
 test: docs-check

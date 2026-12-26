@@ -38,7 +38,6 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
     commands = plan("test", tmp_path)
     assert "cargo test" in commands
-    # This copy has no backend or frontend folder, so those areas stay out.
     assert "watchAll" not in commands and "cd backend" not in commands
 
 

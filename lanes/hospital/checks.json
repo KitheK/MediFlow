@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "resources",
+      "when": [
+        "crates/resources/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p resources"
+    },
+    {
+      "name": "flow",
+      "when": [
+        "crates/flow/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p flow"
+    },
+    {
+      "name": "outcomes",
+      "when": [
+        "crates/outcomes/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test -p outcomes"
+    }
+  ]
+}

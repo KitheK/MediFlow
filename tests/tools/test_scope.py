@@ -11,7 +11,6 @@ APP = "mediflow-builder[bot]"
 
 @pytest.fixture
 def work(repo):
-    """main holds a map with three issues; the branch starts level with it."""
     repo.data = mapof(issue("E0-1"), issue("E0-2"), issue("E0-3", labels=["session-only"]))
     repo.write_map(repo.data)
     repo.write("other.txt", "\n".join(f"line {n}" for n in range(30)))
@@ -88,7 +87,6 @@ def test_adding_removing_or_breaking_the_map_fails(work):
 
 
 def test_a_branch_cannot_widen_its_own_limits(work):
-    """The list of files comes from main, even when the branch rewrites it."""
     data = copy.deepcopy(work.data)
     data["issues"][0]["files_allowed"] = ["**"]
     work.write_map(data)
@@ -142,3 +140,9 @@ def test_a_main_without_a_map_fails(repo, capsys):
     repo.git("branch", "work")
     assert check(repo) == 1
     assert "no issue_map.json" in capsys.readouterr().out
+
+
+def test_an_issue_may_update_the_decisions_of_its_own_lane_only():
+    one = issue("E0-1", lane="visits")
+    changed = ["lanes/visits/AGENTS.md", "lanes/records/AGENTS.md", "lanes/visits/checks.json"]
+    assert scope.outside(changed, one) == changed[1:]

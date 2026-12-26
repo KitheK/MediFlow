@@ -1,0 +1,226 @@
+{
+  "checks": [
+    {
+      "name": "old-web",
+      "when": [
+        "frontend/**",
+        "make/web.mk"
+      ],
+      "exists": "frontend/package.json",
+      "needs": [
+        "node"
+      ],
+      "run": "make web-test"
+    },
+    {
+      "name": "tokens",
+      "when": [
+        "packages/tokens/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter tokens test"
+    },
+    {
+      "name": "api-client",
+      "when": [
+        "packages/api-client/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter api-client test"
+    },
+    {
+      "name": "ui-icons",
+      "when": [
+        "packages/ui/src/icons/**",
+        "apps/web/public/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter ui test src/icons/ --passWithNoTests"
+    },
+    {
+      "name": "ui-forms",
+      "when": [
+        "packages/ui/src/forms/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter ui test src/forms/ --passWithNoTests"
+    },
+    {
+      "name": "ui-data",
+      "when": [
+        "packages/ui/src/data/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter ui test src/data/ --passWithNoTests"
+    },
+    {
+      "name": "ui-overlays",
+      "when": [
+        "packages/ui/src/overlays/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter ui test src/overlays/ --passWithNoTests"
+    },
+    {
+      "name": "admissions",
+      "when": [
+        "apps/web/src/staff/admissions/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/admissions/ --passWithNoTests"
+    },
+    {
+      "name": "analytics",
+      "when": [
+        "apps/web/src/staff/analytics/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/analytics/ --passWithNoTests"
+    },
+    {
+      "name": "appointments",
+      "when": [
+        "apps/web/src/staff/appointments/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/appointments/ --passWithNoTests"
+    },
+    {
+      "name": "beds",
+      "when": [
+        "apps/web/src/staff/beds/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/beds/ --passWithNoTests"
+    },
+    {
+      "name": "clinic-code",
+      "when": [
+        "apps/web/src/staff/clinic-code/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/clinic-code/ --passWithNoTests"
+    },
+    {
+      "name": "dashboard",
+      "when": [
+        "apps/web/src/staff/dashboard/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/dashboard/ --passWithNoTests"
+    },
+    {
+      "name": "decisions",
+      "when": [
+        "apps/web/src/staff/decisions/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/decisions/ --passWithNoTests"
+    },
+    {
+      "name": "invite",
+      "when": [
+        "apps/web/src/staff/invite/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/invite/ --passWithNoTests"
+    },
+    {
+      "name": "matches",
+      "when": [
+        "apps/web/src/staff/matches/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/matches/ --passWithNoTests"
+    },
+    {
+      "name": "patients",
+      "when": [
+        "apps/web/src/staff/patients/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/patients/ --passWithNoTests"
+    },
+    {
+      "name": "people",
+      "when": [
+        "apps/web/src/staff/people/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/people/ --passWithNoTests"
+    },
+    {
+      "name": "scan",
+      "when": [
+        "apps/web/src/staff/scan/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/scan/ --passWithNoTests"
+    },
+    {
+      "name": "settings",
+      "when": [
+        "apps/web/src/staff/settings/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "pnpm install --frozen-lockfile && pnpm --filter web test src/staff/settings/ --passWithNoTests"
+    }
+  ]
+}

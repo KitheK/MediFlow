@@ -1,10 +1,3 @@
-#!/usr/bin/env python3
-"""Check that every link from one Markdown file to another file in the repository works.
-
-Usage: python -m tools.check_docs [--repo DIR]
-Web addresses are not visited, and links inside code are ignored.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,8 +33,8 @@ def broken_links(repo: Path, page: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description="Check that every link between files in the documents works.")
     p.add_argument("--repo", type=Path, default=Path("."))
     repo = p.parse_args(argv).repo
     listed = git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")

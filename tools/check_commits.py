@@ -1,10 +1,3 @@
-#!/usr/bin/env python3
-"""Check that every commit on a branch ends with the co-author line. Merge commits are left out.
-
-Usage: python -m tools.check_commits [--repo DIR] [--base origin/main] [--head HEAD]
-`make hooks` installs a hook that adds the line for you.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,8 +16,8 @@ def missing(repo: Path, base: str, head: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description="Check that every commit on a branch ends with the co-author line.")
     p.add_argument("--repo", type=Path, default=Path("."))
     p.add_argument("--base", default="origin/main")
     p.add_argument("--head", default="HEAD")

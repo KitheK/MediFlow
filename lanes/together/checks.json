@@ -1,0 +1,150 @@
+{
+  "checks": [
+    {
+      "name": "documents",
+      "when": [
+        "**/*.md",
+        "docs/**"
+      ],
+      "run": "make docs-check"
+    },
+    {
+      "name": "contracts",
+      "when": [
+        "contracts/**",
+        "make/contracts.mk"
+      ],
+      "exists": "make/contracts.mk",
+      "needs": [
+        "node"
+      ],
+      "run": "make contracts-check"
+    },
+    {
+      "name": "rust-workspace",
+      "when": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "deny.toml",
+        ".cargo/**",
+        "make/rust.mk",
+        "crates/platform/**",
+        "crates/access/**",
+        "crates/audit/**",
+        "crates/cache/**",
+        "crates/patients/**",
+        "crates/resources/**",
+        "contracts/vectors/**",
+        "services/core/**"
+      ],
+      "across": [
+        "crates/**",
+        "services/**"
+      ],
+      "exists": "make/rust.mk",
+      "run": "make db && cargo test --workspace"
+    },
+    {
+      "name": "web-app",
+      "when": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "make/web.mk",
+        "apps/web/index.html",
+        "apps/web/vite.config.ts",
+        "apps/web/src/app/**",
+        "apps/web/src/old/**",
+        "packages/**"
+      ],
+      "across": [
+        "apps/web/**"
+      ],
+      "exists": "apps/web/package.json",
+      "needs": [
+        "node"
+      ],
+      "run": "make web-test"
+    },
+    {
+      "name": "access-rules",
+      "when": [
+        "tests/access/**",
+        "make/access.mk"
+      ],
+      "also": [
+        "crates/**",
+        "services/**",
+        "contracts/openapi/**"
+      ],
+      "exists": "make/access.mk",
+      "run": "make access-test"
+    },
+    {
+      "name": "system",
+      "when": [
+        "infra/compose/**",
+        "infra/observability/**",
+        "make/infra.mk"
+      ],
+      "also": [
+        "services/**"
+      ],
+      "exists": "make/infra.mk",
+      "run": "make up && make smoke"
+    },
+    {
+      "name": "parity",
+      "when": [
+        "tests/parity/**",
+        "make/parity.mk"
+      ],
+      "also": [
+        "services/core/**"
+      ],
+      "across": [
+        "crates/**"
+      ],
+      "exists": "make/parity.mk",
+      "needs": [
+        "python"
+      ],
+      "run": "make parity"
+    },
+    {
+      "name": "journeys",
+      "when": [
+        "tests/journeys/**",
+        "make/journeys.mk"
+      ],
+      "also": [
+        "services/**"
+      ],
+      "across": [
+        "crates/**",
+        "apps/web/**",
+        "contracts/openapi/**"
+      ],
+      "exists": "make/journeys.mk",
+      "needs": [
+        "node"
+      ],
+      "run": "make journeys"
+    },
+    {
+      "name": "phone-journeys",
+      "when": [
+        "apps/mobile/e2e/**",
+        "make/mobile-e2e.mk"
+      ],
+      "exists": "make/mobile-e2e.mk",
+      "needs": [
+        "node"
+      ],
+      "runner": "macos-latest",
+      "heavy": true,
+      "run": "make mobile-e2e"
+    }
+  ]
+}
