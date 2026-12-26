@@ -8,13 +8,30 @@ The shared look, every staff page, and the web app that runs today.
 
 - Each page has its own check, which runs only the tests in its folder. Shared packages also run the whole web app, because every page uses them.
 - A page with no tests yet passes in CI. `complete` still refuses to finish an issue whose test command ran none.
-- `old-web` stops when `frontend/` is gone, and `web-app` in the shared set takes over once `apps/web` exists.
+- `old-web` no longer runs, because `frontend/` is gone. `web-app` in the shared set tests the whole web app.
 - The web client is made from the contracts at build time and never committed, so contract changes cause no conflicts.
+
+## How the web app is laid out
+
+- `src/app` holds what every page shares: the routes, the sign-in state, the role rules and the connection to the server. `src/old` holds today's pages, menu and styles, and goes away in E8-19.
+- Each new page fills one folder, `src/staff/<page>` or `src/patient/<page>`, by replacing what its `index.tsx` exports. `app/pages.tsx` already gives it every address below `/staff/<page>` or `/patient/<page>`, so a page adds its own sub-pages without touching the routes. Until then it says that it isn't built.
+- A new page that shows patients opens only for the roles that can open Patients today. `patient/join` is the only new page that opens signed out. `clinic-code` has no menu, because it fills a screen at the front desk.
+- The patient pages ask only for a signed-in person, because no account has a patient role yet. E8-7 adds that rule.
+- `ui` has no single entry point, so a page loads only the folders it names.
+- A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
+- `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
+
+## Dependencies
+
+- Everything the later web pages should need is installed, because their issues can't change the lockfile: `oidc-client-ts` for Keycloak, `qr` to draw and read QR codes, `idb` for the pass key, `openapi-typescript`, `openapi-fetch` and `msw` for the client and fake server, Radix for pop-up windows, `vite-plugin-pwa` for installing, and `vitest-axe` for accessibility checks.
+- TypeScript stays on 5, because `openapi-typescript` needs it. Tailwind stays on 3, because the old styles are written for it. ESLint stays on 9, because `eslint-plugin-jsx-a11y` needs it. jsdom stays on 27, because later versions need a newer Node than some computers here have.
+- The linter is lenient only in `src/old`.
+- The tests wait longer than usual, because a busy computer runs them slowly.
 
 ## The web app that runs today
 
-- `permissions.ts` only hides what a role can't open. The server enforces the same rules in `permissions.py`, and `fakeServer.ts` copies them for the tests.
-- An empty `REACT_APP_API_URL` means the same address as the page, and `npm start` forwards `/api` to the server. Set it when they are hosted apart.
+- `app/permissions.ts` only hides what a role can't open. The server enforces the same rules in `permissions.py`, and `fakeServer.ts` copies them for the tests.
+- An empty `REACT_APP_API_URL` means the same address as the page, and `make web-start` forwards `/api` to the server. Set it when they are hosted apart. The name is from the old build tool and stays, so nobody's setup breaks. Newer settings start with `VITE_`.
 - Signing out clears the loaded data, because the next person may not be allowed to see it.
 - An expired session signs the person out through `AuthContext`, which also shows sign-in errors.
 - Pages with no server side yet show `SampleDataNotice`.
