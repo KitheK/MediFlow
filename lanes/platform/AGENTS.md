@@ -48,7 +48,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `services/core` holds the only list of modules, `MODULES`. Core takes addresses and migrations from it, and the worker takes `on_event`. A test fails if a crate with migrations is missing from it.
 - There are 14 modules, one more than the plan counts, because the history (`audit`) has addresses of its own. `platform`, `cache`, `access`, `pass-code` and `matching` are libraries.
 - Until a module is built, `/<module>` answers 501. A stub claims only that one address, so a module can add an address under another module's name without stopping core from starting. Two modules that claim the same address and method do stop it.
-- Tests in `services/core` compare modules with themselves and never expect 501, because no later issue may edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
+- Tests in `services/core` and `services/worker` never expect a module to be unbuilt, because the issue that builds it may not edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
 - `services/core/tests/interfaces.rs` uses every shared signature in the plan, so a changed signature doesn't compile.
 
 ### What isn't built refuses
