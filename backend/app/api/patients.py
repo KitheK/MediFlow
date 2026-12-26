@@ -23,7 +23,6 @@ from app.models.user import User
 
 router = APIRouter(dependencies=[Depends(area(read=CARE, change=CARE))])
 
-# Patient Management
 @router.post("/", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 async def create_patient(
     patient_data: PatientCreate,
@@ -31,7 +30,6 @@ async def create_patient(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new patient"""
-    # Check if patient ID already exists
     if db.query(Patient).filter(Patient.patient_id == patient_data.patient_id).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -140,7 +138,6 @@ async def delete_patient(
     patient.deleted_at = datetime.utcnow()
     db.commit()
 
-# Admission Management
 @router.post("/{patient_id}/admissions", response_model=AdmissionResponse, status_code=status.HTTP_201_CREATED)
 async def create_admission(
     patient_id: UUID,
@@ -149,7 +146,6 @@ async def create_admission(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new admission for a patient"""
-    # Verify patient exists
     patient = db.query(Patient).filter(
         Patient.id == patient_id,
         Patient.is_deleted == 0
@@ -161,7 +157,6 @@ async def create_admission(
             detail="Patient not found"
         )
     
-    # Check if admission number already exists
     if db.query(Admission).filter(Admission.admission_number == admission_data.admission_number).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -203,7 +198,6 @@ async def get_patient_admissions(
     
     return admissions
 
-# Discharge Management
 @router.post("/admissions/{admission_id}/discharge", response_model=DischargeResponse, status_code=status.HTTP_201_CREATED)
 async def create_discharge(
     admission_id: UUID,
@@ -223,14 +217,12 @@ async def create_discharge(
             detail="Admission not found"
         )
     
-    # Check if discharge already exists
     if db.query(Discharge).filter(Discharge.admission_id == admission_id).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Discharge record already exists for this admission"
         )
     
-    # Calculate length of stay
     admission_date = datetime.combine(admission.admission_date, datetime.min.time())
     discharge_date = datetime.combine(discharge_data.discharge_date, datetime.min.time())
     length_of_stay = (discharge_date - admission_date).days
@@ -246,7 +238,6 @@ async def create_discharge(
     
     return db_discharge
 
-# Patient Outcomes
 @router.post("/{patient_id}/outcomes", response_model=PatientOutcomeResponse, status_code=status.HTTP_201_CREATED)
 async def create_patient_outcome(
     patient_id: UUID,
@@ -301,7 +292,6 @@ async def get_patient_outcomes(
     
     return outcomes
 
-# Readmissions
 @router.post("/{patient_id}/readmissions", response_model=ReadmissionResponse, status_code=status.HTTP_201_CREATED)
 async def create_readmission(
     patient_id: UUID,
@@ -331,7 +321,6 @@ async def create_readmission(
     
     return db_readmission
 
-# Satisfaction Scores
 @router.post("/{patient_id}/satisfaction", response_model=SatisfactionScoreResponse, status_code=status.HTTP_201_CREATED)
 async def create_satisfaction_score(
     patient_id: UUID,
@@ -360,6 +349,3 @@ async def create_satisfaction_score(
     db.refresh(db_satisfaction)
     
     return db_satisfaction
-
-
-

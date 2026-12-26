@@ -1,4 +1,3 @@
-// frontend/src/components/DoctorForm.tsx
 import React, { useState } from 'react';
 
 interface DoctorFormProps {
@@ -67,7 +66,6 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ onSubmit, onCancel, initialData
       [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
     }));
     
-    // Clear error when user starts typing
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }

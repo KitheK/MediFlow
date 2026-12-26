@@ -90,7 +90,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('token');
-    queryClient.clear(); // The next person may not be allowed to see what this one loaded
+    queryClient.clear();
     setToken(null);
     setUser(null);
     toast.success('Logged out successfully');
@@ -106,9 +106,4 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
-
-
-
-
-
 

@@ -19,7 +19,6 @@ from app.models.user import User
 
 router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=RUNS_HOSPITAL))])
 
-# What each role sees of a record. Money figures are left empty for the rest.
 def visible_department(department: Department, user: User) -> DepartmentResponse:
     shown = DepartmentResponse.model_validate(department)
     return shown if user.role in FINANCES else hide(shown, "cost_per_day")
@@ -32,7 +31,6 @@ def visible_equipment(item: Equipment, user: User) -> EquipmentResponse:
     shown = EquipmentResponse.model_validate(item)
     return shown if user.role in FINANCES else hide(shown, "maintenance_cost")
 
-# Department Management
 @router.post("/departments", response_model=DepartmentResponse, status_code=status.HTTP_201_CREATED)
 async def create_department(
     department_data: DepartmentCreate,
@@ -106,7 +104,6 @@ async def update_department(
     
     return department
 
-# Bed Management
 @router.post("/beds", response_model=BedResponse, status_code=status.HTTP_201_CREATED)
 async def create_bed(
     bed_data: BedCreate,
@@ -114,7 +111,6 @@ async def create_bed(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new bed"""
-    # Verify department exists
     department = db.query(Department).filter(
         Department.id == bed_data.department_id,
         Department.is_deleted == 0
@@ -202,7 +198,6 @@ async def update_bed(
     
     return bed
 
-# Staff Management
 @router.post("/staff", response_model=StaffResponse, status_code=status.HTTP_201_CREATED)
 async def create_staff(
     staff_data: StaffCreate,
@@ -210,7 +205,6 @@ async def create_staff(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create a new staff member"""
-    # Verify department exists
     department = db.query(Department).filter(
         Department.id == staff_data.department_id,
         Department.is_deleted == 0
@@ -222,14 +216,12 @@ async def create_staff(
             detail="Department not found"
         )
     
-    # Check if employee ID already exists
     if db.query(Staff).filter(Staff.employee_id == staff_data.employee_id).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Employee ID already exists"
         )
     
-    # Check if email already exists
     if db.query(Staff).filter(Staff.email == staff_data.email).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -316,7 +308,6 @@ async def update_staff(
     
     return staff
 
-# Equipment Management
 @router.post("/equipment", response_model=EquipmentResponse, status_code=status.HTTP_201_CREATED)
 async def create_equipment(
     equipment_data: EquipmentCreate,
@@ -324,7 +315,6 @@ async def create_equipment(
     current_user: User = Depends(get_current_active_user)
 ):
     """Create new equipment"""
-    # Verify department exists
     department = db.query(Department).filter(
         Department.id == equipment_data.department_id,
         Department.is_deleted == 0
@@ -336,7 +326,6 @@ async def create_equipment(
             detail="Department not found"
         )
     
-    # Check if equipment ID already exists
     if db.query(Equipment).filter(Equipment.equipment_id == equipment_data.equipment_id).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -423,7 +412,6 @@ async def update_equipment(
     
     return equipment
 
-# Resource Utilization Endpoints
 @router.get("/departments/{department_id}/utilization")
 async def get_department_utilization(
     department_id: UUID,
@@ -442,7 +430,6 @@ async def get_department_utilization(
             detail="Department not found"
         )
     
-    # Bed utilization
     total_beds = db.query(Bed).filter(
         and_(Bed.department_id == department_id, Bed.is_deleted == 0)
     ).count()
@@ -455,7 +442,6 @@ async def get_department_utilization(
     ).count()
     bed_utilization = (occupied_beds / total_beds * 100) if total_beds > 0 else 0
     
-    # Staff utilization
     total_staff = db.query(Staff).filter(
         and_(Staff.department_id == department_id, Staff.is_deleted == 0)
     ).count()
@@ -468,7 +454,6 @@ async def get_department_utilization(
     ).count()
     staff_utilization = (active_staff / total_staff * 100) if total_staff > 0 else 0
     
-    # Equipment utilization
     total_equipment = db.query(Equipment).filter(
         and_(Equipment.department_id == department_id, Equipment.is_deleted == 0)
     ).count()
@@ -494,6 +479,3 @@ async def get_department_utilization(
         "total_equipment": total_equipment,
         "in_use_equipment": in_use_equipment
     }
-
-
-

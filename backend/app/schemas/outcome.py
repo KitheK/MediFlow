@@ -6,7 +6,6 @@ from enum import Enum
 
 from app.models.outcome import OutcomeType, ReadmissionReason
 
-# Patient Outcome Schemas
 class PatientOutcomeBase(BaseModel):
     outcome_type: OutcomeType
     outcome_date: date
@@ -31,7 +30,6 @@ class PatientOutcomeResponse(PatientOutcomeBase):
     class Config:
         from_attributes = True
 
-# Readmission Schemas
 class ReadmissionBase(BaseModel):
     readmission_date: date
     days_since_discharge: int = Field(..., ge=0)
@@ -55,7 +53,6 @@ class ReadmissionResponse(ReadmissionBase):
     class Config:
         from_attributes = True
 
-# Satisfaction Score Schemas
 class SatisfactionScoreBase(BaseModel):
     survey_date: date
     overall_satisfaction: int = Field(..., ge=1, le=5, description="Overall satisfaction rating 1-5")
@@ -83,6 +80,3 @@ class SatisfactionScoreResponse(SatisfactionScoreBase):
     
     class Config:
         from_attributes = True
-
-
-

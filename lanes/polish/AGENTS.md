@@ -20,3 +20,19 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - `_base.mk` starts with an underscore so that it is read first.
 - An area leaves itself out when its folder is missing.
 - Python packages go in `.venv`, one folder for each area, and are installed again only when their list changes.
+
+## The Python app
+
+- Roles are listed one by one in `permissions.py`, so a role added later gets nothing until someone adds it. A new operation in a staff area starts closed.
+- A new read that is open to all staff fails a test until someone decides on it.
+- Money figures are left empty for roles that may not see finances.
+- Every refused sign-in gets the same reply and takes as long, so it never shows whether an account exists.
+- A sign-in locks the user's row until it is saved, so tries sent at once are all counted. The row must be let go before returning, or the next try could freeze the server.
+- `ENVIRONMENT` set to anything but `local` means other people can reach the server, so a known or short secret key is refused.
+- Logging database statements also prints personal data and password hashes. Keep it off.
+- Run `app.upgrade_database` with the server stopped, after getting new code. It keeps every record and copies a SQLite file first. `FIRST_TABLES` lists the tables of version 0001, so leave it alone when tables are added.
+- SQLite can change a column only by rebuilding its table, returns times without a zone (they are stored in UTC), and has no ID type.
+- Enum columns store the lowercase value, because the API, `init.sql` and the reports all use it.
+- The occupancy trend is an estimate from admissions and discharges, not a daily count.
+- Tests point the app at a throwaway database before anything imports it.
+- Docstrings stay on the operations and on the migrations, because the API page and Alembic show them.

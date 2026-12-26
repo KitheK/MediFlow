@@ -27,7 +27,6 @@ const createQueryClient = () =>
     },
   });
 
-// Everything inside this needs a signed-in user and shares the menu.
 const SignedInPages: React.FC = () => (
   <ProtectedRoute>
     <Layout>

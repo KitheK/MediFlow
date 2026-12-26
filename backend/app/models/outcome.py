@@ -34,7 +34,6 @@ class PatientOutcome(Base, TimestampMixin, SoftDeleteMixin):
     follow_up_date = Column(Date, nullable=True)
     notes = Column(Text, nullable=True)
     
-    # Relationships
     patient = relationship("Patient", back_populates="outcomes")
     admission = relationship("Admission")
 
@@ -48,11 +47,10 @@ class Readmission(Base, TimestampMixin, SoftDeleteMixin):
     days_since_discharge = Column(Integer, nullable=False)
     readmission_reason = Column(value_enum(ReadmissionReason), nullable=False)
     readmission_department_id = Column(UUID(as_uuid=True), ForeignKey("departments.id"), nullable=False)
-    severity_score = Column(Integer, nullable=True)  # 1-10
+    severity_score = Column(Integer, nullable=True)
     preventable = Column(Boolean, nullable=True)
     notes = Column(Text, nullable=True)
     
-    # Relationships
     patient = relationship("Patient", back_populates="readmissions")
     original_admission = relationship("Admission")
     readmission_department = relationship("Department")
@@ -65,7 +63,6 @@ class SatisfactionScore(Base, TimestampMixin, SoftDeleteMixin):
     admission_id = Column(UUID(as_uuid=True), ForeignKey("admissions.id"), nullable=True)
     survey_date = Column(Date, nullable=False)
     
-    # Ratings, all 1-5
     overall_satisfaction = Column(Integer, nullable=False)
     care_quality = Column(Integer, nullable=True)
     communication = Column(Integer, nullable=True)
@@ -79,6 +76,5 @@ class SatisfactionScore(Base, TimestampMixin, SoftDeleteMixin):
     comments = Column(Text, nullable=True)
     improvement_suggestions = Column(Text, nullable=True)
     
-    # Relationships
     patient = relationship("Patient", back_populates="satisfaction_scores")
     admission = relationship("Admission")

@@ -1,4 +1,3 @@
-// Test helper: stands in for the network, so everything above it is the real app.
 import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from 'axios';
 import api from './services/api';
 
@@ -52,7 +51,6 @@ const replies: { [path: string]: unknown } = {
   '/api/resources/staff': [], '/api/resources/equipment': [],
 };
 
-// The same rules as the real server's app/core/permissions.py.
 function replyFor(path: string, role: string) {
   const seesFinances = ['manager', 'analyst', 'admin'].includes(role);
   if (path === '/api/auth/me') return { ...user, role };

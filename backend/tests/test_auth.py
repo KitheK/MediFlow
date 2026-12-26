@@ -141,7 +141,6 @@ def test_a_very_long_password_is_refused_like_any_other(login, attempt):
 
 
 def test_refusing_a_locked_account_lets_go_of_its_row_at_once(login):
-    """On PostgreSQL a row still reserved here would freeze the server on the next try."""
     from app.core.sign_in import check_sign_in
 
     login("nurse")

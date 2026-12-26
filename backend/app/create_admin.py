@@ -1,7 +1,3 @@
-"""Create an admin account: python -m app.create_admin
-
-Only an admin can register other users, so a new database needs this once.
-"""
 import getpass
 
 from pydantic import ValidationError

@@ -9,7 +9,6 @@ from conftest import empty_database
 
 @pytest.fixture
 def answer(monkeypatch):
-    """Answer the command's questions as if typed at the keyboard."""
     def _answer(password, repeat=None, username="kim", email="kim@example.com"):
         typed = iter([username, email, "Kim", "Osei"])
         secrets = iter([password, password if repeat is None else repeat])

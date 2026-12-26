@@ -30,5 +30,4 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime(timezone=True), nullable=True)
     
-    # Relationships
     department = relationship("Department")

@@ -21,7 +21,7 @@ export const Dashboard: React.FC = () => {
   const { data: metrics, isLoading: metricsLoading, isError: metricsFailed, refetch: refetchMetrics } = useQuery({
     queryKey: ['dashboard-metrics'],
     queryFn: analyticsApi.getDashboardMetrics,
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 30000,
   });
 
   const { data: occupancyTrends } = useQuery({
@@ -125,7 +125,6 @@ export const Dashboard: React.FC = () => {
         <p className="text-gray-600">Overview of hospital operations and key metrics</p>
       </div>
 
-      {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {metricCards.map((card, index) => (
           <div key={index} className="card">
@@ -142,9 +141,7 @@ export const Dashboard: React.FC = () => {
         ))}
       </div>
 
-      {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Occupancy Trends */}
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Bed Occupancy Trends (7 days)</h3>
           <div className="h-64">
@@ -172,7 +169,6 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Department Performance */}
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Department Performance</h3>
           <div className="h-64">
@@ -189,7 +185,6 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Resource Utilization */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Resource Utilization</h3>
@@ -216,7 +211,6 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Alerts */}
         <div className="lg:col-span-2 card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">System Alerts</h3>
           <div className="space-y-3">
@@ -272,8 +266,4 @@ export const Dashboard: React.FC = () => {
   );
 };
 export default Dashboard;
-
-
-
-
 

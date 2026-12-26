@@ -23,21 +23,18 @@ async def register(
     current_user: User = Depends(only(ADMIN_ONLY))
 ):
     """Register a new user (admin only)"""
-    # Check if username already exists
     if db.query(User).filter(User.username == user_data.username).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Username already registered"
         )
     
-    # Check if email already exists
     if db.query(User).filter(User.email == user_data.email).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
     
-    # Create new user
     hashed_password = get_password_hash(user_data.password)
     db_user = User(
         username=user_data.username,
@@ -108,14 +105,12 @@ async def change_password(
     db: Session = Depends(get_db)
 ):
     """Change user password"""
-    # Verify current password
     if not verify_password(password_data.current_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect"
         )
     
-    # Update password
     current_user.hashed_password = get_password_hash(password_data.new_password)
     db.commit()
     
@@ -131,6 +126,3 @@ async def get_users(
     """Get all users (admin only)"""
     users = db.query(User).offset(skip).limit(limit).all()
     return users
-
-
-

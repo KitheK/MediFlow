@@ -2,7 +2,6 @@ import os
 import tempfile
 from pathlib import Path
 
-# Point the app at a throwaway database before anything imports it.
 _db_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_db_dir.name, 'test.db').as_posix()}"
 os.environ["DEBUG"] = "false"
@@ -12,7 +11,6 @@ from fastapi.testclient import TestClient
 
 
 def empty_database():
-    """Drop every table in the throwaway database, including the version record."""
     from sqlalchemy import text
 
     from app.database import engine
@@ -40,7 +38,6 @@ PASSWORD = "correct-horse-1"
 
 @pytest.fixture
 def login(client):
-    """Create a user with the given role and return their auth headers."""
     from app.core.security import get_password_hash
     from app.database import SessionLocal
     from app.models.user import User, UserRole
@@ -73,7 +70,6 @@ def admin(login):
 
 @pytest.fixture
 def post(client, admin):
-    """POST as an admin, insisting the record was created."""
     def _post(path, body):
         response = client.post(path, json=body, headers=admin)
         assert response.status_code == 201, response.text
@@ -84,7 +80,6 @@ def post(client, admin):
 
 @pytest.fixture
 def ward(post):
-    """One department with one bed, and one registered patient."""
     department = post("/api/resources/departments", {
         "name": "Cardiology", "department_type": "cardiology",
     })

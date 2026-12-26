@@ -13,7 +13,6 @@ export interface DepartmentPerformance {
   department_name: string;
   occupancy_rate: number;
   patient_satisfaction: number;
-  // Add other fields you expect from the API
 }
 
 export interface DepartmentData {

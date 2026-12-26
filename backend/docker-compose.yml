@@ -1,7 +1,6 @@
 version: '3.8'
 
 services:
-  # PostgreSQL Database
   db:
     image: postgres:15
     environment:
@@ -19,7 +18,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # FastAPI Backend
   backend:
     build: ./backend
     ports:
@@ -35,7 +33,6 @@ services:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-  # React Frontend
   frontend:
     build: ./frontend
     ports:
@@ -47,7 +44,6 @@ services:
       - /app/node_modules
     command: npm start
 
-  # Redis for caching and session management
   redis:
     image: redis:7-alpine
     ports:

@@ -132,7 +132,6 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
         </div>
       </div>
 
-      {/* Key Performance Indicators */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="card">
           <div className="flex items-center">
@@ -185,7 +184,6 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
         )}
       </div>
 
-      {/* Trends Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Bed Occupancy Trends</h3>
@@ -242,7 +240,6 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
         </div>
       </div>
 
-      {/* Department Performance */}
       <div className="card">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Department Performance Comparison</h3>
         <div className="h-80">
@@ -260,7 +257,6 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
         </div>
       </div>
 
-      {/* Patient Outcomes and Resource Utilization */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Patient Outcomes Distribution</h3>
@@ -346,7 +342,6 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
         </div>
       </div>
 
-      {/* Cost Analysis */}
       {seesFinances && costAnalysis && (
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Cost Analysis</h3>
@@ -382,8 +377,4 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
   );
 };
 export default Analytics;
-
-
-
-
 

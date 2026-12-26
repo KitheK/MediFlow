@@ -1,11 +1,7 @@
 import axios from 'axios';
 
-// api.ts
-// Empty means "same address as the page": `npm start` forwards /api to the server
-// (see "proxy" in package.json). Set REACT_APP_API_URL when they are hosted apart.
 const API_BASE_URL = process.env.REACT_APP_API_URL ?? '';
 const API_TIMEOUT = 5000;
-// Use them in your axios config
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: API_TIMEOUT,
@@ -13,9 +9,7 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
-// Add to your existing api.ts file in the appropriate sections
 
-// Appointments API
 export const appointmentsApi = {
   getAppointments: async (params?: { 
     skip?: number; 
@@ -62,7 +56,6 @@ export const appointmentsApi = {
   }
 };
 
-// Doctors API
 export const doctorsApi = {
   getDoctors: async (params?: { 
     skip?: number; 
@@ -112,7 +105,6 @@ export const doctorsApi = {
   }
 };
 
-// Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -126,13 +118,11 @@ api.interceptors.request.use(
   }
 );
 
-// AuthContext sets this so that an expired session signs the user out.
 let onSessionExpired = () => {};
 export const setSessionExpiredHandler = (handler: () => void) => {
   onSessionExpired = handler;
 };
 
-// Response interceptor to handle auth errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -143,7 +133,6 @@ api.interceptors.response.use(
   }
 );
 
-// Auth API
 export const authApi = {
   login: async (username: string, password: string) => {
     const formData = new FormData();
@@ -176,7 +165,6 @@ export const authApi = {
   },
 };
 
-// Patients API
 export const patientsApi = {
   getPatients: async (params?: { skip?: number; limit?: number; search?: string }) => {
     const response = await api.get('/api/patients/', { params });
@@ -238,7 +226,6 @@ export const patientsApi = {
   },
 };
 
-// Analytics API
 export const analyticsApi = {
   getDashboardMetrics: async () => {
     const response = await api.get('/api/analytics/dashboard');
@@ -279,9 +266,7 @@ export const analyticsApi = {
   },
 };
 
-// Resources API
 export const resourcesApi = {
-  // Departments
   getDepartments: async (params?: { skip?: number; limit?: number }) => {
     const response = await api.get('/api/resources/departments', { params });
     return response.data;
@@ -307,7 +292,6 @@ export const resourcesApi = {
     return response.data;
   },
 
-  // Beds
   getBeds: async (params?: { department_id?: string; status?: string; skip?: number; limit?: number }) => {
     const response = await api.get('/api/resources/beds', { params });
     return response.data;
@@ -328,7 +312,6 @@ export const resourcesApi = {
     return response.data;
   },
 
-  // Staff
   getStaff: async (params?: { department_id?: string; role?: string; is_active?: boolean; skip?: number; limit?: number }) => {
     const response = await api.get('/api/resources/staff', { params });
     return response.data;
@@ -349,7 +332,6 @@ export const resourcesApi = {
     return response.data;
   },
 
-  // Equipment
   getEquipment: async (params?: { department_id?: string; equipment_type?: string; status?: string; skip?: number; limit?: number }) => {
     const response = await api.get('/api/resources/equipment', { params });
     return response.data;
@@ -374,9 +356,4 @@ export const resourcesApi = {
 };
 
 export default api;
-
-
-
-
-
 

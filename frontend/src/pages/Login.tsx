@@ -21,7 +21,6 @@ export const Login: React.FC = () => {
     try {
       await login(username, password);
     } catch (error) {
-      // Error is handled by the auth context
     } finally {
       setIsLoading(false);
     }
@@ -113,9 +112,4 @@ export const Login: React.FC = () => {
   );
 };
 export default Login;
-
-
-
-
-
 

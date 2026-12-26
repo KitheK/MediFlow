@@ -65,7 +65,6 @@ export const Settings: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Sidebar */}
         <div className="lg:col-span-1">
           <nav className="space-y-1">
             {tabs.map((tab) => (
@@ -85,9 +84,7 @@ export const Settings: React.FC = () => {
           </nav>
         </div>
 
-        {/* Content */}
         <div className="lg:col-span-3">
-          {/* Profile Tab */}
           {activeTab === 'profile' && (
             <div className="card">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">Profile Information</h3>
@@ -145,7 +142,6 @@ export const Settings: React.FC = () => {
             </div>
           )}
 
-          {/* Security Tab */}
           {activeTab === 'security' && (
             <div className="card">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">Change Password</h3>
@@ -217,7 +213,6 @@ export const Settings: React.FC = () => {
             </div>
           )}
 
-          {/* Notifications Tab */}
           {activeTab === 'notifications' && (
             <div className="card">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">Notification Preferences</h3>
@@ -272,7 +267,6 @@ export const Settings: React.FC = () => {
             </div>
           )}
 
-          {/* System Tab */}
           {activeTab === 'system' && (
             <div className="card">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">System Information</h3>
@@ -330,6 +324,4 @@ export const Settings: React.FC = () => {
   );
 };
 export default Settings;
-
-
 

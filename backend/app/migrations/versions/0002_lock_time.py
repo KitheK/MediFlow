@@ -13,7 +13,6 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Nothing ever used this column, and SQLite would turn a stored date into a bare year.
     op.execute("UPDATE users SET locked_until = NULL")
     with op.batch_alter_table('users') as batch_op:
         batch_op.alter_column(

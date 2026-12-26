@@ -7,7 +7,6 @@ from decimal import Decimal
 
 from app.models.resource import BedStatus, StaffRole, EquipmentStatus, DepartmentType
 
-# Department Schemas
 class DepartmentBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     department_type: DepartmentType
@@ -36,7 +35,6 @@ class DepartmentResponse(DepartmentBase):
     class Config:
         from_attributes = True
 
-# Bed Schemas
 class BedBase(BaseModel):
     bed_number: str = Field(..., min_length=1, max_length=20)
     room_number: Optional[str] = Field(None, max_length=20)
@@ -67,7 +65,6 @@ class BedResponse(BedBase):
     class Config:
         from_attributes = True
 
-# Staff Schemas
 class StaffBase(BaseModel):
     employee_id: str = Field(..., min_length=1, max_length=50)
     first_name: str = Field(..., min_length=1, max_length=100)
@@ -105,7 +102,6 @@ class StaffResponse(StaffBase):
     class Config:
         from_attributes = True
 
-# Equipment Schemas
 class EquipmentBase(BaseModel):
     equipment_id: str = Field(..., min_length=1, max_length=50)
     name: str = Field(..., min_length=1, max_length=100)
@@ -150,6 +146,3 @@ class EquipmentResponse(EquipmentBase):
     
     class Config:
         from_attributes = True
-
-
-

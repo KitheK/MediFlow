@@ -1,8 +1,3 @@
-"""Who may use what. Every staff area takes its rule from here.
-
-Roles are listed one by one on purpose: a role added later (such as patient)
-gets nothing until someone adds it.
-"""
 from fastapi import Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
@@ -29,19 +24,16 @@ def _check(user: User, roles: frozenset[UserRole]) -> User:
 
 
 def only(roles: frozenset[UserRole]):
-    """A rule for one operation."""
     def rule(user: User = Depends(get_current_active_user)) -> User:
         return _check(user, roles)
     return rule
 
 
 def area(read: frozenset[UserRole], change: frozenset[UserRole]):
-    """A rule for a whole router, so a new operation in it starts closed."""
     def rule(request: Request, user: User = Depends(get_current_active_user)) -> User:
         return _check(user, read if request.method == "GET" else change)
     return rule
 
 
 def hide(item: BaseModel, *fields: str) -> BaseModel:
-    """A copy with these fields empty. The web app receives them as null."""
     return item.model_copy(update=dict.fromkeys(fields))
