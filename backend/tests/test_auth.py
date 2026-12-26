@@ -149,3 +149,24 @@ def test_refusing_a_locked_account_lets_go_of_its_row_at_once(login):
     with SessionLocal() as db:
         assert check_sign_in(db, "nurse-user", PASSWORD) is None
         assert not db.in_transaction()
+
+
+def test_a_password_with_a_null_character_is_refused_like_any_other(login, attempt):
+    login("nurse")
+    for username in ("nurse-user", "nobody"):
+        response = attempt("wrong\x00password", username=username)
+        assert (response.status_code, response.json()) == (401, {"detail": REFUSED})
+
+
+def test_an_error_during_sign_in_lets_go_of_the_row_at_once(login, monkeypatch):
+    from app.core.sign_in import check_sign_in
+
+    def broken(*_):
+        raise ValueError("damaged hash")
+
+    login("nurse")
+    monkeypatch.setattr("app.core.sign_in.verify_password", broken)
+    with SessionLocal() as db:
+        with pytest.raises(ValueError):
+            check_sign_in(db, "nurse-user", PASSWORD)
+        assert not db.in_transaction()

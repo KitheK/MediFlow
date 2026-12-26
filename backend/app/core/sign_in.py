@@ -39,7 +39,11 @@ def check_sign_in(db: Session, username: str, password: str) -> User | None:
         user.locked_until = None
         user.failed_login_attempts = 0
 
-    correct = verify_password(password, user.hashed_password)
+    try:
+        correct = verify_password(password, user.hashed_password)
+    except Exception:
+        db.rollback()  # As above: never leave the row reserved
+        raise
     if correct:
         user.failed_login_attempts = 0
     else:
