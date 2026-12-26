@@ -84,11 +84,12 @@ def read_pulls(gh, repo: str) -> list[dict]:
         number, sha = row["number"], row["head"]["sha"]
         statuses = gh.run("GET", f"commits/{sha}/status")["statuses"]
         checks = gh.run("GET", f"commits/{sha}/check-runs?check_name=ci")["check_runs"]
+        newest = max(checks, key=lambda c: c["started_at"] or "", default={"conclusion": None})
         out.append({
             "number": number, "issue": found.group(), "sha": sha,
             "bot": row["user"]["type"] == "Bot",
             "denied": any(s["context"] == "cursor-review" and s["state"] == "failure"
-                          for s in statuses) or any(c["conclusion"] in FAILED for c in checks),
+                          for s in statuses) or newest["conclusion"] in FAILED,
             "conflict": gh.run("GET", f"pulls/{number}")["mergeable"] is False,
             "commits": sum(len(c["parents"]) < 2 for c in gh.list(f"pulls/{number}/commits")),
             "parked": any(label["name"] == "needs-you" for label in row["labels"])})

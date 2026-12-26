@@ -101,7 +101,8 @@ class FakeGitHub:
         if path.endswith("/status"):
             return {"statuses": self.answers["status"]}
         if "check-runs" in path:
-            return {"check_runs": [{"conclusion": c} for c in self.answers["ci"]]}
+            return {"check_runs": [{"conclusion": c, "started_at": f"2026-12-26T10:0{n}:00Z"}
+                                   for n, c in enumerate(self.answers["ci"])]}
         return self.answers["pull"]
 
 
@@ -125,6 +126,8 @@ def test_the_open_pull_requests_are_read_from_github():
 @pytest.mark.parametrize("answers, denied", [
     ({"status": DENIED}, True), ({"ci": ["failure"]}, True), ({"ci": ["success"]}, False),
     ({"ci": ["timed_out"]}, True), ({"ci": ["cancelled"]}, False),
+    ({"ci": ["failure", "success"]}, False), ({"ci": ["success", "failure"]}, True),
+    ({"ci": ["failure", None]}, False),
     ({"status": [{"context": "cursor-review", "state": "error"}]}, False),
     ({"status": [{"context": "cursor-review", "state": "pending"}]}, False)])
 def test_a_denial_is_a_refused_review_or_failing_tests(answers, denied):
