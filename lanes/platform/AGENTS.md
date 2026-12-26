@@ -42,3 +42,40 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
+
+## The Rust workspace
+
+- `services/core` holds the only list of modules, `MODULES`. Core takes addresses and migrations from it, and the worker takes `on_event`. A test fails if a crate with migrations is missing from it.
+- There are 14 modules, one more than the plan counts, because the history (`audit`) has addresses of its own. `platform`, `cache`, `access`, `pass-code` and `matching` are libraries.
+- Until a module is built, `/<module>` answers 501. A stub claims only that one address, so a module can add an address under another module's name without stopping core from starting. Two modules that claim the same address and method do stop it.
+- Tests in `services/core` compare modules with themselves and never expect 501, because no later issue may edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
+- `services/core/tests/interfaces.rs` uses every shared signature in the plan, so a changed signature doesn't compile.
+
+### What isn't built refuses
+
+- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
+- The worker starts and warns that events are saved but not delivered. Remembering what was delivered is E7-3's job.
+
+### Who is asking
+
+- `access::protect` runs `access::identify` once for each request. It leaves an `Actor` or a `Service` on the request, and a handler that takes one gets it, or answers 401. E2-3 fills in `identify`, and nothing else has to change.
+- A module's test can put an `Actor` on a request with `.extension(actor)`, so it needs no token.
+
+### The database
+
+- Each crate's `sqlx.toml` gives it its own schema and its own list of finished migrations. `build.rs` makes Cargo notice a new migration file.
+- `platform::publish` is real, because it is one insert in the caller's transaction. Each event keeps its position and its transaction number. Transactions can finish out of order, so the worker needs both to avoid skipping one.
+- `make db` starts PostgreSQL 18 on port 55432 of this computer only, with no password, and gives up a little safety for speed. It holds test data and nothing else. `.cargo/config.toml` points tests at it unless `DATABASE_URL` is already set.
+- Tests for Redis and the file storage start their own containers with `testcontainers`, because they have to stop and freeze them.
+
+### Dependencies
+
+- Every crate already names what its later issues need. Rust 1.100 warns about unused dependencies, so that warning is off.
+- `Cargo.lock` doesn't separate kinds of dependency. A crate may move one it already has between normal, test and build use without changing the lock file.
+- Encryption for connections comes from `aws-lc-rs` alone. With two such libraries built in, some programs stop when they start.
+- `chrono` was marked unmaintained in RUSTSEC-2026-0543. It has no known flaw, and the shared interfaces use its `DateTime`, so `deny.toml` allows that one notice. Moving to another library would change every signature that holds a time.
+- Time zones use `jiff`, not `chrono-tz`, which is also unmaintained. Old zone rules would give the wrong day at a hospital.
+- `aws-sdk-s3` is large, but only it can create storage that refuses changes, which E7-3 must test.
+- `matching` is optimised even in tests, because its issue has a time limit.
+- Build output goes in `build/cargo`, which Git already ignores.

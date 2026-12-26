@@ -1,0 +1,43 @@
+[package]
+name = "core-service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+access.workspace = true
+accounts.workspace = true
+anyhow.workspace = true
+audit.workspace = true
+axum.workspace = true
+careview.workspace = true
+decisions.workspace = true
+exchange.workspace = true
+findings.workspace = true
+flow.workspace = true
+medicines.workspace = true
+outcomes.workspace = true
+patients.workspace = true
+platform.workspace = true
+reports.workspace = true
+resources.workspace = true
+scheduling.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+worklist.workspace = true
+
+[dev-dependencies]
+cache.workspace = true
+chrono.workspace = true
+ed25519-dalek.workspace = true
+pass-code.workspace = true
+platform = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
+tower.workspace = true
+uuid.workspace = true

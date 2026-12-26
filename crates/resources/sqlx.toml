@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["resources"]
+table-name = "resources._sqlx_migrations"

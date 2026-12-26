@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["scheduling"]
+table-name = "scheduling._sqlx_migrations"

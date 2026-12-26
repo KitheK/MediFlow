@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["outcomes"]
+table-name = "outcomes._sqlx_migrations"

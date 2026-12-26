@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["pass"]
+table-name = "pass._sqlx_migrations"

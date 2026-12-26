@@ -1,0 +1,41 @@
+[package]
+name = "careview"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+access.workspace = true
+anyhow.workspace = true
+audit.workspace = true
+axum.workspace = true
+chrono.workspace = true
+findings.workspace = true
+jiff.workspace = true
+medicines.workspace = true
+pass-code.workspace = true
+patients.workspace = true
+platform.workspace = true
+reqwest.workspace = true
+resources.workspace = true
+scheduling.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+http-body-util.workspace = true
+platform = { workspace = true, features = ["testing"] }
+tower.workspace = true
+wiremock.workspace = true

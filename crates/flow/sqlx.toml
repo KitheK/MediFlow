@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["flow"]
+table-name = "flow._sqlx_migrations"

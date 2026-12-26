@@ -1,0 +1,3 @@
+[migrate]
+create-schemas = ["exchange"]
+table-name = "exchange._sqlx_migrations"
