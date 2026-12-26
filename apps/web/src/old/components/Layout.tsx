@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../../app/AuthContext';
 import { 
   LayoutDashboard, 
   Users, 
@@ -15,7 +15,7 @@ import {
   User
 } from 'lucide-react';
 import Footer from './Footer';
-import { canOpenPatients } from '../permissions';
+import { canOpenPatients } from '../../app/permissions';
 
 interface LayoutProps {
   children: React.ReactNode;

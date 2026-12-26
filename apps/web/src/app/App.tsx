@@ -3,18 +3,18 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 
-import { AuthProvider } from './contexts/AuthContext';
-import { Layout } from './components/Layout';
-import { ProtectedRoute } from './components/ProtectedRoute';
-import { RoleOnly } from './components/RoleOnly';
-import { Analytics } from './pages/Analytics';
-import { SampleAppointments } from './pages/SampleAppointments';
-import { SampleDoctors } from './pages/SampleDoctors';
-import { Dashboard } from './pages/Dashboard';
-import { Login } from './pages/Login';
-import { Patients } from './pages/Patients';
-import { Resources } from './pages/Resources';
-import { Settings } from './pages/Settings';
+import { AuthProvider } from './AuthContext';
+import { Layout } from '../old/components/Layout';
+import { ProtectedRoute } from './ProtectedRoute';
+import { RoleOnly } from './RoleOnly';
+import { Analytics } from '../old/pages/Analytics';
+import { SampleAppointments } from '../old/pages/SampleAppointments';
+import { SampleDoctors } from '../old/pages/SampleDoctors';
+import { Dashboard } from '../old/pages/Dashboard';
+import { Login } from '../old/pages/Login';
+import { Patients } from '../old/pages/Patients';
+import { Resources } from '../old/pages/Resources';
+import { Settings } from '../old/pages/Settings';
 import { canOpenPatients } from './permissions';
 
 const createQueryClient = () =>
@@ -41,7 +41,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route element={<SignedInPages />}>

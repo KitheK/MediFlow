@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { patientsApi } from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
-import { canDeletePatients } from '../permissions';
+import { useAuth } from '../../app/AuthContext';
+import { canDeletePatients } from '../../app/permissions';
 import { 
   Plus, 
   Search, 

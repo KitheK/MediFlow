@@ -1,8 +1,8 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { analyticsApi } from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
-import { canSeeFinances } from '../permissions';
+import { useAuth } from '../../app/AuthContext';
+import { canSeeFinances } from '../../app/permissions';
 import { 
   Users, 
   Bed, 
@@ -154,7 +154,7 @@ export const Dashboard: React.FC = () => {
                 />
                 <YAxis />
                 <Tooltip 
-                  labelFormatter={(value) => new Date(value).toLocaleDateString()}
+                  labelFormatter={(value) => new Date(String(value)).toLocaleDateString()}
                   formatter={(value) => [`${value}%`, 'Occupancy Rate']}
                 />
                 <Line 

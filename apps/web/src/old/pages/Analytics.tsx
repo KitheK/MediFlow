@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { analyticsApi } from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
-import { canSeeFinances } from '../permissions';
+import { useAuth } from '../../app/AuthContext';
+import { canSeeFinances } from '../../app/permissions';
 import { 
   TrendingUp, 
   Users, 
@@ -197,7 +197,7 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
                 />
                 <YAxis />
                 <Tooltip 
-                  labelFormatter={(value) => new Date(value).toLocaleDateString()}
+                  labelFormatter={(value) => new Date(String(value)).toLocaleDateString()}
                   formatter={(value) => [`${value}%`, 'Occupancy Rate']}
                 />
                 <Area 
@@ -224,7 +224,7 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
                 />
                 <YAxis />
                 <Tooltip 
-                  labelFormatter={(value) => new Date(value).toLocaleDateString()}
+                  labelFormatter={(value) => new Date(String(value)).toLocaleDateString()}
                   formatter={(value) => [value, 'Readmissions']}
                 />
                 <Line 
@@ -277,7 +277,7 @@ const departmentData = departmentPerformance?.map((dept: DepartmentPerformance) 
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} />
+                <Tooltip formatter={(value) => `${Number(value).toFixed(1)}%`} />
               </PieChart>
             </ResponsiveContainer>
           </div>
