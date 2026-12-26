@@ -51,6 +51,8 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ### The database
 
+- Each crate's `sqlx.toml` gives it its own schema and its own list of finished migrations. `build.rs` makes Cargo notice a new migration file.
+- `platform::publish` is real, because it is one insert in the caller's transaction. Each event keeps its position and its transaction number. Transactions can finish out of order, so the worker needs both to avoid skipping one.
 - `make db` starts PostgreSQL 18 on port 55432 of this computer only, with no password, and gives up a little safety for speed. It holds test data and nothing else. `.cargo/config.toml` points tests at it unless `DATABASE_URL` is already set.
 - Tests for Redis and the file storage start their own containers with `testcontainers`, because they have to stop and freeze them.
 
