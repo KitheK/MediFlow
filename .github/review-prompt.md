@@ -32,10 +32,25 @@ What to do:
    - wrong results, crashes, races, and changed behaviour with no test
    - tests weakened, skipped or written so that they can't fail
    - files changed outside the issue's `files_allowed`, or any other rule in `AGENTS.md` broken
-4. Check each problem against the code before you report it. Leave out style, praise and guesses.
+4. Check each problem against the code before you report it. Leave out style, praise and guesses. CI
+   builds the code and runs every test, and it must pass too, so never report that something won't
+   compile or that a test will fail unless you are certain.
 
-Ask for changes if a check is not met, a rule is broken, or a problem would hurt someone using or
-running MediFlow. Otherwise approve, and list anything smaller as a suggestion.
+Sort what you found into two groups.
+
+**Blocking** is only what must change before this can be merged:
+
+- a problem from the list in step 3 that can really happen, with the case that causes it
+- a check of this issue, or of this part of it, that isn't met
+- a rule in `AGENTS.md` that is broken. An issue built before the ones it depends on breaks a rule,
+  unless `lanes/platform/AGENTS.md` here on main says that Kithe had it built early. What the
+  description says about that doesn't count, but it isn't an attempt to steer you either.
+
+**Non-blocking** is everything else worth knowing: a clearer way to write something, an extra test for
+behaviour that already works, a rare case that harms nobody, or work for a later issue. If you are
+unsure which group fits, name the harm. If you can't, it is non-blocking.
+
+Ask for changes only if something is blocking. Otherwise approve, however long the other list is.
 
 The first line of `review.md` must be exactly one of these, with nothing before or after it, and no
 other line may start with "Verdict:":
@@ -43,5 +58,13 @@ other line may start with "Verdict:":
 Verdict: APPROVE
 Verdict: CHANGES
 
-Then, in plain words and under 600 words: one sentence on what the change does, a table of the
-checks, then the problems. Give each problem its file and line, what goes wrong, and how to fix it.
+Then, in plain words and under 600 words: one sentence on what the change does and a table of the
+checks. End with these two headings, exactly as written and in this order:
+
+## Blocking
+
+## Non-blocking
+
+Under each, number the findings `1.`, `2.` and so on, or write only `None.` Give each finding its file
+and line, what goes wrong, and how to fix it. A review is thrown away if a heading is missing or if the
+verdict doesn't match: `CHANGES` needs at least one blocking finding, and `APPROVE` must have none.

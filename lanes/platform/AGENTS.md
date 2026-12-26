@@ -22,6 +22,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Links and rule files are removed from the copy Cursor reads. A link could lead outside the copy, and Cursor would obey a rule file. Changes to them still show in the diff.
 - A review that didn't finish is an error, never a pass. So is one whose first line isn't exactly the verdict.
 - A review of an older commit never approves a newer one.
+- **Blocking or not.** Cursor sorts its findings into the two groups, and only a blocking one stops a merge. `tools/review.py` checks that the verdict matches the groups. If it doesn't, the review counts as unfinished, so an approval can never hide a blocking problem.
 - `@` is broken up in the posted review, because it may repeat text that would notify strangers. The review is cut at 60,000 characters, since GitHub refuses more than 65,536.
 - Pull requests from strangers' copies wait until Kithe starts the review, because each one costs money.
 
@@ -42,3 +43,4 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
+- Kithe had E0-2 built early too, before E0-10 passed, because the loop has to exist before its settings can be tried.
