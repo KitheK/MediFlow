@@ -69,7 +69,6 @@ export const Patients: React.FC = () => {
         </button>
       </div>
 
-      {/* Search */}
       <div className="card">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -83,7 +82,6 @@ export const Patients: React.FC = () => {
         </div>
       </div>
 
-      {/* Patients Table */}
       <div className="card">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -164,7 +162,7 @@ export const Patients: React.FC = () => {
                         <Eye className="h-4 w-4" />
                       </button>
                       <button
-                        onClick={() => {/* Handle edit */}}
+                        onClick={() => {}}
                         className="text-gray-600 hover:text-gray-900"
                         title="Edit"
                       >
@@ -198,7 +196,6 @@ export const Patients: React.FC = () => {
         )}
       </div>
 
-      {/* Add Patient Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
           <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
@@ -258,7 +255,6 @@ export const Patients: React.FC = () => {
         </div>
       )}
 
-      {/* Patient Details Modal */}
       {selectedPatient && (
         <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
           <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
@@ -321,9 +317,4 @@ export const Patients: React.FC = () => {
 };
 
 export default Patients;
-
-
-
-
-
 

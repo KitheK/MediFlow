@@ -12,7 +12,6 @@ from app.upgrade_database import needs_upgrade
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
     problem = secret_key_problem(settings)
     if problem:
         raise RuntimeError(problem)
@@ -21,7 +20,6 @@ async def lifespan(app: FastAPI):
             "The database needs upgrading. Stop the server and run: python -m app.upgrade_database"
         )
     yield
-    # Shutdown
     pass
 
 app = FastAPI(
@@ -31,7 +29,6 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
@@ -40,10 +37,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Security
 security = HTTPBearer()
 
-# Include routers
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(patients.router, prefix="/api/patients", tags=["Patients"])
 app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
@@ -68,4 +63,3 @@ if __name__ == "__main__":
         port=8000,
         reload=True
     )
-

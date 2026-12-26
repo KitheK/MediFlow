@@ -8,7 +8,6 @@ PUBLIC = {("get", "/"), ("get", "/health"), ("post", "/api/auth/login")}
 ANYONE_SIGNED_IN = {("get", "/api/auth/me"), ("put", "/api/auth/change-password")}
 
 
-# Reads open to all staff, one by one: a new one fails the test until someone decides.
 READ_BY_ALL_STAFF = {
     "/api/analytics/dashboard",
     "/api/analytics/trends/occupancy",
@@ -45,7 +44,6 @@ def who_may(method, path):
 
 
 def operations():
-    # Not app.routes: that leaves out operations that come from routers.
     from app.main import app
     found = [(m, p) for p, item in app.openapi()["paths"].items() for m in item]
     assert len(found) >= 43
@@ -82,7 +80,6 @@ def test_a_nurse_can_register_a_patient(client, login):
 
 @pytest.mark.parametrize("area", ["patients", "resources", "analytics"])
 def test_a_new_operation_starts_closed(client, login, area):
-    """A route added without any rule of its own still gets its area's rule."""
     from importlib import import_module
 
     from fastapi import FastAPI
@@ -103,7 +100,6 @@ def test_a_new_operation_starts_closed(client, login, area):
 
 @pytest.fixture
 def money(client, admin, post, ward):
-    """Records that carry a salary, a cost per day, a maintenance cost and a department cost."""
     from datetime import date
     from uuid import UUID
 
@@ -132,7 +128,6 @@ def money(client, admin, post, ward):
 
 @pytest.fixture
 def pages(client, login, admin):
-    """Read several addresses as one role."""
     def _pages(role, *paths):
         headers = admin if role == "admin" else login(role)
         replies = [client.get(path, headers=headers) for path in paths]

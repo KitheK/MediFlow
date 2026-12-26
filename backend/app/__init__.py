@@ -1,2 +1,0 @@
-# Mediflow Healthcare Analytics Platform
-

@@ -1,4 +1,3 @@
-// frontend/src/components/AppointmentForm.tsx
 import React, { useState, useEffect } from 'react';
 import { patientsApi, doctorsApi } from '../services/api';
 
@@ -86,7 +85,6 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({ onSubmit, onCancel, i
       [name]: value
     }));
     
-    // Clear error when user starts typing
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }

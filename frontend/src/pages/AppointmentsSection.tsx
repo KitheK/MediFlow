@@ -1,4 +1,3 @@
-// frontend/src/components/AppointmentsSection.tsx
 import React, { useState } from 'react';
 import { appointmentsApi } from '../services/api';
 import AppointmentForm from '../components/AppointmentForm';
@@ -159,7 +158,6 @@ const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
         </div>
       </div>
 
-      {/* Appointment Detail Modal */}
       {selectedAppointment && (
         <div className="modal">
           <div className="modal-content">

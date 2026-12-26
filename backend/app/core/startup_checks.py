@@ -1,10 +1,7 @@
-"""Checks the server makes before it starts."""
 from urllib.parse import urlparse
 
 from app.core.config import Settings
 
-# Keys anyone can read in this repository or its history. The shorter ones, and an
-# empty key, are refused for their length.
 PUBLIC_KEYS = {
     "your-secret-key-change-in-production",
     "<your own key, see Configuration>",
@@ -23,7 +20,6 @@ def _is_local(settings: Settings) -> bool:
 
 
 def secret_key_problem(settings: Settings) -> str | None:
-    """Why the secret key is unsafe here, or None. Any key is fine for local use."""
     key = settings.SECRET_KEY.strip()
     if _is_local(settings) or (len(key) >= SHORTEST_KEY and key not in PUBLIC_KEYS):
         return None

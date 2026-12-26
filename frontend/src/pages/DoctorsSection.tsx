@@ -1,4 +1,3 @@
-// frontend/src/components/DoctorsSection.tsx
 import React, { useState } from 'react';
 import { doctorsApi } from '../services/api';
 import DoctorForm from '../components/DoctorForm';
@@ -119,7 +118,6 @@ const DoctorsSection: React.FC<DoctorsSectionProps> = ({
               <button 
                 className="btn btn-sm btn-secondary"
                 onClick={() => {
-                  // Toggle active status
                   handleStatusChange(doctor.id, !doctor.isActive);
                 }}
               >
@@ -130,7 +128,6 @@ const DoctorsSection: React.FC<DoctorsSectionProps> = ({
         ))}
       </div>
 
-      {/* Doctor Detail Modal */}
       {selectedDoctor && (
         <div className="modal">
           <div className="modal-content">

@@ -1,7 +1,3 @@
-"""Create the database, or bring it up to date: python -m app.upgrade_database
-
-Run it after getting new code, with the server stopped. It keeps every record.
-"""
 import sqlite3
 from pathlib import Path
 
@@ -14,8 +10,6 @@ from sqlalchemy.engine import Connection, Engine
 
 FIRST_VERSION = "0001"
 
-# The tables of version 0001. The server used to make these itself, without
-# recording a version. Leave this list alone when tables are added.
 FIRST_TABLES = frozenset({
     "admissions", "analytics_events", "beds", "cost_analyses", "departments",
     "discharges", "equipment", "patient_outcomes", "patients", "readmissions",
@@ -24,7 +18,6 @@ FIRST_TABLES = frozenset({
 
 
 def same_type(context, inspected_column, metadata_column, inspected_type, metadata_type):
-    """SQLite has no ID type, so Alembic would report every ID column as changed."""
     if context.dialect.name == "sqlite" and isinstance(metadata_type, sa.Uuid):
         return False
     return None
@@ -42,7 +35,6 @@ def _version(connection: Connection) -> str | None:
 
 
 def _keep_a_copy(engine: Engine, newest: str) -> None:
-    """Copy a SQLite file beside itself, never over an earlier copy."""
     if engine.dialect.name != "sqlite":
         print("No copy was made. Only SQLite databases are copied; back up others yourself.")
         return
@@ -71,7 +63,6 @@ def needs_upgrade(engine: Engine) -> bool:
 
 
 def upgrade_database(engine: Engine) -> str:
-    """Return "created", "upgraded" or "already up to date"."""
     scripts = ScriptDirectory.from_config(_config())
     newest = scripts.get_current_head()
     with engine.connect() as connection:

@@ -6,7 +6,6 @@ from enum import Enum
 
 from app.models.patient import Gender, AdmissionType, DischargeStatus
 
-# Patient Schemas
 class PatientBase(BaseModel):
     patient_id: str = Field(..., description="Unique patient identifier")
     first_name: str = Field(..., min_length=1, max_length=100)
@@ -44,7 +43,6 @@ class PatientResponse(PatientBase):
     class Config:
         from_attributes = True
 
-# Admission Schemas
 class AdmissionBase(BaseModel):
     admission_number: str = Field(..., description="Unique admission identifier")
     admission_date: date
@@ -70,7 +68,6 @@ class AdmissionResponse(AdmissionBase):
     class Config:
         from_attributes = True
 
-# Discharge Schemas
 class DischargeBase(BaseModel):
     discharge_date: date
     discharge_time: str = Field(..., pattern=r'^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$', description="Time in HH:MM format")
@@ -94,6 +91,3 @@ class DischargeResponse(DischargeBase):
     
     class Config:
         from_attributes = True
-
-
-

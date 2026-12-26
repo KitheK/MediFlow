@@ -7,7 +7,6 @@ from decimal import Decimal
 
 from app.models.analytics import EventType
 
-# Analytics Event Schemas
 class AnalyticsEventBase(BaseModel):
     event_type: EventType
     event_date: date
@@ -31,7 +30,6 @@ class AnalyticsEventResponse(AnalyticsEventBase):
     class Config:
         from_attributes = True
 
-# Cost Analysis Schemas
 class CostAnalysisBase(BaseModel):
     analysis_date: date
     total_cost: Decimal = Field(..., ge=0)
@@ -64,7 +62,6 @@ class CostAnalysisResponse(CostAnalysisBase):
     class Config:
         from_attributes = True
 
-# Analytics Dashboard Schemas
 class DashboardMetrics(BaseModel):
     total_patients: int
     total_admissions: int
@@ -72,7 +69,6 @@ class DashboardMetrics(BaseModel):
     average_length_of_stay: float
     readmission_rate: float
     patient_satisfaction_score: float
-    # Empty for roles that may not see finances
     total_revenue: Optional[Decimal]
     total_costs: Optional[Decimal]
     profit_margin: Optional[float]
@@ -89,7 +85,7 @@ class DepartmentPerformance(BaseModel):
     average_length_of_stay: float
     readmission_rate: float
     patient_satisfaction: float
-    cost_efficiency: Optional[float]  # Empty for roles that may not see finances
+    cost_efficiency: Optional[float]
     staff_utilization: float
 
 class PatientOutcomeSummary(BaseModel):
@@ -106,6 +102,3 @@ class ResourceUtilization(BaseModel):
     equipment_utilization_rate: float
     maintenance_due_count: int
     equipment_out_of_order_count: int
-
-
-

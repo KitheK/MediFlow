@@ -13,4 +13,3 @@ __all__ = [
     "AnalyticsEvent", "CostAnalysis",
     "User", "Role"
 ]
-

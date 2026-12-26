@@ -27,7 +27,6 @@ def engine(tmp_path):
 
 @pytest.fixture
 def old_database(engine):
-    """A database made the way the server made them before upgrades existed."""
     with engine.begin() as connection:
         command.upgrade(_config(connection), "0001")
         connection.execute(text("DROP TABLE alembic_version"))

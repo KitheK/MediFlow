@@ -28,26 +28,21 @@ async def get_dashboard_metrics(
 ):
     """Get key dashboard metrics"""
     
-    # Total patients
     total_patients = db.query(Patient).filter(Patient.is_deleted == 0).count()
     
-    # Total admissions
     total_admissions = db.query(Admission).filter(Admission.is_deleted == 0).count()
     
-    # Current occupancy rate
     total_beds = db.query(Bed).filter(Bed.is_deleted == 0).count()
     occupied_beds = db.query(Bed).filter(
         and_(Bed.is_deleted == 0, Bed.status == "occupied")
     ).count()
     current_occupancy_rate = (occupied_beds / total_beds * 100) if total_beds > 0 else 0
     
-    # Average length of stay
     avg_los_result = db.query(func.avg(Discharge.length_of_stay)).filter(
         Discharge.is_deleted == 0
     ).scalar()
     average_length_of_stay = float(avg_los_result) if avg_los_result else 0
     
-    # Readmission rate (30-day)
     thirty_days_ago = date.today() - timedelta(days=30)
     total_discharges = db.query(Discharge).filter(
         and_(
@@ -66,13 +61,11 @@ async def get_dashboard_metrics(
     
     readmission_rate = (readmissions_count / total_discharges * 100) if total_discharges > 0 else 0
     
-    # Patient satisfaction score
     satisfaction_result = db.query(func.avg(SatisfactionScore.overall_satisfaction)).filter(
         SatisfactionScore.is_deleted == 0
     ).scalar()
     patient_satisfaction_score = float(satisfaction_result) if satisfaction_result else 0
     
-    # Revenue and costs
     total_revenue_result = db.query(func.sum(Discharge.total_cost)).filter(
         Discharge.is_deleted == 0
     ).scalar()
@@ -83,7 +76,6 @@ async def get_dashboard_metrics(
     ).scalar()
     total_costs = Decimal(str(total_costs_result)) if total_costs_result else Decimal('0')
     
-    # Profit margin
     profit_margin = 0
     if total_revenue > 0:
         profit_margin = float((total_revenue - total_costs) / total_revenue * 100)
@@ -113,13 +105,10 @@ async def get_occupancy_trends(
     end_date = date.today()
     start_date = end_date - timedelta(days=days)
     
-    # This is a simplified version - in production, you'd want to track daily occupancy
-    # For now, we'll calculate based on current admissions
     trends = []
     for i in range(days):
         current_date = start_date + timedelta(days=i)
         
-        # Count admissions on this date
         admissions_count = db.query(Admission).filter(
             and_(
                 Admission.is_deleted == 0,
@@ -127,7 +116,6 @@ async def get_occupancy_trends(
             )
         ).count()
         
-        # Count discharges on this date
         discharges_count = db.query(Discharge).filter(
             and_(
                 Discharge.is_deleted == 0,
@@ -135,7 +123,6 @@ async def get_occupancy_trends(
             )
         ).count()
         
-        # Calculate occupancy (simplified)
         total_beds = db.query(Bed).filter(Bed.is_deleted == 0).count()
         occupancy_rate = ((admissions_count - discharges_count) / total_beds * 100) if total_beds > 0 else 0
         
@@ -161,7 +148,6 @@ async def get_readmission_trends(
     for i in range(days):
         current_date = start_date + timedelta(days=i)
         
-        # Count readmissions on this date
         readmissions_count = db.query(Readmission).filter(
             and_(
                 Readmission.is_deleted == 0,
@@ -187,7 +173,6 @@ async def get_department_performance(
     performance_data = []
     
     for dept in departments:
-        # Occupancy rate
         dept_beds = db.query(Bed).filter(
             and_(Bed.department_id == dept.id, Bed.is_deleted == 0)
         ).count()
@@ -200,7 +185,6 @@ async def get_department_performance(
         ).count()
         occupancy_rate = (occupied_beds / dept_beds * 100) if dept_beds > 0 else 0
         
-        # Average length of stay
         avg_los_result = db.query(func.avg(Discharge.length_of_stay)).join(Admission).filter(
             and_(
                 Admission.department_id == dept.id,
@@ -209,7 +193,6 @@ async def get_department_performance(
         ).scalar()
         avg_los = float(avg_los_result) if avg_los_result else 0
         
-        # Readmission rate
         dept_discharges = db.query(Discharge).join(Admission).filter(
             and_(
                 Admission.department_id == dept.id,
@@ -226,7 +209,6 @@ async def get_department_performance(
         
         readmission_rate = (dept_readmissions / dept_discharges * 100) if dept_discharges > 0 else 0
         
-        # Patient satisfaction
         satisfaction_result = db.query(func.avg(SatisfactionScore.overall_satisfaction)).join(Admission).filter(
             and_(
                 Admission.department_id == dept.id,
@@ -235,7 +217,6 @@ async def get_department_performance(
         ).scalar()
         patient_satisfaction = float(satisfaction_result) if satisfaction_result else 0
         
-        # Cost efficiency (simplified)
         total_costs = db.query(func.sum(CostAnalysis.total_cost)).filter(
             and_(
                 CostAnalysis.department_id == dept.id,
@@ -244,7 +225,6 @@ async def get_department_performance(
         ).scalar()
         cost_efficiency = float(total_costs) if total_costs else 0
         
-        # Staff utilization
         total_staff = db.query(Staff).filter(
             and_(Staff.department_id == dept.id, Staff.is_deleted == 0)
         ).count()
@@ -279,10 +259,8 @@ async def get_patient_outcome_summary(
 ):
     """Get patient outcome summary statistics"""
     
-    # Total patients with outcomes
     total_patients = db.query(PatientOutcome).filter(PatientOutcome.is_deleted == 0).count()
     
-    # Recovery rate
     recovery_count = db.query(PatientOutcome).filter(
         and_(
             PatientOutcome.is_deleted == 0,
@@ -291,7 +269,6 @@ async def get_patient_outcome_summary(
     ).count()
     recovery_rate = (recovery_count / total_patients * 100) if total_patients > 0 else 0
     
-    # Mortality rate
     mortality_count = db.query(PatientOutcome).filter(
         and_(
             PatientOutcome.is_deleted == 0,
@@ -300,7 +277,6 @@ async def get_patient_outcome_summary(
     ).count()
     mortality_rate = (mortality_count / total_patients * 100) if total_patients > 0 else 0
     
-    # Complication rate
     complication_count = db.query(PatientOutcome).filter(
         and_(
             PatientOutcome.is_deleted == 0,
@@ -309,7 +285,6 @@ async def get_patient_outcome_summary(
     ).count()
     complication_rate = (complication_count / total_patients * 100) if total_patients > 0 else 0
     
-    # Average recovery time
     avg_recovery_result = db.query(func.avg(PatientOutcome.recovery_time_days)).filter(
         and_(
             PatientOutcome.is_deleted == 0,
@@ -318,7 +293,6 @@ async def get_patient_outcome_summary(
     ).scalar()
     average_recovery_time = float(avg_recovery_result) if avg_recovery_result else 0
     
-    # Treatment success rate
     success_count = db.query(PatientOutcome).filter(
         and_(
             PatientOutcome.is_deleted == 0,
@@ -343,28 +317,24 @@ async def get_resource_utilization(
 ):
     """Get resource utilization metrics"""
     
-    # Bed occupancy rate
     total_beds = db.query(Bed).filter(Bed.is_deleted == 0).count()
     occupied_beds = db.query(Bed).filter(
         and_(Bed.is_deleted == 0, Bed.status == "occupied")
     ).count()
     bed_occupancy_rate = (occupied_beds / total_beds * 100) if total_beds > 0 else 0
     
-    # Staff utilization
     total_staff = db.query(Staff).filter(Staff.is_deleted == 0).count()
     active_staff = db.query(Staff).filter(
         and_(Staff.is_deleted == 0, Staff.is_active == True)
     ).count()
     staff_utilization_rate = (active_staff / total_staff * 100) if total_staff > 0 else 0
     
-    # Equipment utilization
     total_equipment = db.query(Equipment).filter(Equipment.is_deleted == 0).count()
     in_use_equipment = db.query(Equipment).filter(
         and_(Equipment.is_deleted == 0, Equipment.status == "in_use")
     ).count()
     equipment_utilization_rate = (in_use_equipment / total_equipment * 100) if total_equipment > 0 else 0
     
-    # Maintenance due
     maintenance_due_count = db.query(Equipment).filter(
         and_(
             Equipment.is_deleted == 0,
@@ -372,7 +342,6 @@ async def get_resource_utilization(
         )
     ).count()
     
-    # Equipment out of order
     out_of_order_count = db.query(Equipment).filter(
         and_(Equipment.is_deleted == 0, Equipment.status == "out_of_order")
     ).count()
@@ -408,7 +377,6 @@ async def get_cost_analysis(
     
     cost_analyses = query.all()
     
-    # Calculate totals
     total_cost = sum(ca.total_cost for ca in cost_analyses)
     total_revenue = sum(ca.total_revenue for ca in cost_analyses if ca.total_revenue)
     total_profit = total_revenue - total_cost
@@ -425,6 +393,3 @@ async def get_cost_analysis(
         "profit_margin": round(profit_margin, 2),
         "cost_analyses": cost_analyses
     }
-
-
-

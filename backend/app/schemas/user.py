@@ -6,7 +6,6 @@ from enum import Enum
 
 from app.models.user import UserRole
 
-# User Schemas
 class UserBase(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     email: EmailStr
@@ -37,7 +36,6 @@ class UserResponse(UserBase):
     class Config:
         from_attributes = True
 
-# Authentication Schemas
 class UserLogin(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     password: str = Field(..., min_length=8, max_length=100)
@@ -52,10 +50,6 @@ class TokenData(BaseModel):
     user_id: Optional[UUID] = None
     role: Optional[UserRole] = None
 
-# Password Change Schema
 class PasswordChange(BaseModel):
     current_password: str = Field(..., min_length=8, max_length=100)
     new_password: str = Field(..., min_length=8, max_length=100)
-
-
-

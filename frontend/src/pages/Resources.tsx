@@ -89,7 +89,6 @@ const { data: equipment } = useQuery({
         </button>
       </div>
 
-      {/* Tabs */}
       <div className="border-b border-gray-200">
         <nav className="-mb-px flex space-x-8">
           {tabs.map((tab) => (
@@ -109,7 +108,6 @@ const { data: equipment } = useQuery({
         </nav>
       </div>
 
-      {/* Search */}
       <div className="card">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -123,7 +121,6 @@ const { data: equipment } = useQuery({
         </div>
       </div>
 
-      {/* Departments Tab */}
       {activeTab === 'departments' && (
         <div className="card">
           <div className="overflow-x-auto">
@@ -188,7 +185,6 @@ const { data: equipment } = useQuery({
         </div>
       )}
 
-      {/* Beds Tab */}
       {activeTab === 'beds' && (
         <div className="card">
           <div className="overflow-x-auto">
@@ -253,7 +249,6 @@ const { data: equipment } = useQuery({
         </div>
       )}
 
-      {/* Staff Tab */}
       {activeTab === 'staff' && (
         <div className="card">
           <div className="overflow-x-auto">
@@ -327,7 +322,6 @@ const { data: equipment } = useQuery({
         </div>
       )}
 
-      {/* Equipment Tab */}
       {activeTab === 'equipment' && (
         <div className="card">
           <div className="overflow-x-auto">
@@ -398,9 +392,4 @@ const { data: equipment } = useQuery({
   );
 };
 export default Resources;
-
-
-
-
-
 

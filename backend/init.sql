@@ -1,10 +1,5 @@
--- Mediflow Healthcare Analytics Platform Database Initialization
--- This script creates the initial database structure and sample data
-
--- Create extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- Create initial admin user (password: admin123)
 INSERT INTO users (
     id, 
     username, 
@@ -20,7 +15,7 @@ INSERT INTO users (
     uuid_generate_v4(),
     'admin',
     'admin@mediflow.com',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/8Kz8Kz2', -- admin123
+    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/8Kz8Kz2',
     'System',
     'Administrator',
     'admin',
@@ -29,7 +24,6 @@ INSERT INTO users (
     NOW()
 ) ON CONFLICT (username) DO NOTHING;
 
--- Create sample departments
 INSERT INTO departments (
     id,
     name,
@@ -49,7 +43,6 @@ INSERT INTO departments (
     (uuid_generate_v4(), 'Pediatrics', 'pediatrics', 'Medical care for children and infants', 'Dr. Lisa Thompson', 25, 20, 1800.00, NOW(), NOW())
 ON CONFLICT DO NOTHING;
 
--- Create sample beds
 DO $$
 DECLARE
     dept_record RECORD;
@@ -87,7 +80,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample staff
 DO $$
 DECLARE
     dept_record RECORD;
@@ -142,7 +134,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample equipment
 DO $$
 DECLARE
     dept_record RECORD;
@@ -198,7 +189,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample patients
 DO $$
 DECLARE
     patient_names TEXT[] := ARRAY['Alice Johnson', 'Bob Smith', 'Carol Davis', 'David Wilson', 'Eva Brown', 'Frank Miller', 'Grace Lee', 'Henry Taylor', 'Ivy Chen', 'Jack Anderson'];
@@ -244,7 +234,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample admissions
 DO $$
 DECLARE
     patient_record RECORD;
@@ -295,7 +284,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample discharges
 DO $$
 DECLARE
     admission_record RECORD;
@@ -339,7 +327,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample patient outcomes
 DO $$
 DECLARE
     patient_record RECORD;
@@ -379,7 +366,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample satisfaction scores
 DO $$
 DECLARE
     patient_record RECORD;
@@ -426,7 +412,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Create sample cost analyses
 DO $$
 DECLARE
     dept_record RECORD;
@@ -481,7 +466,6 @@ BEGIN
     END LOOP;
 END $$;
 
--- Update department available beds based on occupied beds
 UPDATE departments 
 SET available_beds = total_beds - (
     SELECT COUNT(*) 
@@ -491,6 +475,4 @@ SET available_beds = total_beds - (
 );
 
 COMMIT;
-
-
 
