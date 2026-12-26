@@ -16,6 +16,7 @@ from tools.sync_github import TITLE_RE, GitHub, match
 RUNS = "actions/workflows/build.yml/runs"
 MAIN_CI = "actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=1"
 MOST_DENIALS = 3
+FAILED = {"failure", "timed_out"}
 NEEDS_YOU = {"labels": ["needs-you"]}
 LOG_LENGTH = 40000
 
@@ -62,7 +63,8 @@ def task_for(data: dict, iid: str, pulls: list[dict]) -> str | None:
     if mine:
         return repair(mine[0])
     issue = by_id(data).get(iid)
-    return "build" if issue and pick(data, issue["lane"], force=iid) else None
+    busy = {p["issue"] for p in pulls if not p["parked"]}
+    return "build" if issue and pick(data, issue["lane"], busy, force=iid) else None
 
 
 def should_give_up(runs: list[dict], iid: str) -> bool:
@@ -83,7 +85,7 @@ def read_pulls(gh, repo: str) -> list[dict]:
             "number": number, "issue": found.group(), "sha": sha,
             "bot": row["user"]["type"] == "Bot",
             "denied": any(s["context"] == "cursor-review" and s["state"] == "failure"
-                          for s in statuses) or any(c["conclusion"] == "failure" for c in checks),
+                          for s in statuses) or any(c["conclusion"] in FAILED for c in checks),
             "conflict": gh.run("GET", f"pulls/{number}")["mergeable"] is False,
             "commits": sum(len(c["parents"]) < 2 for c in gh.list(f"pulls/{number}/commits")),
             "parked": any(label["name"] == "needs-you" for label in row["labels"])})

@@ -114,6 +114,8 @@ jobs:
           corepack enable
           echo /.loop/ >> .git/info/exclude
           python3 -m tools.loop context
+          mkdir -p .loop/rules
+          cp --parents AGENTS.md router.json lanes/*/AGENTS.md docs/superpowers/plans/*.md .loop/rules/
           cp tools/build-prompt.md "$RUNNER_TEMP/prompt.md"
           git config user.name mediflow-builder
           git config user.email mediflow-builder@users.noreply.github.com
@@ -141,6 +143,7 @@ jobs:
           if [ -n "$MODEL" ]; then model=(--model "$MODEL"); fi
           { cat "$RUNNER_TEMP/prompt.md"; echo "The issue is $ISSUE and the task is: $TASK."; } |
             timeout 85m claude -p "${model[@]}" --permission-mode acceptEdits \
+              --setting-sources user \
               --allowedTools "Read,Write,Edit,Glob,Grep,Bash" \
               --disallowedTools "WebFetch,WebSearch"
 

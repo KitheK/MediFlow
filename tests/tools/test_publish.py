@@ -64,6 +64,19 @@ def test_new_work_becomes_one_commit_and_a_ready_pull_request(work):
     assert payload["base"] == "main" and payload["draft"] is False
 
 
+def test_a_branch_without_a_pull_request_is_not_left_behind(work):
+    class Refuses(FakeGitHub):
+        def run(self, method, path, payload=None):
+            raise SystemExit("GitHub is down")
+
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    with pytest.raises(SystemExit):
+        publish.publish(Refuses(), work.path, work.out, work.data["issues"][0], 12, "build",
+                        work.parent)
+    assert work.git("ls-remote", "origin", "refs/heads/issue/E0-1") == ""
+
+
 def test_work_outside_the_issue_is_never_pushed(work):
     work.write("app/E0-2/other.py", "x = 1\n")
     pack(work)

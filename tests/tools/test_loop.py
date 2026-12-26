@@ -124,6 +124,7 @@ def test_the_open_pull_requests_are_read_from_github():
 
 @pytest.mark.parametrize("answers, denied", [
     ({"status": DENIED}, True), ({"ci": ["failure"]}, True), ({"ci": ["success"]}, False),
+    ({"ci": ["timed_out"]}, True), ({"ci": ["cancelled"]}, False),
     ({"status": [{"context": "cursor-review", "state": "error"}]}, False),
     ({"status": [{"context": "cursor-review", "state": "pending"}]}, False)])
 def test_a_denial_is_a_refused_review_or_failing_tests(answers, denied):
@@ -203,6 +204,13 @@ def test_a_run_looks_again_at_what_is_needed_before_it_starts(pulls, task):
     assert loop.task_for(data(), "E0-1", pulls) == task
 
 
+def test_a_full_lane_takes_no_new_issue_even_when_asked_by_hand():
+    full = [pull("E0-1"), pull("E0-2")]
+    assert loop.task_for(data(), "E0-3", full) is None
+    assert loop.task_for(data(), "E1-1", full) == "build"
+    assert loop.task_for(data(), "E0-3", [pull("E0-1"), pull("E0-2", parked=True)]) == "build"
+
+
 @pytest.mark.parametrize("fields", [
     {"owner": "human"}, {"labels": ["session-only"]}, {"status": "done", "passes": True},
     {"depends_on": ["E0-2"]}])
@@ -228,6 +236,14 @@ def test_the_builder_that_runs_ai_can_only_read():
     agent = job("agent")
     assert "CLAUDE_CODE_OAUTH_TOKEN" in agent and ": write" not in agent
     assert "BUILDER_APP_PRIVATE_KEY" not in agent
+
+
+def test_the_builder_s_rules_are_copied_from_main_before_the_pull_request_is_opened():
+    agent = job("agent")
+    assert agent.index("cp --parents") < agent.index("git switch")
+    assert "--setting-sources user" in agent
+    prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
+    assert ".loop/rules/AGENTS.md" in prompt
 
 
 def test_the_job_that_pushes_runs_no_ai():

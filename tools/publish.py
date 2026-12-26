@@ -83,11 +83,15 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
         return 1
     summary = words(folder / "summary.md") or "The agent left no summary."
     if task == "build":
-        gh.run("POST", "pulls", {
-            "title": f"{issue['id']}: {issue['title']}", "head": branch, "base": "main",
-            "draft": False,
-            "body": f"Closes #{number}\n\n{summary}\n\n---\n"
-                    "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
+        try:
+            gh.run("POST", "pulls", {
+                "title": f"{issue['id']}: {issue['title']}", "head": branch, "base": "main",
+                "draft": False,
+                "body": f"Closes #{number}\n\n{summary}\n\n---\n"
+                        "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
+        except SystemExit:
+            git(repo, "push", "--quiet", "origin", "--delete", branch)
+            raise
     else:
         gh.run("POST", f"issues/{number}/comments", {"body": summary})
     return 0
