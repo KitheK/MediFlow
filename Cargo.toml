@@ -16,10 +16,14 @@ unused_dependencies = "allow"
 unsafe_code = "forbid"
 
 [workspace.dependencies]
+access = { path = "crates/access" }
+audit = { path = "crates/audit" }
 cache = { path = "crates/cache" }
 matching = { path = "crates/matching" }
 pass-code = { path = "crates/pass-code" }
+patients = { path = "crates/patients" }
 platform = { path = "crates/platform" }
+resources = { path = "crates/resources" }
 
 aes-gcm = "0.11"
 anyhow = "1"
