@@ -3,15 +3,13 @@ from urllib.parse import urlparse
 
 from app.core.config import Settings
 
-# Keys anyone can read in this repository: the built-in default, the one in
-# docker-compose.yml and the README's examples. An empty key is no better.
+# Keys anyone can read in this repository or its history. The shorter ones, and an
+# empty key, are refused for their length.
 PUBLIC_KEYS = {
-    "your-secret-key-here",
     "your-secret-key-change-in-production",
-    "a-long-random-value",
-    "<paste your own key here>",
-    "",
+    "<your own key, see Configuration>",
 }
+SHORTEST_KEY = 32
 
 THIS_COMPUTER = {"localhost", "127.0.0.1", "::1"}
 
@@ -25,11 +23,12 @@ def _is_local(settings: Settings) -> bool:
 
 
 def secret_key_problem(settings: Settings) -> str | None:
-    """Why the secret key is unsafe here, or None. An example key is fine for local use."""
-    if settings.SECRET_KEY.strip() not in PUBLIC_KEYS or _is_local(settings):
+    """Why the secret key is unsafe here, or None. Any key is fine for local use."""
+    key = settings.SECRET_KEY.strip()
+    if _is_local(settings) or (len(key) >= SHORTEST_KEY and key not in PUBLIC_KEYS):
         return None
     return (
-        "SECRET_KEY is still an example from the public repository. "
+        f"SECRET_KEY is an example from the public repository, or shorter than {SHORTEST_KEY} characters. "
         "Set your own in backend/.env before anyone else can reach this server. "
         'To make one, run: python -c "import secrets; print(secrets.token_urlsafe(48))"'
     )

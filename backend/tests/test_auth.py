@@ -138,3 +138,14 @@ def test_a_very_long_password_is_refused_like_any_other(login, attempt):
     for username in ("nurse-user", "nobody"):
         response = attempt("x" * 100, username=username)
         assert (response.status_code, response.json()) == (401, {"detail": REFUSED})
+
+
+def test_refusing_a_locked_account_lets_go_of_its_row_at_once(login):
+    """On PostgreSQL a row still reserved here would freeze the server on the next try."""
+    from app.core.sign_in import check_sign_in
+
+    login("nurse")
+    change_accounts(locked_until=datetime.now(timezone.utc) + timedelta(minutes=5))
+    with SessionLocal() as db:
+        assert check_sign_in(db, "nurse-user", PASSWORD) is None
+        assert not db.in_transaction()

@@ -285,7 +285,7 @@ reach the server, set `ENVIRONMENT=production` and make your own key:
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-The server won't start with an example key if `ENVIRONMENT` isn't `local`, the database isn't SQLite, or
+The server won't start with an example key, or one shorter than 32 characters, if `ENVIRONMENT` isn't `local`, the database isn't SQLite, or
 `ALLOWED_ORIGINS` lists an address other than this computer. It can't tell when you share a purely local setup
 some other way, such as `--host 0.0.0.0`, so set the key yourself first.
 

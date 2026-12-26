@@ -31,6 +31,7 @@ def check_sign_in(db: Session, username: str, password: str) -> User | None:
     now = datetime.now(timezone.utc)
 
     if user is None or (user.locked_until and _utc(user.locked_until) > now):
+        db.rollback()  # Let go of the row first, or the next try could block the whole server
         verify_password(password, _NOBODY)
         return None
 

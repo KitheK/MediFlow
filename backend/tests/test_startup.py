@@ -25,6 +25,9 @@ def test_server_starts_and_reports_healthy(client):
     ({"ENVIRONMENT": "production", "SECRET_KEY": "your-secret-key-change-in-production"}, True),
     ({"ENVIRONMENT": "production", "SECRET_KEY": "a-long-random-value"}, True),
     ({"ENVIRONMENT": "production", "SECRET_KEY": ""}, True),
+    ({"ENVIRONMENT": "production", "SECRET_KEY": "your-super-secret-key-here"}, True),
+    ({"ENVIRONMENT": "production", "SECRET_KEY": "<your own key, see Configuration>"}, True),
+    ({"ENVIRONMENT": "production", "SECRET_KEY": "k" * 31}, True),
     ({"ENVIRONMENT": "production", "SECRET_KEY": REAL_KEY}, False),
 ])
 def test_example_key_is_only_for_this_computer(changes, refused):
