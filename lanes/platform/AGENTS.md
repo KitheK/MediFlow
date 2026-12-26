@@ -52,7 +52,9 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Three jobs, three sets of rights.** The job that runs Claude can only read GitHub. The job that pushes has the builder app's key and runs no AI and none of the new code. They pass a Git bundle between them.
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the new branch is deleted, or the loop would take it for someone's work and skip the issue.
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
-- **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. Its rules are copied from `main` before the pull request is opened up, since a pull request may change its lane's `AGENTS.md`, and project settings are ignored. It sees Cursor's review and the failed test log as data. It has no web access tools, and the key is kept out of the commands it runs.
+- **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. Its rules are copied from `main` before the pull request is opened up, since a pull request may change its lane's `AGENTS.md`, and project settings are ignored. It sees Cursor's review and the failed test log as data. It has no web access tools.
+- **Claude's token.** Commands need the network to install packages, so the token is kept from them instead. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` removes it from their environment and hides Claude's own process, so `/proc` doesn't show it either. Claude's reading tools may not open `/proc`. Work that contains the token is thrown away.
+- **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted.
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
 
 ## Pinned versions

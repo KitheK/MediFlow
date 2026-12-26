@@ -92,13 +92,16 @@ class FakeGitHub:
         if method != "GET":
             self.sent.append((method, path, payload))
             return {}
-        if "ci.yml/runs" in path:
+        if "ci.yml/runs?branch" in path:
             return {"workflow_runs": [{"conclusion": self.answers["main"]}]}
         if "created=" in path:
             return {"total_count": self.answers["today"]}
         if "build.yml/runs" in path:
             state = re.search(r"status=(\w+)", path).group(1)
-            return {"workflow_runs": [{"display_title": t} for t in self.answers.get(state, [])]}
+            return {"workflow_runs": [{"display_title": t, "id": n} for n, t in enumerate(
+                self.answers.get(state, []), 1)]}
+        if "ci.yml/runs?head_sha" in path:
+            return {"workflow_runs": self.answers["log runs"]}
         if path.endswith("/status"):
             return {"statuses": self.answers["status"]}
         if "check-runs" in path:
@@ -177,6 +180,31 @@ def test_a_denied_pull_request_is_fixed_although_its_branch_exists():
 def test_a_run_named_by_hand_cannot_pass_the_daily_limit(today, limit, allowed):
     gh = FakeGitHub(today=today)
     assert loop.within_limit(gh, {"MAX_RUNS_PER_DAY": limit}) is allowed
+
+
+def test_a_lane_that_is_already_working_takes_nothing_by_hand():
+    gh = FakeGitHub(in_progress=["Build E0-1"])
+    assert wake(gh, WANTED="[E0-3] Title of E0-3") == 1
+    assert started(gh) == []
+    assert wake(gh, WANTED="[E1-1] Title of E1-1") == 0
+
+
+def test_of_two_runs_in_one_lane_only_the_first_goes_on():
+    gh = FakeGitHub(in_progress=["Build E0-1", "Build E0-3", "Build E1-1"])
+    assert not loop.lane_is_taken(gh, data(), "E0-1", 1)
+    assert loop.lane_is_taken(gh, data(), "E0-3", 2)
+    assert not loop.lane_is_taken(gh, data(), "E1-1", 3)
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "timed_out"])
+def test_the_fixer_gets_the_log_of_tests_that_failed_or_ran_out_of_time(
+        tmp_path, monkeypatch, conclusion):
+    gh = FakeGitHub(**{"pulls/7/reviews": [], "log runs": [
+        {"id": 5, "conclusion": "success"}, {"id": 6, "conclusion": conclusion}]})
+    monkeypatch.setattr(loop, "failed_log", lambda repo, run: f"log of {run}")
+    gh.repo = "o/r"
+    loop.context(gh, data(), "E0-1", "fix", "7", "a" * 40, tmp_path)
+    assert (tmp_path / "tests.log").read_text(encoding="utf-8") == "log of 6"
 
 
 def test_an_issue_waiting_for_kithe_is_left_alone():
@@ -276,6 +304,12 @@ def test_the_builder_s_rules_are_copied_from_main_before_the_pull_request_is_ope
     assert "--setting-sources user" in agent
     prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
     assert ".loop/rules/AGENTS.md" in prompt
+
+
+def test_nothing_claude_runs_or_reads_can_see_its_token():
+    agent = job("agent")
+    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in agent
+    assert re.search(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
 
 
 def test_the_job_that_pushes_runs_no_ai():

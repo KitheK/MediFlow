@@ -99,10 +99,18 @@ def taken_by_people(gh, pulls: list[dict]) -> set[str]:
     return named - {p["issue"] for p in pulls}
 
 
-def runs_in(gh, state: str) -> set[str]:
-    rows = gh.run("GET", f"{RUNS}?status={state}&per_page=100")["workflow_runs"]
-    return {r["display_title"].removeprefix("Build ") for r in rows
+def active(gh) -> dict[int, str]:
+    rows = [r for state in ("in_progress", "queued")
+            for r in gh.run("GET", f"{RUNS}?status={state}&per_page=100")["workflow_runs"]]
+    return {r["id"]: r["display_title"].removeprefix("Build ") for r in rows
             if r["display_title"].startswith("Build ")}
+
+
+def lane_is_taken(gh, data: dict, iid: str, run_id: int) -> bool:
+    index = by_id(data)
+    return iid in index and any(
+        other < run_id and name in index and index[name]["lane"] == index[iid]["lane"]
+        for other, name in active(gh).items())
 
 
 def runs_left(gh, env) -> int:
@@ -131,11 +139,14 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
 
     pulls = read_pulls(gh, repo)
     taken = taken_by_people(gh, pulls)
-    running = runs_in(gh, "in_progress") | runs_in(gh, "queued")
+    running = set(active(gh).values())
     if wanted:
         named = TITLE_RE.match(wanted)
         iid = named.group(1) if named else None
-        if iid is None or iid in running or task_for(data, iid, pulls, taken) is None:
+        index = by_id(data)
+        working = {index[i]["lane"] for i in running if i in index}
+        if (iid not in index or index[iid]["lane"] in working
+                or task_for(data, iid, pulls, taken) is None):
             print(f"::error::{iid or 'that'} is not an issue the builder can work on now")
             return 1
         chosen = [iid]
@@ -176,6 +187,12 @@ def start(gh, repo: str, data: dict, iid: str, base: str) -> dict[str, str]:
     return {"task": task, "number": str(known[iid]["number"]), "parent": base, "base": base}
 
 
+def failed_log(repo: str, run: int) -> str:
+    done = subprocess.run(["gh", "run", "view", str(run), "--repo", repo, "--log-failed"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return done.stdout[-LOG_LENGTH:] or "The tests failed or ran out of time, but left no log."
+
+
 def context(gh, data: dict, iid: str, task: str, number: str, sha: str, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     issue = json.dumps(by_id(data)[iid], indent=2, ensure_ascii=False)
@@ -185,13 +202,9 @@ def context(gh, data: dict, iid: str, task: str, number: str, sha: str, folder: 
     reviews = [r["body"] for r in gh.list(f"pulls/{number}/reviews")
                if r["user"]["login"] == "github-actions[bot]" and r["commit_id"] == sha]
     (folder / "review.md").write_text(reviews[-1] if reviews else "No review.", encoding="utf-8")
-    failed = gh.run("GET", f"actions/workflows/ci.yml/runs?head_sha={sha}&status=failure")
-    log = "The tests passed."
-    if failed["workflow_runs"]:
-        done = subprocess.run(
-            ["gh", "run", "view", str(failed["workflow_runs"][0]["id"]), "--repo", gh.repo,
-             "--log-failed"], capture_output=True, text=True, encoding="utf-8", errors="replace")
-        log = (done.stdout or done.stderr)[-LOG_LENGTH:]
+    runs = gh.run("GET", f"actions/workflows/ci.yml/runs?head_sha={sha}")["workflow_runs"]
+    bad = [r["id"] for r in runs if r["conclusion"] in FAILED]
+    log = failed_log(gh.repo, bad[0]) if bad else "The tests passed."
     (folder / "tests.log").write_text(log, encoding="utf-8")
 
 
@@ -218,6 +231,8 @@ def main() -> int:
     if step == "start":
         if not within_limit(gh, env):
             raise SystemExit("today's run limit is passed, or MAX_RUNS_PER_DAY is not set")
+        if lane_is_taken(gh, data, iid, int(env["GITHUB_RUN_ID"])):
+            raise SystemExit(f"another run is already working in {iid}'s lane")
         base = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, check=True,
                               text=True).stdout.strip()
         with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:

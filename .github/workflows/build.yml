@@ -148,7 +148,7 @@ jobs:
             timeout 85m claude -p "${model[@]}" --permission-mode acceptEdits \
               --setting-sources user \
               --allowedTools "Read,Write,Edit,Glob,Grep,Bash" \
-              --disallowedTools "WebFetch,WebSearch"
+              --disallowedTools "WebFetch,WebSearch,Read(//proc/**)"
 
       - name: Pack the work
         env:
