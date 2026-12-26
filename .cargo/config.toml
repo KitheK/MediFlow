@@ -1,0 +1,5 @@
+[build]
+target-dir = "build/cargo"
+
+[env]
+DATABASE_URL = "postgres://postgres@127.0.0.1:55432/postgres"
