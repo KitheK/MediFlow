@@ -1,0 +1,3709 @@
+{
+  "version": 1,
+  "repo": "KitheK/MediFlow",
+  "issues": [
+    {
+      "id": "E0-1",
+      "title": "Set up the project router, issue map and queue",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "session-only",
+        "size:M"
+      ],
+      "files_allowed": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "router.json",
+        "Makefile",
+        "make/**",
+        "tools/**",
+        "tests/tools/**",
+        ".github/labels.json",
+        "docs/superpowers/plans/**",
+        ".gitignore",
+        "issue_map.json"
+      ],
+      "what": "Copy Medici's tools/issue_map.py, queue.py, sync_github.py, check_files_allowed.py and the commit hook. Add lanes, a limit of 2 open pull requests per lane, and a check against router.json. The queue takes the highest priority first. The Makefile only includes make/*.mk, so lanes never share it. make test runs every area that exists.",
+      "acceptance": [
+        "$ python3 tools/issue_map.py validate",
+        "$ python3 -m pytest tests/tools -q",
+        "A branch that changes a file outside its issue fails the scope check",
+        "Two ready issues that could touch the same file fail validation",
+        "The scope check uses the tools and the map from main. A pull request may change only its own status, passes and notes in the map",
+        "A builder branch with no issue ID fails the scope check",
+        "docs/superpowers/plans/<ID>.md is always allowed for that issue",
+        "The sync tool renames #5 to #24 by their replaces field, creates the rest, and never makes a second copy",
+        "A commit without the co-author line fails",
+        "Every file pattern belongs to a named router part",
+        "complete fails when a test command ran no tests",
+        "make test, server-test, web-test and docs-check all work today"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tools"
+      ],
+      "priority": 99
+    },
+    {
+      "id": "E0-2",
+      "title": "Build the builder, fixer and Cursor review workflows",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-1",
+        "E0-10"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "read-closely",
+        "session-only",
+        "size:M"
+      ],
+      "files_allowed": [
+        ".github/workflows/build.yml",
+        ".github/workflows/review.yml",
+        ".github/workflows/scope.yml",
+        ".github/workflows/claude-review.yml",
+        ".github/actions/**",
+        ".github/review-prompt.md",
+        ".github/CODEOWNERS",
+        "docs/github-setup.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/tests.yml",
+        "tools/**",
+        "tests/tools/**"
+      ],
+      "what": "Take the approve or request-changes gate from CodeSweep and the Cursor reviewer from Medici. Replace the comment-only Claude review. Replace tests.yml with ci.yml: one job named ci that always runs and calls make test, so a new area is tested without a workflow edit.",
+      "acceptance": [
+        "$ python3 -m pytest tests/tools -q",
+        "A pull request with a planted bug is denied, and a clean one is approved, by Cursor",
+        "A review that did not run counts as a failure",
+        "A lane fixes its own denied pull request before it takes a new issue",
+        "Text from issues and pull requests is treated as data, never as instructions",
+        "The ci job always reports, names no folder, and has Rust, pnpm, Docker and PostgreSQL 18 ready",
+        "cursor-review is a commit status, set by a job that always runs, so a skipped review can never look like a pass",
+        "Cursor reviews every pull request, including the ones Kithe opens",
+        "The review rules and the scope tools are read from main, not from the pull request",
+        "Pull requests open ready for review, not as drafts",
+        "A denial starts the fixer within two minutes"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "workflows",
+        "tools"
+      ],
+      "priority": 99
+    },
+    {
+      "id": "E0-3",
+      "title": "Kithe: turn on the merge rules and try one issue",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-2",
+        "E0-8"
+      ],
+      "owner": "human",
+      "labels": [
+        "lane:polish",
+        "size:M"
+      ],
+      "files_allowed": [],
+      "what": "Turn on the two rules for main, then start E0-8 by hand and merge it. That is the trial for everything after it.",
+      "acceptance": [
+        "E0-8 went from label to merged with Cursor as its only approval",
+        "The builder app can open a pull request but cannot merge one",
+        "LOOP_ENABLED=false stops new runs, and true starts them"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [],
+      "priority": 99
+    },
+    {
+      "id": "E0-4",
+      "title": "Run the tests on PostgreSQL as well as SQLite",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "size:M"
+      ],
+      "files_allowed": [
+        "backend/requirements.txt",
+        "backend/requirements-dev.txt",
+        "backend/tests/conftest.py",
+        "make/server.mk"
+      ],
+      "what": "Add the missing PostgreSQL driver and gunicorn, and make the server tests run on both databases.",
+      "acceptance": [
+        "$ make server-test",
+        "CI runs all 81 server tests on SQLite and on PostgreSQL 18",
+        "A fresh install starts on PostgreSQL"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "python-app"
+      ],
+      "priority": 65
+    },
+    {
+      "id": "E0-5",
+      "title": "Keep beds and admissions in step",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "backend/app/api/patients.py",
+        "backend/app/schemas/patient.py",
+        "backend/tests/test_admissions.py"
+      ],
+      "what": "Admitting takes the bed and discharging frees it. This sets the behaviour the Rust version must match.",
+      "acceptance": [
+        "$ make server-test",
+        "Admitting to a taken bed is refused",
+        "Discharging frees the bed",
+        "The bed figures and the occupancy trend agree in a test",
+        "A patient who is already admitted cannot be admitted again",
+        "A discharge dated before the admission is refused"
+      ],
+      "replaces": 21,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #21.",
+      "router": [
+        "python-app"
+      ],
+      "priority": 66
+    },
+    {
+      "id": "E0-6",
+      "title": "Refuse duplicate and impossible patients",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-5"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "backend/app/api/patients.py",
+        "backend/app/schemas/patient.py",
+        "backend/app/models/patient.py",
+        "backend/app/migrations/versions/0003_patient_version.py",
+        "backend/tests/test_patient_identity.py"
+      ],
+      "what": "Warn on the same name and birth date, refuse a birth date in the future, and add a version number so an outdated save is refused. Add a search that sends the name in the request body.",
+      "acceptance": [
+        "$ make server-test",
+        "Registering the same name and birth date asks for confirmation first",
+        "A birth date after today is refused",
+        "Saving an outdated copy returns 409 and changes nothing",
+        "Searching for a name leaves no name in the server log"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "python-app"
+      ],
+      "priority": 65
+    },
+    {
+      "id": "E0-7",
+      "title": "Make the Python baseline fair to compare against",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "size:M"
+      ],
+      "files_allowed": [
+        "backend/app/api/analytics.py",
+        "backend/app/api/resources.py",
+        "backend/app/api/auth.py",
+        "backend/tests/test_reports.py"
+      ],
+      "what": "Fix the slow report queries and stop one request blocking the rest, so the Rust comparison is honest.",
+      "acceptance": [
+        "$ make server-test",
+        "The occupancy and department reports each use one grouped query and return the same figures",
+        "While a report runs, another request answers in under 200 ms"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "python-app"
+      ],
+      "priority": 65
+    },
+    {
+      "id": "E0-8",
+      "title": "Describe only what MediFlow really does",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "size:S"
+      ],
+      "files_allowed": [
+        "README.md"
+      ],
+      "what": "Remove the claims with nothing behind them. State that all patients are made up.",
+      "acceptance": [
+        "$ make docs-check",
+        "Every feature listed can be found in the code",
+        "The README says plainly that the app is not ready for real patient data",
+        "Plans are listed as plans",
+        "Start, build and test are make commands, so moving a folder later does not change the README"
+      ],
+      "replaces": 23,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #23.",
+      "router": [
+        "readme"
+      ],
+      "priority": 99
+    },
+    {
+      "id": "E0-9",
+      "title": "Move the Python app to legacy/ and record how it behaves",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [
+        "E0-4",
+        "E0-5",
+        "E0-6",
+        "E0-7",
+        "E0-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:polish",
+        "size:M",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "backend/**",
+        "legacy/python-api/**",
+        "tests/parity/cases/**",
+        "make/server.mk",
+        "README.md"
+      ],
+      "what": "Freeze the polished app as the reference. Save requests and expected answers for all its operations, for the Rust version to be tested against.",
+      "acceptance": [
+        "$ make parity-legacy",
+        "Every operation has at least one recorded success and one recorded refusal",
+        "The broken Docker files and backend/package.json are gone"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "python-app",
+        "tests-parity",
+        "readme"
+      ],
+      "priority": 64
+    },
+    {
+      "id": "E0-10",
+      "title": "Kithe: create the app, keys and limits",
+      "epic": "E0",
+      "lane": "polish",
+      "depends_on": [],
+      "owner": "human",
+      "labels": [
+        "lane:polish",
+        "size:M"
+      ],
+      "files_allowed": [],
+      "what": "The settings the workflows need before they can be tried. They are listed in the plan under What only you can do.",
+      "acceptance": [
+        "The builder app is installed on MediFlow only, without Workflows or Administration access",
+        "The three secrets are saved and LOOP_ENABLED is false",
+        "A spending cap is set at Claude and at Cursor"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [],
+      "priority": 99
+    },
+    {
+      "id": "E1-1",
+      "title": "Create every crate and service, empty but connected",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:L",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "deny.toml",
+        ".cargo/**",
+        "crates/**",
+        "services/**",
+        "make/rust.mk"
+      ],
+      "what": "Create the whole Rust workspace with every dependency declared and every module's router, migrations and event handler stubbed. Later issues fill in one crate and never edit the workspace files. Create the shared interfaces exactly as the plan writes them. make db starts a PostgreSQL 18 for tests. Turn on the sqlx-toml feature of SQLx. Name the package in services/core core-service, because core is the name of Rust's own library.",
+      "acceptance": [
+        "$ cargo test --workspace",
+        "services/core already mounts every module, and each stub answers 501",
+        "The shared interfaces in the plan compile exactly as written",
+        "core migrates platform, audit, patients and resources first, then the rest in any order",
+        "services/worker already calls every module's on_event, and services/core already hands each request an Actor or a Service"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "rust-workspace",
+        "platform",
+        "cache",
+        "access",
+        "accounts",
+        "patients",
+        "medicines",
+        "findings",
+        "resources",
+        "flow",
+        "outcomes",
+        "scheduling",
+        "decisions",
+        "worklist",
+        "pass-code",
+        "careview",
+        "audit",
+        "matching",
+        "reports",
+        "exchange",
+        "gateway-service",
+        "pass-service",
+        "worker-service",
+        "mpi-service"
+      ],
+      "priority": 11
+    },
+    {
+      "id": "E1-2",
+      "title": "Set the contract rules and the fake server",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:M"
+      ],
+      "files_allowed": [
+        "contracts/common.yaml",
+        "contracts/README.md",
+        "contracts/tools/**",
+        "make/contracts.mk"
+      ],
+      "what": "Shared error, paging, ID and version shapes, a linter, and a fake server that answers from any contract. Screens can be built before their server exists.",
+      "acceptance": [
+        "$ make contracts-check",
+        "The fake server answers every example in a sample contract",
+        "A contract that breaks a shared rule fails the check",
+        "Every operation lists the roles or services that may call it, and one without a list fails the check"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-rules"
+      ],
+      "priority": 11
+    },
+    {
+      "id": "E1-3",
+      "title": "Build the shared server base",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/platform/**"
+      ],
+      "what": "Settings, database pool, errors, logs and traces without patient data, health checks, request limits and graceful shutdown.",
+      "acceptance": [
+        "$ cargo test -p platform",
+        "A restart finishes requests in progress and drops none",
+        "Requests over the size or time limit are refused cleanly",
+        "A test proves names and record contents never reach the logs"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "platform"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E1-4",
+      "title": "Start the whole system with one command",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-1",
+        "E1-6",
+        "E1-7",
+        "E2-2",
+        "E8-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:L"
+      ],
+      "files_allowed": [
+        "infra/compose/**",
+        "infra/observability/**",
+        "make/infra.mk"
+      ],
+      "what": "PostgreSQL and Redis for each region, PostgreSQL for the national services, Redis for the gateway, Keycloak, file storage, all five Rust services, the web app and the monitoring screens.",
+      "acceptance": [
+        "$ make up",
+        "$ make smoke",
+        "No password or key for real use is stored in the repository",
+        "One command starts two regions, the national services and the web app",
+        "A request can be followed from the gateway to the database on one screen",
+        "make up starts the 17 containers the plan lists",
+        "make up reads every infra/*/compose.yaml, so E1-9 can add its backup container without an edit here",
+        "Only the gateway, the web app, sign-in and the monitoring screens can be reached from outside the containers"
+      ],
+      "replaces": 22,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #22.",
+      "router": [
+        "infra-compose",
+        "infra-observability"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E1-5",
+      "title": "Check Rust, web, mobile and contracts on every pull request",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E0-4",
+        "E1-1",
+        "E1-2",
+        "E8-1",
+        "E10-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "session-only",
+        "size:M"
+      ],
+      "files_allowed": [
+        ".github/workflows/ci.yml",
+        "make/ci.mk"
+      ],
+      "what": "Format, lint, tests with PostgreSQL, dependency and licence checks. Only the parts a pull request touches are run.",
+      "acceptance": [
+        "$ make ci",
+        "A change to one crate does not run the mobile or web jobs",
+        "A dependency with a known security flaw fails the check",
+        "A macOS runner builds the iPhone simulator app when the mobile app changes"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "workflows"
+      ],
+      "priority": 22
+    },
+    {
+      "id": "E1-6",
+      "title": "Build the gateway",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-3",
+        "E1-12",
+        "E2-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/gateway/**"
+      ],
+      "what": "One front door. It checks the sign-in token, limits request rates and sends each request to the right region.",
+      "acceptance": [
+        "$ cargo test -p gateway",
+        "A request for a hospital in the north never reaches the south",
+        "An expired token stops at the gateway",
+        "One noisy client cannot slow the others",
+        "When the national layer is down, staff who were already signed in can work for 8 more hours, and each such request is marked in the history",
+        "Two copies of the gateway share one limit for each person"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "gateway-service"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E1-7",
+      "title": "Package each service as a small image",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-1",
+        "E8-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:S"
+      ],
+      "files_allowed": [
+        "infra/images/**",
+        "make/images.mk"
+      ],
+      "what": "Six images: gateway, core, worker, pass, mpi and the web app. Each runs without administrator rights, with a list of its contents.",
+      "acceptance": [
+        "$ make images-test",
+        "Each Rust image is under 50 MB",
+        "Images run as a normal user with a read-only disk"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "infra-images"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E1-8",
+      "title": "Run two regions and a national layer on Kubernetes",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-4",
+        "E1-7"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:L"
+      ],
+      "files_allowed": [
+        "infra/k8s/**",
+        "make/k8s.mk"
+      ],
+      "what": "The production layout, tested on a throwaway cluster on the build machine: a second copy of whatever must not stop, and a standby for every database.",
+      "acceptance": [
+        "$ make k8s-smoke",
+        "Each service can only reach the services it needs",
+        "A new version rolls out with no failed requests",
+        "No password is stored in the repository",
+        "Services talk to each other over TLS, and the database disks are encrypted",
+        "The 27 containers the plan lists are running",
+        "Stopping one copy of the gateway, core, pass or the web app loses no requests"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "infra-k8s"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E1-9",
+      "title": "Back up, and time a restore",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:M"
+      ],
+      "files_allowed": [
+        "infra/backup/**",
+        "make/backup.mk",
+        "docs/runbooks/restore.md"
+      ],
+      "what": "One backup container copies every change from the three databases to the file storage, and a drill proves it works.",
+      "acceptance": [
+        "$ make restore-drill",
+        "A deleted database is restored to within 5 minutes of the loss",
+        "The drill finishes in under 30 minutes and prints its time",
+        "Backups are encrypted, and the drill restores from an encrypted copy"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "infra-backup"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E1-10",
+      "title": "Write the hazard log, flaw register and decision records",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "read-closely",
+        "size:S"
+      ],
+      "files_allowed": [
+        "docs/safety/**",
+        "docs/controls.md",
+        "docs/runbooks/incident.md",
+        "docs/flaw-register.md",
+        "docs/decisions/**"
+      ],
+      "what": "What could harm a patient, which control stops it, which flaws are known, why each big choice was made, and what to do when something fails.",
+      "acceptance": [
+        "$ make docs-check",
+        "Each hazard names the test that guards against it",
+        "A page says what MediFlow is not for: no dose advice, no urgent alerts, no advice to patients",
+        "Every flaw found in the plan review is listed as fixed, planned or accepted",
+        "A page says what is kept, for how long, and how a person's data is removed",
+        "A decision record says why Redis holds no patient data"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "safety-docs"
+      ],
+      "priority": 11
+    },
+    {
+      "id": "E1-11",
+      "title": "Release and roll back with one command",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-5",
+        "E1-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "session-only",
+        "size:M"
+      ],
+      "files_allowed": [
+        ".github/workflows/release.yml",
+        "docs/runbooks/rollback.md",
+        "make/release.mk"
+      ],
+      "what": "Tagged versions with signed images, and a way back.",
+      "acceptance": [
+        "$ make rollback-drill",
+        "A release goes back to the last version in under 5 minutes",
+        "A database change can always be read by the version before it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "workflows"
+      ],
+      "priority": 1
+    },
+    {
+      "id": "E1-12",
+      "title": "Add the Redis cache and shared request limits",
+      "epic": "E1",
+      "lane": "platform",
+      "depends_on": [
+        "E1-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:platform",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/cache/**"
+      ],
+      "what": "One small module that other modules call. It keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. Until this is merged, the stub reads the database every time.",
+      "acceptance": [
+        "$ cargo test -p cache",
+        "Only department lists and dashboard figures can be cached, and the module has no way to store a patient",
+        "Two copies of the gateway share one limit: 400 requests at once against a limit of 100 let exactly 100 through",
+        "With Redis stopped or frozen, every answer is still right and at most 150 ms slower",
+        "With Redis stopped, each gateway copy keeps its own count"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "cache"
+      ],
+      "priority": 9
+    },
+    {
+      "id": "E2-1",
+      "title": "Write the identity contract",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/identity.yaml",
+        "docs/design/sign-in.md"
+      ],
+      "what": "People, roles, hospitals, patient accounts and sign-in codes, with a page on how each kind of sign-in works and how it could be misused.",
+      "acceptance": [
+        "$ make contracts-check",
+        "The roles match the approved table: patient, nurse, doctor, manager, analyst, viewer, admin",
+        "Kithe has approved it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-identity"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E2-2",
+      "title": "Set up sign-in, including passkeys by QR code",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E2-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "infra/keycloak/**",
+        "make/keycloak.mk"
+      ],
+      "what": "Keycloak settings kept as files. Staff and patients sign in with a passkey. On a computer, the browser shows a QR code and the phone approves it.",
+      "acceptance": [
+        "$ make keycloak-test",
+        "A passkey sign-in works in an automated browser test",
+        "Five wrong tries lock an account for 15 minutes",
+        "Changing a password ends every other session",
+        "A working test shows a checked card letting a new patient create a passkey, with no password or email"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "infra-keycloak"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E2-3",
+      "title": "Decide who may do what",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E1-3",
+        "E2-1",
+        "E3-1",
+        "E3-2",
+        "E4-1",
+        "E5-1",
+        "E6-1",
+        "E7-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/access/**"
+      ],
+      "what": "Check the token, the role and the hospital. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.",
+      "acceptance": [
+        "$ cargo test -p access",
+        "An operation with no rule is refused",
+        "A nurse at one hospital cannot open a record at another",
+        "Emergency access without a reason is refused",
+        "An internal operation accepts only the service named in its contract"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "access"
+      ],
+      "priority": 9
+    },
+    {
+      "id": "E2-4",
+      "title": "Give patients accounts that open only their own record",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E1-3",
+        "E2-1",
+        "E2-2",
+        "E3-3",
+        "E4-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/accounts/**"
+      ],
+      "what": "Link one account to one patient record. Patient addresses start with /my and never accept a patient number.",
+      "acceptance": [
+        "$ cargo test -p accounts",
+        "A record has at most one account",
+        "Archiving a patient stops their sign-in",
+        "A patient sees their own details, stays and discharge instructions",
+        "Staff notes and costs are never sent to a patient",
+        "A diagnosis is sent only after discharge",
+        "A test signs in as a patient, tries every other address on the server and is refused each time"
+      ],
+      "replaces": 13,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #13.",
+      "router": [
+        "accounts"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E2-5",
+      "title": "Issue sign-in codes on a printed QR card",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E2-2",
+        "E2-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/accounts/**"
+      ],
+      "what": "Staff print a card. The patient scans it, enters their date of birth and sets up a passkey. The card also gets a patient back in.",
+      "acceptance": [
+        "$ cargo test -p accounts codes",
+        "The code is shown once, works once and lasts seven days",
+        "A new code cancels the old one",
+        "Five wrong tries lock the code",
+        "Only a scrambled copy of the code is stored",
+        "A wrong code and a wrong date of birth give the same message",
+        "Signing in with a new card ends the old passkeys, sessions and passes"
+      ],
+      "replaces": 14,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #14.",
+      "router": [
+        "accounts"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E2-6",
+      "title": "Try every address as every role",
+      "epic": "E2",
+      "lane": "identity",
+      "depends_on": [
+        "E1-4",
+        "E1-6",
+        "E2-5",
+        "E3-4",
+        "E3-5",
+        "E3-6",
+        "E4-4",
+        "E5-4",
+        "E6-6",
+        "E6-7",
+        "E7-5",
+        "E7-6",
+        "E7-7"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:identity",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "tests/access/**",
+        "make/access.mk"
+      ],
+      "what": "Read every operation from the contracts and call it as each role, at the right and the wrong hospital.",
+      "acceptance": [
+        "$ make access-test",
+        "Every operation in every contract is tried by all seven roles and by nobody",
+        "A new operation with no rule fails the test"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tests-access"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E3-1",
+      "title": "Write the patients contract",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/patients.yaml"
+      ],
+      "what": "Patients, contacts, search and change history.",
+      "acceptance": [
+        "$ make contracts-check",
+        "Search sends names in the body, never in the address",
+        "Kithe has approved it",
+        "One internal operation returns the fields used for matching, and only mpi may call it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-patients"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E3-2",
+      "title": "Write the clinical contract",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/clinical.yaml"
+      ],
+      "what": "Allergies, medicines, safety notes, conditions, procedures, vaccinations, requested tests and results.",
+      "acceptance": [
+        "$ make contracts-check",
+        "Each entry has a code, a plain name, a date, an author and a source",
+        "Kithe has approved it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-clinical"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E3-3",
+      "title": "Store patients in Rust",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E1-3",
+        "E2-3",
+        "E3-1",
+        "E7-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/patients/**"
+      ],
+      "what": "Register, find, change and archive patients. Match the polished Python behaviour.",
+      "acceptance": [
+        "$ cargo test -p patients",
+        "A duplicate name and birth date asks for confirmation",
+        "An outdated save returns 409",
+        "Finding one patient in a million takes under 50 ms"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patients"
+      ],
+      "priority": 8
+    },
+    {
+      "id": "E3-4",
+      "title": "Store allergies, medicines and safety notes",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E3-2",
+        "E3-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/medicines/**"
+      ],
+      "what": "Lists only, with no dose advice. A safety note is a short line such as a pacemaker or an infection risk.",
+      "acceptance": [
+        "$ cargo test -p medicines",
+        "\"No known allergies\" and \"not asked yet\" are different answers",
+        "A stopped medicine stays in the history",
+        "Corrections add a new version and keep the old one"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "medicines"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E3-5",
+      "title": "Store conditions, procedures, vaccinations and tests",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E3-2",
+        "E3-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/findings/**"
+      ],
+      "what": "Coded entries with dates. Use a small sample code list, because full SNOMED CT files are licensed.",
+      "acceptance": [
+        "$ cargo test -p findings",
+        "Results keep their unit and normal range",
+        "Corrections add a new version and keep the old one",
+        "A requested test stays open until its result arrives"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "findings"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E3-6",
+      "title": "Let patients see and correct their own details",
+      "epic": "E3",
+      "lane": "records",
+      "depends_on": [
+        "E2-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:records",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/patients/**"
+      ],
+      "what": "The server side of My record and My details.",
+      "acceptance": [
+        "$ cargo test -p patients my",
+        "Phone, email, address and emergency contact can be changed, and each change is recorded",
+        "Name, date of birth and insurance are read-only"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patients"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E4-1",
+      "title": "Write the hospital contract",
+      "epic": "E4",
+      "lane": "hospital",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:hospital",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/hospital.yaml"
+      ],
+      "what": "Hospitals, departments, staff, equipment, beds, admissions, discharges and outcomes.",
+      "acceptance": [
+        "$ make contracts-check",
+        "Salaries appear only in the manager and admin shapes",
+        "Kithe has approved it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-hospital"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E4-2",
+      "title": "Store departments, staff and equipment",
+      "epic": "E4",
+      "lane": "hospital",
+      "depends_on": [
+        "E1-3",
+        "E1-12",
+        "E2-3",
+        "E4-1",
+        "E7-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:hospital",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/resources/**"
+      ],
+      "what": "The hospital's people and things, each belonging to one hospital.",
+      "acceptance": [
+        "$ cargo test -p resources",
+        "Bed counts are worked out from the beds, never typed in",
+        "Only managers and admins see salaries",
+        "The department list comes from the cache, and a change shows at once"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "resources"
+      ],
+      "priority": 8
+    },
+    {
+      "id": "E4-3",
+      "title": "Admit, move and discharge patients",
+      "epic": "E4",
+      "lane": "hospital",
+      "depends_on": [
+        "E3-3",
+        "E4-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:hospital",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/flow/**"
+      ],
+      "what": "The database itself refuses two open stays in one bed or for one patient.",
+      "acceptance": [
+        "$ cargo test -p flow",
+        "A hundred attempts at once to take one bed give it to exactly one patient",
+        "Discharging frees the bed in the same step",
+        "A discharge before the admission is refused"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "flow"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E4-4",
+      "title": "Record outcomes, returns and satisfaction",
+      "epic": "E4",
+      "lane": "hospital",
+      "depends_on": [
+        "E4-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:hospital",
+        "size:S"
+      ],
+      "files_allowed": [
+        "crates/outcomes/**"
+      ],
+      "what": "A return within 30 days is detected, not typed in.",
+      "acceptance": [
+        "$ cargo test -p outcomes",
+        "A patient admitted again within 30 days is marked as a return without anyone entering it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "outcomes"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E5-1",
+      "title": "Write the visits contract",
+      "epic": "E5",
+      "lane": "visits",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:visits",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/visits.yaml"
+      ],
+      "what": "Appointments, proposed treatments, answers and the waiting list.",
+      "acceptance": [
+        "$ make contracts-check",
+        "Each appointment names a procedure type, which decides what its Care Pass shows",
+        "Kithe has approved it",
+        "An appointment can be marked arrived, and carries a line on how to prepare"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-visits"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E5-2",
+      "title": "Store appointments",
+      "epic": "E5",
+      "lane": "visits",
+      "depends_on": [
+        "E3-3",
+        "E4-2",
+        "E5-1",
+        "E7-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:visits",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/scheduling/**"
+      ],
+      "what": "Requested, confirmed, moved, arrived, completed or cancelled. Any other step is refused.",
+      "acceptance": [
+        "$ cargo test -p scheduling",
+        "A patient can act only on their own appointments",
+        "The original time stands until a move is confirmed",
+        "A request can be cancelled before it is confirmed",
+        "Turning a request down needs a reason",
+        "Any step not listed above is refused",
+        "Every change is in the history"
+      ],
+      "replaces": 17,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #17.",
+      "router": [
+        "scheduling"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E5-3",
+      "title": "Store proposed treatments and answers",
+      "epic": "E5",
+      "lane": "visits",
+      "depends_on": [
+        "E3-3",
+        "E4-2",
+        "E5-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:visits",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/decisions/**"
+      ],
+      "what": "A dated record of what was offered and what the patient chose.",
+      "acceptance": [
+        "$ cargo test -p decisions",
+        "Only doctors can propose, reply and mark a start",
+        "Only the patient can answer",
+        "Every answer is a new entry, and none is ever overwritten",
+        "An answer can change until treatment starts, and not after",
+        "Every change is in the history"
+      ],
+      "replaces": 19,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #19.",
+      "router": [
+        "decisions"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E5-4",
+      "title": "List what is waiting for staff",
+      "epic": "E5",
+      "lane": "visits",
+      "depends_on": [
+        "E5-2",
+        "E5-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:visits",
+        "size:S"
+      ],
+      "files_allowed": [
+        "crates/worklist/**"
+      ],
+      "what": "One list of requests, questions and declined treatments, oldest first.",
+      "acceptance": [
+        "$ cargo test -p worklist",
+        "An answered item leaves the list in the same step",
+        "Staff see only their own hospital"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "worklist"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E6-1",
+      "title": "Write the Care Pass contract and its risks",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "read-closely",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/pass.yaml",
+        "docs/design/care-pass.md"
+      ],
+      "what": "The three QR codes, the scan, the receipt, and how each could be misused.",
+      "acceptance": [
+        "$ make contracts-check",
+        "Each misuse names the rule that stops it",
+        "Kithe has approved it",
+        "It says when staff may open a record without a scan, and what the patient sees when they do"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-pass"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E6-2",
+      "title": "Make and check the changing code",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E1-1",
+        "E6-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "read-closely",
+        "size:S"
+      ],
+      "files_allowed": [
+        "crates/pass-code/**",
+        "contracts/vectors/pass-code.json"
+      ],
+      "what": "The code format from the plan, with shared test values for Rust, web and mobile.",
+      "acceptance": [
+        "$ cargo test -p pass-code",
+        "Both test values in the plan match exactly",
+        "A code from 90 seconds ago is refused",
+        "Changing any one character is refused"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "pass-code"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E6-3",
+      "title": "Issue and cancel Care Passes",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E1-3",
+        "E5-2",
+        "E6-2",
+        "E7-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/pass/**"
+      ],
+      "what": "A patient opens a pass for one appointment. The phone can then show it without a connection.",
+      "acceptance": [
+        "$ cargo test -p pass issue",
+        "A pass works for one appointment and one patient",
+        "Cancelling the appointment cancels its pass",
+        "The secret is stored encrypted and never logged",
+        "A patient with two appointments on one day picks which pass to show",
+        "Opening a pass on a new device cancels the old one"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "pass-service"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E6-4",
+      "title": "Scan a Care Pass",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E6-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/pass/**"
+      ],
+      "what": "Check the code, the person scanning, the hospital and the time, then give a 15-minute permission for that appointment only.",
+      "acceptance": [
+        "$ cargo test -p pass scan",
+        "The same code cannot be used twice",
+        "Staff at another hospital are refused",
+        "A pass is refused outside the day of the appointment",
+        "Every refusal gives the same message and is recorded with its real reason",
+        "Two scans of one code at the same instant open the record once",
+        "Today means the day at the hospital, not at the server",
+        "The 15-minute permission is signed, so core can check it without asking pass"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "pass-service"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E6-5",
+      "title": "Choose what each procedure shows",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E3-4",
+        "E3-5",
+        "E5-2",
+        "E6-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "patient-safety",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/careview/**"
+      ],
+      "what": "One file per procedure type lists the sections to show. Allergies, current medicines and safety notes always appear.",
+      "acceptance": [
+        "$ cargo test -p careview",
+        "An unknown procedure shows the full general view",
+        "The view always says how many other sections exist and lets staff open them with a reason",
+        "Every profile is marked as not reviewed by a clinician"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "careview"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E6-6",
+      "title": "Open the record from a scan, and send a receipt",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E6-4",
+        "E6-5",
+        "E7-5"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "patient-safety",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/careview/**"
+      ],
+      "what": "Staff confirm the name and date of birth, then see the view. The patient gets a receipt.",
+      "acceptance": [
+        "$ cargo test -p careview scan",
+        "No medical detail is sent before staff confirm the patient",
+        "The permission opens one appointment and nothing else",
+        "The receipt says who looked, where, when and at which sections",
+        "A forged, altered or expired permission is refused, and so is one given to another staff member",
+        "core refuses a permission for an appointment that was cancelled after the scan",
+        "Joining two records while a Care Pass is open does not break the pass",
+        "Allergies, medicines and safety notes held in the other region are shown, or the view says they could not be fetched"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "careview"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E6-7",
+      "title": "Check in by scanning a code at the clinic",
+      "epic": "E6",
+      "lane": "pass",
+      "depends_on": [
+        "E6-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:pass",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/pass/**"
+      ],
+      "what": "The other direction: a screen at the clinic shows a changing code, and a signed-in patient scans it to check in and see how to prepare.",
+      "acceptance": [
+        "$ cargo test -p pass place",
+        "A signed-out person sees only the sign-in page",
+        "A patient sees only their own appointment at that place today",
+        "A clinic code from two minutes ago is refused"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "pass-service"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E7-1",
+      "title": "Write the national contract and event shapes",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E1-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "size:S"
+      ],
+      "files_allowed": [
+        "contracts/openapi/national.yaml",
+        "contracts/events/**"
+      ],
+      "what": "History, reports, patient matching, FHIR and the events between services.",
+      "acceptance": [
+        "$ make contracts-check",
+        "No event carries a name or a medical detail, only IDs",
+        "Kithe has approved it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "contract-national",
+        "events"
+      ],
+      "priority": 10
+    },
+    {
+      "id": "E7-2",
+      "title": "Keep a history of who saw and changed what",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E1-3",
+        "E7-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/audit/**"
+      ],
+      "what": "Views count as well as changes. The entry is saved in the same step as the change.",
+      "acceptance": [
+        "$ cargo test -p audit",
+        "Entries can be added but not changed or removed through the app",
+        "Passwords and codes never appear in it",
+        "If the entry cannot be saved, the change is not saved",
+        "Opening a record is recorded, not only changing it",
+        "The recent changes to one record can be listed for staff"
+      ],
+      "replaces": 15,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #15.",
+      "router": [
+        "audit"
+      ],
+      "priority": 9
+    },
+    {
+      "id": "E7-3",
+      "title": "Send events and seal the national history",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E7-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/worker/**"
+      ],
+      "what": "Deliver each saved event once, in order. Chain the history and copy a daily seal to storage that cannot be rewritten.",
+      "acceptance": [
+        "$ cargo test -p worker",
+        "Stopping the worker mid-delivery loses nothing and repeats nothing",
+        "Changing or removing one old entry is detected by the check command",
+        "Events reach a module in the region through on_event, and a national service through its internal address",
+        "The file storage refuses to change or delete a sealed day"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "worker-service"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E7-4",
+      "title": "Match records that belong to the same person",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E1-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "size:L"
+      ],
+      "files_allowed": [
+        "crates/matching/**"
+      ],
+      "what": "Compare names, birth dates and addresses with typing mistakes and moves. Pure computing, so this is where Rust helps most.",
+      "acceptance": [
+        "$ cargo test -p matching",
+        "On an answer key this issue makes in crates/matching/tests, wrong matches are under 1 in 10,000 and missed matches under 2%",
+        "A million candidate pairs are scored in under 2 seconds on the build machine"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "matching"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E7-5",
+      "title": "Run the national patient index",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E3-3",
+        "E7-3",
+        "E7-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "services/mpi/**"
+      ],
+      "what": "One national number per person across regions. It holds names, birth dates and addresses for matching, and no medical detail. Unsure matches go to a person.",
+      "acceptance": [
+        "$ cargo test -p mpi",
+        "The same patient registered in two regions gets one number",
+        "An unsure match is never joined without a person deciding",
+        "A wrong join can be undone"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mpi-service"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E7-6",
+      "title": "Build reports away from the live tables",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E1-12",
+        "E4-4",
+        "E7-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/reports/**"
+      ],
+      "what": "Summaries kept up to date by events, so a report never slows a ward.",
+      "acceptance": [
+        "$ cargo test -p reports",
+        "Figures match the polished Python reports",
+        "Every report answers in under 200 ms with a million patients",
+        "Dashboard figures are at most 30 seconds old and say when they were worked out",
+        "The access check always runs before the cache is read"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "reports"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E7-7",
+      "title": "Share records in the FHIR format",
+      "epic": "E7",
+      "lane": "national",
+      "depends_on": [
+        "E3-4",
+        "E3-5",
+        "E4-3",
+        "E5-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:national",
+        "size:M"
+      ],
+      "files_allowed": [
+        "crates/exchange/**",
+        "make/fhir.mk"
+      ],
+      "what": "Read-only FHIR R4 for patients, stays, appointments, allergies and medicines.",
+      "acceptance": [
+        "$ make fhir-validate",
+        "Every answer passes the official HL7 validator",
+        "The same access rules apply as everywhere else"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "exchange"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E8-1",
+      "title": "Move the web app to apps/web on Vite",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E0-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "frontend/**",
+        "apps/web/**",
+        "packages/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "make/web.mk"
+      ],
+      "what": "Moved from last to first, because it changes every web file. Install every web dependency now, and create an empty folder and route for each later page. Update make/web.mk in the same change, so CI follows the move. packages/ui exports each folder separately.",
+      "acceptance": [
+        "$ make web-test",
+        "Starting, building and testing work with the commands in the README",
+        "All web app tests pass",
+        "The web app still reaches the server the same way",
+        "Every later page already has its own empty folder and route"
+      ],
+      "replaces": 24,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #24.",
+      "router": [
+        "web-old",
+        "js-workspace",
+        "ui-icons",
+        "web-frame",
+        "staff-dashboard",
+        "staff-analytics",
+        "staff-patients",
+        "staff-people",
+        "staff-beds",
+        "staff-settings",
+        "staff-admissions",
+        "staff-appointments",
+        "staff-decisions",
+        "staff-scan",
+        "staff-invite",
+        "staff-clinic-code",
+        "staff-matches",
+        "patient-frame",
+        "patient-home",
+        "patient-record",
+        "patient-details",
+        "patient-join",
+        "patient-appointments",
+        "patient-decisions",
+        "patient-pass",
+        "web-install",
+        "patient-checkin",
+        "tokens",
+        "ui-forms",
+        "ui-data",
+        "ui-overlays",
+        "api-client"
+      ],
+      "priority": 9
+    },
+    {
+      "id": "E8-2",
+      "title": "Set the colours, lettering and spacing once",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "packages/tokens/**"
+      ],
+      "what": "The approved teal, marigold and Atkinson Hyperlegible, shared by web and mobile.",
+      "acceptance": [
+        "$ pnpm --filter tokens test",
+        "Every text and background pair passes WCAG AA contrast",
+        "Lettering loads without calling an outside service"
+      ],
+      "replaces": 5,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #5.",
+      "router": [
+        "tokens"
+      ],
+      "priority": 8
+    },
+    {
+      "id": "E8-3",
+      "title": "Use one icon set, with one meaning for each icon",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "packages/ui/src/icons/**",
+        "apps/web/public/**"
+      ],
+      "what": "The approved icon table, in one file that names icons by meaning.",
+      "acceptance": [
+        "$ pnpm --filter ui test icons",
+        "No icon has two meanings",
+        "An icon beside a word is hidden from screen readers, and an icon on its own has a spoken name",
+        "The browser tab shows the app mark, with no missing files"
+      ],
+      "replaces": 6,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #6.",
+      "router": [
+        "ui-icons"
+      ],
+      "priority": 8
+    },
+    {
+      "id": "E8-4",
+      "title": "Build buttons, fields and choices",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "packages/ui/src/forms/**"
+      ],
+      "what": "The first third of the shared parts.",
+      "acceptance": [
+        "$ pnpm --filter ui test forms",
+        "Every field has a label a screen reader can name",
+        "Everything can be used with a keyboard alone, with a visible focus outline",
+        "Buttons are at least 44 pixels tall",
+        "Each part has tests"
+      ],
+      "replaces": 7,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #7.",
+      "router": [
+        "ui-forms"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E8-5",
+      "title": "Build tables, status labels, headings and empty states",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-2",
+        "E8-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "packages/ui/src/data/**"
+      ],
+      "what": "The second third of the shared parts.",
+      "acceptance": [
+        "$ pnpm --filter ui test data",
+        "Tables work with a keyboard and read correctly in a screen reader",
+        "Status never relies on colour alone"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "ui-data"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E8-6",
+      "title": "Build pop-up windows and messages",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-2",
+        "E8-3"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "packages/ui/src/overlays/**"
+      ],
+      "what": "The last third of the shared parts.",
+      "acceptance": [
+        "$ pnpm --filter ui test overlays",
+        "Pop-up windows hold the keyboard focus, close with Escape and return focus afterwards"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "ui-overlays"
+      ],
+      "priority": 7
+    },
+    {
+      "id": "E8-7",
+      "title": "Rebuild the menu, page frame and sign-in",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E2-1",
+        "E8-4",
+        "E8-5",
+        "E8-6"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/app/**"
+      ],
+      "what": "The approved menu groups. Sign-in goes through Keycloak, so the QR passkey works.",
+      "acceptance": [
+        "$ pnpm --filter web test app",
+        "The menu shows only pages the signed-in role can use",
+        "The current page is marked for sighted people and for screen readers",
+        "The menu works on a phone",
+        "Old addresses lead to the new pages",
+        "Care decisions stays out of the menu until it works",
+        "The sign-in token is never kept in browser storage",
+        "The sign-in page says that every patient is made up",
+        "A patient who opens a staff address is sent to their own home page"
+      ],
+      "replaces": 8,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #8.",
+      "router": [
+        "web-frame"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E8-8",
+      "title": "Generate the web client and fake server from the contracts",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E1-2",
+        "E8-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "packages/api-client/**"
+      ],
+      "what": "Typed calls made at build time and never committed, so contract changes cause no conflicts.",
+      "acceptance": [
+        "$ pnpm --filter api-client test",
+        "A page that uses a field missing from the contract fails to compile"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "api-client"
+      ],
+      "priority": 6
+    },
+    {
+      "id": "E8-9",
+      "title": "Rebuild the dashboard and analytics",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E7-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/dashboard/**",
+        "apps/web/src/staff/analytics/**"
+      ],
+      "what": "The first pages staff see, with room for the waiting list.",
+      "acceptance": [
+        "$ pnpm --filter web test dashboard",
+        "Every figure still matches the server",
+        "Charts can be read without relying on colour alone",
+        "Loading, empty and error states each say what is happening",
+        "Both pages work at phone width"
+      ],
+      "replaces": 9,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #9.",
+      "router": [
+        "staff-dashboard",
+        "staff-analytics"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-10",
+      "title": "Make the patients pages work fully",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E3-1",
+        "E3-2",
+        "E7-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/patients/**"
+      ],
+      "what": "A page per patient with details, stays, allergies and medicines.",
+      "acceptance": [
+        "$ pnpm --filter web test patients",
+        "A nurse can add, edit and archive a patient",
+        "Mistakes are explained beside the field",
+        "Archiving asks first and says what will happen",
+        "Search and the list keep working as they do today",
+        "Tests cover adding, editing and archiving",
+        "A patient's page shows staff the recent changes to that record"
+      ],
+      "replaces": 10,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #10.",
+      "router": [
+        "staff-patients"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-11",
+      "title": "Build the staff and departments pages",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E4-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/people/**"
+      ],
+      "what": "Half of the old Resources page.",
+      "acceptance": [
+        "$ pnpm --filter web test people",
+        "Every button on the four pages works or is gone",
+        "Staff can be filtered by job, including doctors",
+        "The sample Doctors page is removed",
+        "Only managers and admins see the add and edit buttons"
+      ],
+      "replaces": 11,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #11.",
+      "router": [
+        "staff-people"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-12",
+      "title": "Build the beds and equipment pages",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E4-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/beds/**"
+      ],
+      "what": "The other half of the old Resources page.",
+      "acceptance": [
+        "$ pnpm --filter web test beds",
+        "Every button on the four pages works or is gone",
+        "Bed counts match the Beds page",
+        "Only managers and admins see the add and edit buttons"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-beds"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-13",
+      "title": "Make Settings honest",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E2-1",
+        "E8-7"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/settings/**"
+      ],
+      "what": "Only controls that work.",
+      "acceptance": [
+        "$ pnpm --filter web test settings",
+        "Nothing on the page is invented",
+        "Every control does what it says",
+        "Changing the password still works"
+      ],
+      "replaces": 12,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #12.",
+      "router": [
+        "staff-settings"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-14",
+      "title": "Admit, move and discharge on screen",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E4-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/admissions/**"
+      ],
+      "what": "The missing screens for the most common ward work.",
+      "acceptance": [
+        "$ pnpm --filter web test admissions",
+        "A taken bed cannot be chosen",
+        "Discharging asks first and shows the length of stay"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-admissions"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E8-15",
+      "title": "Answer appointment requests from a waiting list",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E5-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/appointments/**"
+      ],
+      "what": "The staff side of appointments.",
+      "acceptance": [
+        "$ pnpm --filter web test staff-appointments",
+        "The sample Appointments page is gone",
+        "Staff can answer a request straight from the waiting list",
+        "Cancelling asks first"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-appointments"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E8-16",
+      "title": "Propose treatments and reply to questions",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E5-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/decisions/**"
+      ],
+      "what": "The doctor's side of care decisions.",
+      "acceptance": [
+        "$ pnpm --filter web test staff-decisions",
+        "A doctor sees unanswered questions on the dashboard"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-decisions"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-17",
+      "title": "Scan a Care Pass and show the view",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E6-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/scan/**"
+      ],
+      "what": "Staff scan with a webcam or a hand scanner, confirm the patient, then see the view.",
+      "acceptance": [
+        "$ pnpm --filter web test scan",
+        "The name and date of birth must be confirmed before anything else shows",
+        "The page says which sections are not shown",
+        "The view closes itself after 15 minutes"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-scan"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E8-18",
+      "title": "Print a patient sign-in card",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E2-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/invite/**"
+      ],
+      "what": "Staff create and print the QR card.",
+      "acceptance": [
+        "$ pnpm --filter web test invite",
+        "Staff can print the code on a card",
+        "The code is shown once and cannot be reopened",
+        "The printed QR code carries the code after the # in the address"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-invite"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E8-19",
+      "title": "Clear out the old styles, icons and sample pages",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E8-9",
+        "E8-10",
+        "E8-11",
+        "E8-12",
+        "E8-13",
+        "E8-14",
+        "E8-15",
+        "E8-16",
+        "E8-17",
+        "E8-18",
+        "E8-20",
+        "E8-21",
+        "E9-2",
+        "E9-3",
+        "E9-4",
+        "E9-5",
+        "E9-6",
+        "E9-7",
+        "E9-8",
+        "E10-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "apps/web/**",
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "what": "Only possible once every page has moved. Until then the old styles stay in apps/web/src/old.",
+      "acceptance": [
+        "$ pnpm --filter web test",
+        "No page or stylesheet contains a hand-typed colour",
+        "Duplicate rules in the old stylesheets are gone",
+        "Font Awesome is no longer installed",
+        "The name reads MediFlow on every page",
+        "Care decisions appears in both menus"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "js-workspace",
+        "web-old",
+        "ui-icons",
+        "web-frame",
+        "staff-dashboard",
+        "staff-analytics",
+        "staff-patients",
+        "staff-people",
+        "staff-beds",
+        "staff-settings",
+        "staff-admissions",
+        "staff-appointments",
+        "staff-decisions",
+        "staff-scan",
+        "staff-invite",
+        "staff-clinic-code",
+        "staff-matches",
+        "patient-frame",
+        "patient-home",
+        "patient-record",
+        "patient-details",
+        "patient-join",
+        "patient-appointments",
+        "patient-decisions",
+        "patient-pass",
+        "web-install",
+        "patient-checkin"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E8-20",
+      "title": "Show the clinic code on a screen",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E6-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/clinic-code/**"
+      ],
+      "what": "A full-screen page for a tablet or monitor at the front desk.",
+      "acceptance": [
+        "$ pnpm --filter web test clinic-code",
+        "The code changes every 30 seconds, so a photo of it stops working",
+        "The screen shows no patient name"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-clinic-code"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E8-21",
+      "title": "Decide on unsure patient matches",
+      "epic": "E8",
+      "lane": "staff-web",
+      "depends_on": [
+        "E7-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:staff-web",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/staff/matches/**"
+      ],
+      "what": "Two records side by side, for a person to join, keep apart or leave for later.",
+      "acceptance": [
+        "$ pnpm --filter web test matches",
+        "Differences between the two records are marked in words as well as colour",
+        "A join can be undone from the same page"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "staff-matches"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E9-1",
+      "title": "Build the patient frame and home page",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E5-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/frame/**",
+        "apps/web/src/patient/home/**"
+      ],
+      "what": "Phone first, with the menu along the bottom.",
+      "acceptance": [
+        "$ pnpm --filter web test patient-home",
+        "Home shows anything waiting for an answer before everything else",
+        "Works at 320 pixels wide and with text enlarged to 200%"
+      ],
+      "replaces": 16,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #16.",
+      "router": [
+        "patient-frame",
+        "patient-home"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E9-2",
+      "title": "Build My record and My details",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E3-1",
+        "E3-2",
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/record/**",
+        "apps/web/src/patient/details/**"
+      ],
+      "what": "What the patient can read and correct.",
+      "acceptance": [
+        "$ pnpm --filter web test patient-record",
+        "Contact changes save straight away and appear in the history",
+        "Name, date of birth and insurance are read-only, with a line on how to correct them"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patient-record",
+        "patient-details"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E9-3",
+      "title": "Set up a sign-in from a printed card",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E2-1",
+        "E8-7",
+        "E8-8"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/join/**"
+      ],
+      "what": "Scan the card, enter a date of birth, create a passkey.",
+      "acceptance": [
+        "$ pnpm --filter web test join",
+        "A wrong code and a wrong date of birth give the same message",
+        "The code travels after the # in the address, so no server ever logs it, and it leaves the address bar as soon as the page opens"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patient-join"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E9-4",
+      "title": "Request, move and cancel appointments",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/appointments/**"
+      ],
+      "what": "The patient side of appointments.",
+      "acceptance": [
+        "$ pnpm --filter web test patient-appointments",
+        "A patient can tell a request from a confirmed time at a glance",
+        "Cancelling asks first"
+      ],
+      "replaces": 18,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #18.",
+      "router": [
+        "patient-appointments"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E9-5",
+      "title": "Read a proposed treatment and answer it",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/decisions/**"
+      ],
+      "what": "No answer looks like the expected one.",
+      "acceptance": [
+        "$ pnpm --filter web test patient-decisions",
+        "Accept, ask and decline are all on the screen together",
+        "The page says that an answer is not a signed consent form",
+        "A patient can change an answer until treatment starts"
+      ],
+      "replaces": 20,
+      "status": "todo",
+      "passes": false,
+      "notes": "Rewrites GitHub issue #20.",
+      "router": [
+        "patient-decisions"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E9-6",
+      "title": "Show a Care Pass and its receipts",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E6-2",
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/pass/**"
+      ],
+      "what": "The changing QR code, and the list of who opened the record.",
+      "acceptance": [
+        "$ pnpm --filter web test pass",
+        "The code matches the shared test values",
+        "The code keeps changing with the connection off",
+        "Each scan appears as a receipt",
+        "A device with the wrong time still makes a valid code, using the time difference it learned from the server",
+        "The pass secret is stored as a key the page cannot read back, and signing out deletes it"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patient-pass"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E9-7",
+      "title": "Make the web app installable",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/web/src/pwa/**",
+        "apps/web/public/**",
+        "apps/web/index.html",
+        "apps/web/vite.config.ts"
+      ],
+      "what": "Add to home screen on Android and iPhone.",
+      "acceptance": [
+        "$ pnpm --filter web test pwa",
+        "No medical detail is kept on the device after sign-out"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "web-install",
+        "ui-icons",
+        "js-workspace"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E9-8",
+      "title": "Check in at the clinic",
+      "epic": "E9",
+      "lane": "patient-web",
+      "depends_on": [
+        "E6-1",
+        "E9-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:patient-web",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/web/src/patient/checkin/**"
+      ],
+      "what": "Scan the clinic code, check in, and see how to prepare.",
+      "acceptance": [
+        "$ pnpm --filter web test checkin",
+        "Checking in shows the appointment, the place and how to prepare",
+        "A signed-out person sees only the sign-in page"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "patient-checkin"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E10-1",
+      "title": "Start the Android and iPhone app",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E8-1",
+        "E8-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:M",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "apps/mobile/**",
+        "make/mobile.mk",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml"
+      ],
+      "what": "One React Native and Expo app for both phones, with every dependency installed and an empty folder for each later screen.",
+      "acceptance": [
+        "$ make mobile-test",
+        "The build machine produces an Android app",
+        "Every later screen already has its own empty folder"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-app",
+        "js-workspace"
+      ],
+      "priority": 5
+    },
+    {
+      "id": "E10-2",
+      "title": "Sign in on a phone",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E2-1",
+        "E10-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/auth/**"
+      ],
+      "what": "Passkey sign-in, and the phone that approves a sign-in on a computer.",
+      "acceptance": [
+        "$ make mobile-test T=auth",
+        "The session is kept in the phone's secure storage",
+        "Signing out removes every key and record from the phone"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-auth"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E10-3",
+      "title": "Show a Care Pass on a phone",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E6-2",
+        "E10-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/pass/**"
+      ],
+      "what": "Like a payment card: open the app, show the code.",
+      "acceptance": [
+        "$ make mobile-test T=pass",
+        "The code matches the shared test values",
+        "The code keeps changing in flight mode",
+        "The screen brightens while the code is shown",
+        "A phone with the wrong time still makes a valid code, using the time difference it learned from the server"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-pass"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E10-4",
+      "title": "Scan any MediFlow code",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E6-1",
+        "E10-1"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/scan/**"
+      ],
+      "what": "One scanner for the sign-in card, the Care Pass and the clinic code.",
+      "acceptance": [
+        "$ make mobile-test T=scan",
+        "Each of the three codes leads to the right screen",
+        "Any other code gives a plain message and opens nothing"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-scan"
+      ],
+      "priority": 4
+    },
+    {
+      "id": "E10-5",
+      "title": "Build the patient home, appointments and check-in",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E5-1",
+        "E10-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/home/**",
+        "apps/mobile/src/checkin/**"
+      ],
+      "what": "What is next, and what needs an answer.",
+      "acceptance": [
+        "$ make mobile-test T=home",
+        "Works with text enlarged to 200%",
+        "Opens a Care Pass in one tap from the next appointment",
+        "A patient can check in and see how to prepare"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-home",
+        "mobile-checkin"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E10-6",
+      "title": "Show the care view to staff",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E6-1",
+        "E10-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "patient-safety",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/careview/**"
+      ],
+      "what": "Confirm the patient, then see what matters for this procedure.",
+      "acceptance": [
+        "$ make mobile-test T=careview",
+        "Nothing medical shows before the patient is confirmed",
+        "Screenshots are blocked on this screen on Android"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-careview"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E10-7",
+      "title": "Show patients who opened their record",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E6-1",
+        "E10-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:S"
+      ],
+      "files_allowed": [
+        "apps/mobile/src/receipts/**"
+      ],
+      "what": "A receipt for every scan.",
+      "acceptance": [
+        "$ make mobile-test T=receipts",
+        "Each receipt shows who, where, when and which sections"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-receipts"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E10-8",
+      "title": "Test the phone app against the real services",
+      "epic": "E10",
+      "lane": "mobile",
+      "depends_on": [
+        "E1-4",
+        "E1-6",
+        "E2-5",
+        "E6-6",
+        "E6-7",
+        "E10-3",
+        "E10-5",
+        "E10-6",
+        "E10-7"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:mobile",
+        "size:M"
+      ],
+      "files_allowed": [
+        "apps/mobile/e2e/**",
+        "make/mobile-e2e.mk"
+      ],
+      "what": "Switch from the fake server to the real one and run each journey.",
+      "acceptance": [
+        "$ make mobile-e2e",
+        "Sign in, show a pass, scan it and see the receipt, on an Android emulator",
+        "Every screen passes the accessibility check"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "mobile-e2e"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E11-1",
+      "title": "Prove Rust and Python behave the same",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E0-9",
+        "E1-4",
+        "E1-6",
+        "E3-4",
+        "E4-4",
+        "E7-6"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [
+        "tests/parity/runner/**",
+        "make/parity.mk"
+      ],
+      "what": "Replay the recorded Python requests against Rust.",
+      "acceptance": [
+        "$ make parity",
+        "Every recorded case gives the same answer, or the difference is listed with a reason"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tests-parity"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E11-2",
+      "title": "Make up a nation",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E3-4",
+        "E3-5",
+        "E4-3",
+        "E5-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [
+        "bench/seed/**",
+        "make/bench.mk"
+      ],
+      "what": "Two regions, 20 hospitals and a million made-up patients from Synthea, with known duplicates as an answer key.",
+      "acceptance": [
+        "$ make seed-check",
+        "The same seed always gives the same nation",
+        "The answer key lists every planted duplicate"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "bench-seed"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E11-3",
+      "title": "Publish the speed comparison",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E1-4",
+        "E1-6",
+        "E6-6",
+        "E7-6",
+        "E11-1",
+        "E11-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [
+        "bench/load/**",
+        "bench/results/**",
+        "make/load.mk"
+      ],
+      "what": "Python and Rust, same data, same machine, same queries.",
+      "acceptance": [
+        "$ make bench",
+        "The page shows requests per second, slowest 1%, memory and start-up time for both",
+        "Each region handles 2,000 everyday requests a second, with 95% under 200 ms",
+        "From scan to care view takes under 1 second for 95% of scans",
+        "Anyone can repeat it with one command",
+        "The page shows reports with the cache on and off"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "bench-load",
+        "bench-results"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E11-4",
+      "title": "Follow one patient through the whole system",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E1-4",
+        "E1-6",
+        "E2-5",
+        "E3-6",
+        "E4-3",
+        "E5-4",
+        "E6-6",
+        "E6-7",
+        "E7-5",
+        "E8-14",
+        "E8-15",
+        "E8-17",
+        "E8-18",
+        "E9-2",
+        "E9-3",
+        "E9-4",
+        "E9-6"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [
+        "tests/journeys/**",
+        "make/journeys.mk"
+      ],
+      "what": "Card, sign-in, appointment, pass, scan, care view and receipt, in a real browser.",
+      "acceptance": [
+        "$ make journeys",
+        "Tests follow one appointment from request to completion",
+        "The whole journey passes with no fake services",
+        "The history shows every step, with the right person against each"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tests-journeys"
+      ],
+      "priority": 3
+    },
+    {
+      "id": "E11-5",
+      "title": "Break it on purpose",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E1-8",
+        "E1-9",
+        "E11-2"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [
+        "tests/failure/**",
+        "make/failure.mk",
+        "docs/runbooks/region-loss.md"
+      ],
+      "what": "Lose a region, a database, Redis and the national layer, one at a time.",
+      "acceptance": [
+        "$ make failure-drill",
+        "Losing the south leaves the north working",
+        "Wards can still admit patients when the national layer is down",
+        "Losing Redis slows reports, but causes no errors and no wrong answers"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tests-failure"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E11-6",
+      "title": "Attack it",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E2-6",
+        "E11-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "read-closely",
+        "size:M"
+      ],
+      "files_allowed": [
+        "tests/security/**",
+        "make/security.mk",
+        "docs/security-review.md"
+      ],
+      "what": "Automated scans, plus the misuse list from the Care Pass design.",
+      "acceptance": [
+        "$ make security-test",
+        "Every misuse in the Care Pass design is tried and fails",
+        "No high-severity finding is left open"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "tests-security"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E11-7",
+      "title": "Switch to Rust and retire Python",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E2-6",
+        "E11-1",
+        "E11-4"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:M",
+        "whole-area"
+      ],
+      "files_allowed": [
+        "legacy/README.md",
+        "README.md",
+        "make/server.mk",
+        "docs/architecture.md"
+      ],
+      "what": "The Python app stays only for the speed comparison.",
+      "acceptance": [
+        "$ make up",
+        "$ make smoke",
+        "No running service uses Python",
+        "The README starts the whole system in one command"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "python-app",
+        "readme"
+      ],
+      "priority": 2
+    },
+    {
+      "id": "E11-8",
+      "title": "Write the case study",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E8-19",
+        "E11-3",
+        "E11-5",
+        "E11-6",
+        "E11-7"
+      ],
+      "owner": "claude-code",
+      "labels": [
+        "lane:proof",
+        "size:S"
+      ],
+      "files_allowed": [
+        "docs/case-study/**"
+      ],
+      "what": "The portfolio page: the problem, the design, the numbers and what you would do next.",
+      "acceptance": [
+        "$ make docs-check",
+        "Every number links to the run that produced it",
+        "It says plainly that all patients are made up"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [
+        "case-study"
+      ],
+      "priority": 1
+    },
+    {
+      "id": "E11-9",
+      "title": "Kithe: test on your own phone and record the demo",
+      "epic": "E11",
+      "lane": "proof",
+      "depends_on": [
+        "E10-8",
+        "E11-4"
+      ],
+      "owner": "human",
+      "labels": [
+        "lane:proof",
+        "size:M"
+      ],
+      "files_allowed": [],
+      "what": "Real cameras behave differently from emulators.",
+      "acceptance": [
+        "A Care Pass on your phone is scanned by a second device in normal room light",
+        "The demo shows sign-in by QR code, a scan and the receipt"
+      ],
+      "replaces": null,
+      "status": "todo",
+      "passes": false,
+      "notes": "",
+      "router": [],
+      "priority": 1
+    }
+  ]
+}

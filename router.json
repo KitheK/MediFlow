@@ -1,0 +1,675 @@
+{
+  "version": 1,
+  "note": "Each part belongs to one lane. An issue names its parts; CI refuses changes anywhere else.",
+  "wip_per_lane": 2,
+  "lanes": {
+    "polish": {
+      "name": "Polish",
+      "epic": "E0"
+    },
+    "platform": {
+      "name": "Platform",
+      "epic": "E1"
+    },
+    "identity": {
+      "name": "Identity",
+      "epic": "E2"
+    },
+    "records": {
+      "name": "Records",
+      "epic": "E3"
+    },
+    "hospital": {
+      "name": "Hospital",
+      "epic": "E4"
+    },
+    "visits": {
+      "name": "Visits",
+      "epic": "E5"
+    },
+    "pass": {
+      "name": "Care Pass",
+      "epic": "E6"
+    },
+    "national": {
+      "name": "National",
+      "epic": "E7"
+    },
+    "staff-web": {
+      "name": "Staff web",
+      "epic": "E8"
+    },
+    "patient-web": {
+      "name": "Patient web",
+      "epic": "E9"
+    },
+    "mobile": {
+      "name": "Mobile",
+      "epic": "E10"
+    },
+    "proof": {
+      "name": "Proof",
+      "epic": "E11"
+    }
+  },
+  "parts": {
+    "access": {
+      "lane": "identity",
+      "paths": [
+        "crates/access/**"
+      ]
+    },
+    "accounts": {
+      "lane": "identity",
+      "paths": [
+        "crates/accounts/**"
+      ]
+    },
+    "api-client": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/api-client/**"
+      ]
+    },
+    "audit": {
+      "lane": "national",
+      "paths": [
+        "crates/audit/**"
+      ]
+    },
+    "bench-load": {
+      "lane": "proof",
+      "paths": [
+        "bench/load/**",
+        "make/load.mk"
+      ]
+    },
+    "bench-results": {
+      "lane": "proof",
+      "paths": [
+        "bench/results/**"
+      ]
+    },
+    "bench-seed": {
+      "lane": "proof",
+      "paths": [
+        "bench/seed/**",
+        "make/bench.mk"
+      ]
+    },
+    "cache": {
+      "lane": "platform",
+      "paths": [
+        "crates/cache/**"
+      ]
+    },
+    "careview": {
+      "lane": "pass",
+      "paths": [
+        "crates/careview/**"
+      ]
+    },
+    "case-study": {
+      "lane": "proof",
+      "paths": [
+        "docs/case-study/**"
+      ]
+    },
+    "contract-clinical": {
+      "lane": "records",
+      "paths": [
+        "contracts/openapi/clinical.yaml"
+      ]
+    },
+    "contract-hospital": {
+      "lane": "hospital",
+      "paths": [
+        "contracts/openapi/hospital.yaml"
+      ]
+    },
+    "contract-identity": {
+      "lane": "identity",
+      "paths": [
+        "contracts/openapi/identity.yaml",
+        "docs/design/sign-in.md"
+      ]
+    },
+    "contract-national": {
+      "lane": "national",
+      "paths": [
+        "contracts/openapi/national.yaml"
+      ]
+    },
+    "contract-pass": {
+      "lane": "pass",
+      "paths": [
+        "contracts/openapi/pass.yaml",
+        "docs/design/care-pass.md"
+      ]
+    },
+    "contract-patients": {
+      "lane": "records",
+      "paths": [
+        "contracts/openapi/patients.yaml"
+      ]
+    },
+    "contract-rules": {
+      "lane": "platform",
+      "paths": [
+        "contracts/common.yaml",
+        "contracts/README.md",
+        "contracts/tools/**",
+        "make/contracts.mk"
+      ]
+    },
+    "contract-visits": {
+      "lane": "visits",
+      "paths": [
+        "contracts/openapi/visits.yaml"
+      ]
+    },
+    "decisions": {
+      "lane": "visits",
+      "paths": [
+        "crates/decisions/**"
+      ]
+    },
+    "events": {
+      "lane": "national",
+      "paths": [
+        "contracts/events/**"
+      ]
+    },
+    "exchange": {
+      "lane": "national",
+      "paths": [
+        "crates/exchange/**",
+        "make/fhir.mk"
+      ]
+    },
+    "findings": {
+      "lane": "records",
+      "paths": [
+        "crates/findings/**"
+      ]
+    },
+    "flow": {
+      "lane": "hospital",
+      "paths": [
+        "crates/flow/**"
+      ]
+    },
+    "gateway-service": {
+      "lane": "platform",
+      "paths": [
+        "services/gateway/**"
+      ]
+    },
+    "infra-backup": {
+      "lane": "platform",
+      "paths": [
+        "infra/backup/**",
+        "make/backup.mk",
+        "docs/runbooks/restore.md"
+      ]
+    },
+    "infra-compose": {
+      "lane": "platform",
+      "paths": [
+        "infra/compose/**",
+        "make/infra.mk"
+      ]
+    },
+    "infra-images": {
+      "lane": "platform",
+      "paths": [
+        "infra/images/**",
+        "make/images.mk"
+      ]
+    },
+    "infra-k8s": {
+      "lane": "platform",
+      "paths": [
+        "infra/k8s/**",
+        "make/k8s.mk"
+      ]
+    },
+    "infra-keycloak": {
+      "lane": "identity",
+      "paths": [
+        "infra/keycloak/**",
+        "make/keycloak.mk"
+      ]
+    },
+    "infra-observability": {
+      "lane": "platform",
+      "paths": [
+        "infra/observability/**"
+      ]
+    },
+    "js-workspace": {
+      "lane": "staff-web",
+      "paths": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "make/web.mk",
+        "apps/web/index.html",
+        "apps/web/vite.config.ts"
+      ]
+    },
+    "matching": {
+      "lane": "national",
+      "paths": [
+        "crates/matching/**"
+      ]
+    },
+    "medicines": {
+      "lane": "records",
+      "paths": [
+        "crates/medicines/**"
+      ]
+    },
+    "mobile-app": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/**",
+        "make/mobile.mk"
+      ]
+    },
+    "mobile-auth": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/auth/**"
+      ]
+    },
+    "mobile-careview": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/careview/**"
+      ]
+    },
+    "mobile-checkin": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/checkin/**"
+      ]
+    },
+    "mobile-e2e": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/e2e/**",
+        "make/mobile-e2e.mk"
+      ]
+    },
+    "mobile-home": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/home/**"
+      ]
+    },
+    "mobile-pass": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/pass/**"
+      ]
+    },
+    "mobile-receipts": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/receipts/**"
+      ]
+    },
+    "mobile-scan": {
+      "lane": "mobile",
+      "paths": [
+        "apps/mobile/src/scan/**"
+      ]
+    },
+    "mpi-service": {
+      "lane": "national",
+      "paths": [
+        "services/mpi/**"
+      ]
+    },
+    "outcomes": {
+      "lane": "hospital",
+      "paths": [
+        "crates/outcomes/**"
+      ]
+    },
+    "pass-code": {
+      "lane": "pass",
+      "paths": [
+        "crates/pass-code/**",
+        "contracts/vectors/pass-code.json"
+      ]
+    },
+    "pass-service": {
+      "lane": "pass",
+      "paths": [
+        "services/pass/**"
+      ]
+    },
+    "patient-appointments": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/appointments/**"
+      ]
+    },
+    "patient-checkin": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/checkin/**"
+      ]
+    },
+    "patient-decisions": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/decisions/**"
+      ]
+    },
+    "patient-details": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/details/**"
+      ]
+    },
+    "patient-frame": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/frame/**"
+      ]
+    },
+    "patient-home": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/home/**"
+      ]
+    },
+    "patient-join": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/join/**"
+      ]
+    },
+    "patient-pass": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/pass/**"
+      ]
+    },
+    "patient-record": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/patient/record/**"
+      ]
+    },
+    "patients": {
+      "lane": "records",
+      "paths": [
+        "crates/patients/**"
+      ]
+    },
+    "platform": {
+      "lane": "platform",
+      "paths": [
+        "crates/platform/**"
+      ]
+    },
+    "python-app": {
+      "lane": "polish",
+      "paths": [
+        "backend/**",
+        "legacy/python-api/**"
+      ]
+    },
+    "readme": {
+      "lane": "polish",
+      "paths": [
+        "README.md",
+        "docs/architecture.md"
+      ]
+    },
+    "reports": {
+      "lane": "national",
+      "paths": [
+        "crates/reports/**"
+      ]
+    },
+    "resources": {
+      "lane": "hospital",
+      "paths": [
+        "crates/resources/**"
+      ]
+    },
+    "rust-workspace": {
+      "lane": "platform",
+      "paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "deny.toml",
+        ".cargo/**",
+        "make/rust.mk"
+      ]
+    },
+    "safety-docs": {
+      "lane": "platform",
+      "paths": [
+        "docs/safety/**",
+        "docs/controls.md",
+        "docs/runbooks/incident.md",
+        "docs/flaw-register.md",
+        "docs/decisions/**"
+      ]
+    },
+    "scheduling": {
+      "lane": "visits",
+      "paths": [
+        "crates/scheduling/**"
+      ]
+    },
+    "staff-admissions": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/admissions/**"
+      ]
+    },
+    "staff-analytics": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/analytics/**"
+      ]
+    },
+    "staff-appointments": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/appointments/**"
+      ]
+    },
+    "staff-beds": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/beds/**"
+      ]
+    },
+    "staff-clinic-code": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/clinic-code/**"
+      ]
+    },
+    "staff-dashboard": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/dashboard/**"
+      ]
+    },
+    "staff-decisions": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/decisions/**"
+      ]
+    },
+    "staff-invite": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/invite/**"
+      ]
+    },
+    "staff-matches": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/matches/**"
+      ]
+    },
+    "staff-patients": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/patients/**"
+      ]
+    },
+    "staff-people": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/people/**"
+      ]
+    },
+    "staff-scan": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/scan/**"
+      ]
+    },
+    "staff-settings": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/staff/settings/**"
+      ]
+    },
+    "tests-access": {
+      "lane": "identity",
+      "paths": [
+        "tests/access/**",
+        "make/access.mk"
+      ]
+    },
+    "tests-failure": {
+      "lane": "proof",
+      "paths": [
+        "tests/failure/**",
+        "make/failure.mk",
+        "docs/runbooks/region-loss.md"
+      ]
+    },
+    "tests-journeys": {
+      "lane": "proof",
+      "paths": [
+        "tests/journeys/**",
+        "make/journeys.mk"
+      ]
+    },
+    "tests-parity": {
+      "lane": "proof",
+      "paths": [
+        "tests/parity/cases/**",
+        "tests/parity/runner/**",
+        "make/parity.mk"
+      ]
+    },
+    "tests-security": {
+      "lane": "proof",
+      "paths": [
+        "tests/security/**",
+        "make/security.mk",
+        "docs/security-review.md"
+      ]
+    },
+    "tokens": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/tokens/**"
+      ]
+    },
+    "tools": {
+      "lane": "polish",
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "router.json",
+        "Makefile",
+        "make/**",
+        "tools/**",
+        "tests/tools/**",
+        ".github/labels.json",
+        "docs/superpowers/plans/**",
+        ".gitignore",
+        "issue_map.json"
+      ]
+    },
+    "ui-data": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/ui/src/data/**"
+      ]
+    },
+    "ui-forms": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/ui/src/forms/**"
+      ]
+    },
+    "ui-icons": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/ui/src/icons/**",
+        "apps/web/public/**"
+      ]
+    },
+    "ui-overlays": {
+      "lane": "staff-web",
+      "paths": [
+        "packages/ui/src/overlays/**"
+      ]
+    },
+    "web-frame": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/app/**"
+      ]
+    },
+    "web-install": {
+      "lane": "patient-web",
+      "paths": [
+        "apps/web/src/pwa/**"
+      ]
+    },
+    "web-old": {
+      "lane": "staff-web",
+      "paths": [
+        "apps/web/src/old/**",
+        "frontend/**"
+      ]
+    },
+    "worker-service": {
+      "lane": "national",
+      "paths": [
+        "services/worker/**"
+      ]
+    },
+    "workflows": {
+      "lane": "platform",
+      "paths": [
+        ".github/**"
+      ],
+      "note": "Session-only: the loop cannot edit workflows"
+    },
+    "worklist": {
+      "lane": "visits",
+      "paths": [
+        "crates/worklist/**"
+      ]
+    }
+  }
+}
