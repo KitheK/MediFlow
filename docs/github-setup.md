@@ -139,6 +139,9 @@ Open **Settings > Secrets and variables > Actions > Variables** and add these fo
 | `MAX_LANES` | `3` | How many issues are worked on at once |
 | `MAX_RUNS_PER_DAY` | `20` | Runs a day, counted in UTC. Every build and every fix is one |
 
+Then open **Settings > General**, tick **Automatically delete head branches** and save. A large issue is
+built in parts, and a branch left over from one part would stop the next.
+
 ## 5. Try one issue
 
 Put the label `build-now` on the issue. It works while the loop is off, and the label is removed once

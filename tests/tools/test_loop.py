@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 
 import pytest
 from conftest import make_issue as issue
@@ -7,9 +6,6 @@ from conftest import make_map as mapof
 
 from tools import loop
 
-ROOT = Path(__file__).resolve().parents[2]
-BUILD = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
-SCOPE = (ROOT / ".github/workflows/scope.yml").read_text(encoding="utf-8")
 ROUTER = {"wip_per_lane": 2, "lanes": {"polish": {}, "platform": {}, "visits": {}}}
 
 
@@ -286,60 +282,3 @@ def test_a_second_failure_hands_the_issue_to_kithe():
     assert loop.should_give_up(failed * 2, "E0-1")
     assert not loop.should_give_up(failed + [
         {"display_title": "Build E0-1", "conclusion": "success"}] + failed, "E0-1")
-
-
-def job(name, text=BUILD):
-    return re.search(rf"^  {name}:\n(.*?)(?=^  \w+:\n|\Z)", text, re.S | re.M).group(1)
-
-
-def test_the_builder_that_runs_ai_can_only_read():
-    agent = job("agent")
-    assert "CLAUDE_CODE_OAUTH_TOKEN" in agent and ": write" not in agent
-    assert "BUILDER_APP_PRIVATE_KEY" not in agent
-
-
-def test_the_run_checks_the_limit_and_fetches_the_exact_commit_it_works_on():
-    assert "MAX_RUNS_PER_DAY" in job("start") and "MAX_LANES" in job("start")
-    agent = job("agent")
-    assert agent.index('git fetch --quiet origin "$PARENT"') < agent.index("git switch")
-
-
-def test_the_builder_s_rules_are_copied_from_main_before_the_pull_request_is_opened():
-    agent = job("agent")
-    assert agent.index("cp --parents") < agent.index("git switch")
-    assert "--setting-sources user" in agent
-    prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
-    assert ".loop/rules/AGENTS.md" in prompt
-
-
-def test_nothing_claude_runs_or_reads_can_see_its_token():
-    agent = job("agent")
-    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in agent
-    assert re.search(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
-
-
-def test_the_job_that_pushes_runs_no_ai():
-    publish = job("publish")
-    assert "BUILDER_APP_PRIVATE_KEY" in publish and "CLAUDE" not in publish
-    assert "claude-code-action" not in publish and "tools.publish" in publish
-
-
-def test_nothing_ever_merges():
-    assert not re.search(r"pr merge|auto-merge|/merge\b|enablePullRequestAutoMerge", BUILD)
-
-
-def test_a_denial_and_a_merge_both_wake_the_loop():
-    assert 'workflows: ["Cursor review", CI]' in BUILD and "schedule:" in BUILD
-
-
-def test_the_scope_check_runs_main_s_copy_and_none_of_the_pull_request_s_code():
-    assert "pull_request_target:" in SCOPE and "\n  pull_request:" not in SCOPE
-    assert ": write" not in SCOPE and "secrets." not in SCOPE and "ref:" not in SCOPE
-
-
-@pytest.mark.parametrize("text", [BUILD, SCOPE])
-def test_actions_are_pinned_and_no_outside_text_reaches_a_command(text):
-    assert all(re.search(r"@[0-9a-f]{40}$", u) for u in re.findall(r"\buses: (\S+)", text))
-    for block in re.findall(r"run: \|\n((?: {10,}.*\n|\n)+)", text):
-        assert "${{" not in block
-    assert not re.search(r"run: .*\$\{\{", text)

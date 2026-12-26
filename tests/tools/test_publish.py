@@ -60,7 +60,7 @@ def test_new_work_becomes_one_commit_and_a_ready_pull_request(work):
     assert message.endswith(CO_AUTHOR) and "whatever" not in message
     method, path, payload = gh.sent[0]
     assert (method, path) == ("POST", "pulls")
-    assert payload["body"].startswith("Closes #12") and "It works." in payload["body"]
+    assert payload["body"].startswith("Part of #12") and "It works." in payload["body"]
     assert payload["base"] == "main" and payload["draft"] is False
 
 
@@ -113,6 +113,22 @@ def test_a_branch_someone_else_moved_is_not_deleted(work):
         publish.publish(Refuses(), work.path, work.out, work.data["issues"][0], 12, "build",
                         work.parent)
     assert remote(work) == [work.parent]
+
+
+def test_only_finished_work_closes_its_issue(work):
+    done = copy.deepcopy(work.data)
+    done["issues"][0] |= {"status": "done", "passes": True}
+    work.write_map(done)
+    pack(work)
+    gh, code = send(work)
+    assert code == 0 and gh.sent[0][2]["body"].startswith("Closes #12")
+
+
+def test_work_that_is_too_large_to_review_is_never_pushed(work):
+    work.write("app/E0-1/new.py", "x = 1\n" * 401)
+    pack(work)
+    gh, code = send(work)
+    assert code == 1 and gh.sent == [] and remote(work) == []
 
 
 def test_work_outside_the_issue_is_never_pushed(work):
