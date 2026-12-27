@@ -12,6 +12,10 @@ from tools.issue_map import DEFAULT_MAP, by_id, load
 
 STATUS = "cursor-review"
 VERDICT = re.compile(r"^Verdict: (APPROVE|CHANGES)$")
+FINDINGS = re.compile(r"\n## Blocking\n(.*?)\n## Non-blocking\n(.*)", re.S)
+HEADING = re.compile(r"^## (Blocking|Non-blocking)$", re.M)
+FINDING = re.compile(r"^\d+\. ", re.M)
+NOTHING = re.compile(r"None\.?")
 LONGEST = 60000
 
 
@@ -48,19 +52,36 @@ def issue_text(data: dict, branch: str) -> str:
     return json.dumps(issue, indent=2, ensure_ascii=False)
 
 
-def read_verdict(text: str | None) -> str | None:
-    lines = (text or "").strip().splitlines()
-    marks = [line for line in lines if line.strip().startswith("Verdict:")]
-    first = VERDICT.match(lines[0].strip()) if lines else None
-    if first is None or len(marks) != 1 or not "".join(lines[1:]).strip():
+def count_findings(text: str) -> tuple[int, int] | None:
+    found = FINDINGS.search(text)
+    if found is None or len(HEADING.findall(text)) != 2:
         return None
-    return first.group(1)
+    blocking, other = (len(FINDING.findall(section)) for section in found.groups())
+    if not blocking and not NOTHING.fullmatch(found.group(1).strip()):
+        return None
+    return blocking, other
+
+
+def number_of(count: int, words: str) -> str:
+    return f"{count} {words}" + ("" if count == 1 else "s")
+
+
+def read_verdict(text: str | None) -> tuple[str, int, int] | None:
+    lines = [line.rstrip() for line in (text or "").strip().splitlines()]
+    marks = [line for line in lines if line.strip().startswith("Verdict:")]
+    first = VERDICT.match(lines[0]) if lines else None
+    findings = count_findings("\n".join(lines))
+    if first is None or len(marks) != 1 or findings is None:
+        return None
+    if (first.group(1) == "CHANGES") != (findings[0] > 0):
+        return None
+    return first.group(1), *findings
 
 
 def decide(gh, number: int, sha: str, text: str | None, result: str, run_url: str) -> int:
-    verdict = read_verdict(text) if result == "success" else None
-    if verdict is None:
-        set_status(gh, sha, "error", "The review did not finish. Run it again from the log.",
+    answer = read_verdict(text) if result == "success" else None
+    if answer is None:
+        set_status(gh, sha, "error", "The review did not finish properly. Run it again from the log.",
                    run_url)
         print(f"::error::no usable review (the review job ended in {result})")
         return 1
@@ -69,6 +90,7 @@ def decide(gh, number: int, sha: str, text: str | None, result: str, run_url: st
         print("newer commits arrived; their own review decides")
         return 0
 
+    verdict, blocking, other = answer
     words = text.strip()[:LONGEST].replace("@", "@\u200b")
     body = f"{words}\n\n---\n_Reviewed by Cursor at {sha[:7]}. [Run log]({run_url})_"
 
@@ -82,9 +104,10 @@ def decide(gh, number: int, sha: str, text: str | None, result: str, run_url: st
                                      "requests: docs/github-setup.md", run_url)
         return 1
     if verdict == "APPROVE":
-        set_status(gh, sha, "success", "Cursor approved", run_url)
+        more = f", with {number_of(other, 'non-blocking finding')}" if other else ""
+        set_status(gh, sha, "success", f"Cursor approved{more}", run_url)
     else:
-        set_status(gh, sha, "failure", "Cursor asked for changes", run_url)
+        set_status(gh, sha, "failure", f"Cursor found {number_of(blocking, 'blocking problem')}", run_url)
     return 0
 
 

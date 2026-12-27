@@ -143,7 +143,8 @@ def test_every_lane_has_its_checks_and_its_decisions():
 @pytest.mark.parametrize("path, lane, names", [
     ("backend/app/main.py", "polish", ["server"]),
     ("tools/queue.py", "polish", ["tools"]),
-    ("frontend/src/App.tsx", "staff-web", ["old-web"]),
+    pytest.param("frontend/src/App.tsx", "staff-web", ["old-web"], marks=pytest.mark.skipif(
+        not (ROOT / "frontend/package.json").is_file(), reason="the web app has moved")),
 ])
 def test_todays_code_reaches_the_right_lane(path, lane, names):
     data = lanes.load_all(ROOT)
@@ -177,7 +178,7 @@ def test_the_lanes_run_at_once_and_one_failure_does_not_hide_another():
 
 def test_the_final_result_always_reports():
     assert "if: always()" in job("ci")
-    assert "needs: [plan, lane]" in job("ci")
+    assert "needs: [size, plan, lane]" in job("ci")
 
 
 def test_every_action_is_pinned():
