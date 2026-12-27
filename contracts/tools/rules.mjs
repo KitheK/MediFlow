@@ -237,12 +237,6 @@ export function* breaches(contract, allowed) {
   yield* shapes(contract, contract, '')
 }
 
-export function* hidden(contract) {
-  for (const [path, item] of Object.entries(contract.paths ?? {})) {
-    if (item?.$ref) yield `${path} must be written out here and not behind a $ref, so its callers can be read`
-  }
-}
-
 export function* redefined(contract, common) {
   for (const [section, shapes] of Object.entries(common.components)) {
     for (const name of Object.keys(contract.components?.[section] ?? {})) {

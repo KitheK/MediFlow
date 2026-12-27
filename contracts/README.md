@@ -87,6 +87,8 @@ core. If people and a service both need something, write two operations.
 
 The check refuses a contract that breaks one of these:
 
+- **Files:** each one uses OpenAPI 3.1 and ends in `.yaml`.
+- **Addresses:** each path is written out under `paths`, not behind a `$ref`.
 - **IDs:** a field or address part called `id`, or ending in `_id` or `_ids`, uses the shared `Id`.
   For one that may be empty, use `oneOf` with `Id` and `type: 'null'`.
 - **Times:** a field or address part ending in `_at`, or with `format: date-time`, uses the shared

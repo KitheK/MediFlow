@@ -1,8 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { bundle, createConfig, lint, parseYaml } from '@redocly/openapi-core'
-import { operations } from './document.mjs'
-import { breaches, hidden, redefined } from './rules.mjs'
+import { hidden, operations } from './document.mjs'
+import { breaches, redefined } from './rules.mjs'
 
 const config = await createConfig({
   rules: Object.fromEntries([
