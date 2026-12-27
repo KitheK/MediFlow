@@ -23,6 +23,7 @@ help:
 	@echo "make rust-test      test the Rust crates and services"
 	@echo "make db             start the test database"
 	@echo "make contracts-check check the contracts"
+	@echo "make contracts-fake  start a fake server that answers from the contracts"
 	@echo "make tools-test     test the issue map, queue and checks"
 	@echo "make map-check      check the issue map and the checks of each lane"
 	@echo "make lane L=visits  run the checks of one lane"

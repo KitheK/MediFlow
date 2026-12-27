@@ -22,13 +22,15 @@ flowchart LR
   web -. will move to .-> rust
 ```
 
-| Chapter | State |
+| Chapter | What it explains |
 | --- | --- |
-| [The web app](web-app.md) | Works. The screens for the new system come later |
-| [The Python server](python-server.md) | Works. It is replaced once the Rust services can do the same |
-| [The Rust base](rust-base.md) | The five services start, and all 14 modules are there, but all of it is empty |
-| [Contracts](contracts.md) | The check and the shared shapes work. No real contract is written yet |
-| [How a change reaches main](delivery.md) | Works. The part that builds issues by itself is off until its keys are set |
+| [The web app](web-app.md) | The pages hospital staff use today, and the places kept for the new ones |
+| [The Python server](python-server.md) | Records, roles, sign-in, beds and stays in today's system |
+| [The Rust base](rust-base.md) | The services and modules of the new system |
+| [Contracts](contracts.md) | How screens and servers agree on what they send each other |
+| [How a change reaches main](delivery.md) | Building, testing, reviewing and merging |
+
+How far each part is stands in its chapter: "What it does" says what works, and "Not built yet" what is missing.
 
 ## How to read a chapter
 

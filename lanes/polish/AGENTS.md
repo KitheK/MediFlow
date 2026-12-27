@@ -20,6 +20,7 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 
 - `docs/guide/` describes the system as it is on `main`, one chapter for each part. A list of changes would be out of date with the next one, and Git already keeps that.
 - `tools/check_guide.py` refuses code without a changed chapter. It can only see that something was written, so the reviewer checks that it is true.
+- The front page says what each chapter covers, never how far a part is. Two pull requests that each updated their part's status there would conflict, because the rows are next to each other.
 - Tests, documents and lock files alone need no chapter.
 
 ## Make
