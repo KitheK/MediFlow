@@ -42,8 +42,13 @@ def test_the_job_that_pushes_runs_no_ai():
     assert "claude-code-action" not in publish and "tools.publish" in publish
 
 
-def test_nothing_ever_merges():
-    assert not re.search(r"pr merge|auto-merge|/merge\b|enablePullRequestAutoMerge", BUILD)
+def test_only_the_merge_job_can_merge_and_it_runs_no_ai_and_no_new_code():
+    merging = job("merge")
+    assert "python3 -m tools.merge" in merging and "contents: write" in merging
+    assert "CLAUDE" not in merging and "secrets." not in merging and "ref:" not in merging
+    assert "!inputs.issue" in merging and "vars.AUTO_MERGE" in merging
+    assert BUILD.count("tools.merge") == 1 and BUILD.count("contents: write") == 2
+    assert "permission-contents: write" in job("publish")
 
 
 def test_a_denial_and_a_merge_both_wake_the_loop():

@@ -89,7 +89,9 @@ class FakeGitHub:
             self.sent.append((method, path, payload))
             return {}
         if "ci.yml/runs?branch" in path:
-            return {"workflow_runs": [{"conclusion": self.answers["main"]}]}
+            return {"workflow_runs": [{"event": "pull_request", "conclusion": "failure"},
+                                      {"event": self.answers.get("event", "push"),
+                                       "conclusion": self.answers["main"]}]}
         if "created=" in path:
             return {"total_count": self.answers["today"]}
         if "build.yml/runs" in path:
@@ -317,3 +319,9 @@ def test_an_earlier_failure_is_found_however_many_runs_came_after_it(before, par
     gh = Busy()
     loop.failed(gh, "E0-1", "7")
     assert gh.sent == ([("POST", "issues/7/labels", {"labels": ["needs-you"]})] if parked else [])
+
+
+def test_main_counts_as_tested_after_an_automatic_merge_too():
+    gh = FakeGitHub(event="workflow_dispatch")
+    wake(gh)
+    assert started(gh)

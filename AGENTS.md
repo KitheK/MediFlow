@@ -43,20 +43,21 @@ On Windows, write `python` where this page says `python3`.
 2. An issue marked `size:L` needs a written plan first, in `docs/superpowers/plans/<ID>.md`.
 3. Write the failing test, watch it fail, then write the code. Never say a check passed without
    running it.
-4. Change only the files in the issue's `files_allowed`. Its own plan file and its lane's
-   `AGENTS.md` are also allowed, and so are its own `status`, `passes` and `notes` in `issue_map.json`. A check refuses anything else.
+4. Change only the files in the issue's `files_allowed`. Its own plan file, its lane's
+   `AGENTS.md` and `docs/guide/` are also allowed, and so are its own `status`, `passes` and `notes` in `issue_map.json`. A check refuses anything else.
 5. Run `complete`. It runs the checks that start with `$` and only then sets `passes`. Never set
    `passes` by hand. The other checks are read by the reviewer, so say in the pull request how each
    one is met.
 6. Open a pull request to `main` that says `Closes #<number>`, ready for review. Never merge it, and
-   never push to `main`. Kithe merges.
+   never push to `main`. GitHub merges it once `ci` and `cursor-review` pass. The label `hold` stops that.
 7. If a contract or this plan looks wrong, comment on the issue, add the label `needs-you` and stop.
 
 **Size.** A pull request changes at most 400 lines of code, and at most 800 with its tests and
 documents. CI refuses more. Lock files, moved lines and deleted files don't count. If an issue needs
 more, split it into parts that each work and are tested alone, on branches named
 `issue/<ID>-<part>`. Each part says `Part of #<number>`, and only the last says `Closes #<number>` and
-runs `complete`.
+runs `complete`. A part that needs another one first is a draft with a line `After #<pull request>`. It
+comes out of draft by itself once that one is merged.
 
 A lane never has more than two issues in open pull requests. Issues marked `session-only` are built in a
 session that Kithe starts. Issues owned by `human` are Kithe's: when one is done, a pull request
