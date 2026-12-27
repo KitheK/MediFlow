@@ -20,6 +20,9 @@ access = { path = "crates/access" }
 accounts = { path = "crates/accounts" }
 audit = { path = "crates/audit" }
 cache = { path = "crates/cache" }
+careview = { path = "crates/careview" }
+decisions = { path = "crates/decisions" }
+exchange = { path = "crates/exchange" }
 findings = { path = "crates/findings" }
 flow = { path = "crates/flow" }
 matching = { path = "crates/matching" }
@@ -28,8 +31,10 @@ outcomes = { path = "crates/outcomes" }
 pass-code = { path = "crates/pass-code" }
 patients = { path = "crates/patients" }
 platform = { path = "crates/platform" }
+reports = { path = "crates/reports" }
 resources = { path = "crates/resources" }
 scheduling = { path = "crates/scheduling" }
+worklist = { path = "crates/worklist" }
 
 aes-gcm = "0.11"
 anyhow = "1"

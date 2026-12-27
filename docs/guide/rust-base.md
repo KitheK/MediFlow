@@ -37,6 +37,11 @@ every event.
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
 | `scheduling` | Appointments | E5-2 |
+| `decisions` | Proposed treatments and the patient's answers | E5-3 |
+| `worklist` | What is waiting for staff | E5-4 |
+| `careview` | What staff see after scanning a Care Pass, and the patient's receipt | E6-5, E6-6 |
+| `reports` | Reports, kept away from the live tables | E7-6 |
+| `exchange` | Sharing records with other systems in the FHIR format | E7-7 |
 
 Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
 fails, so no module can save a change without it.
@@ -86,7 +91,8 @@ transaction number, so the worker that will send them can't skip one that finish
 | [Cargo.toml](../../Cargo.toml) | Every dependency and its version |
 
 Built in [#129](https://github.com/KitheK/MediFlow/pull/129), [#130](https://github.com/KitheK/MediFlow/pull/130),
-[#131](https://github.com/KitheK/MediFlow/pull/131) and [#132](https://github.com/KitheK/MediFlow/pull/132).
+[#131](https://github.com/KitheK/MediFlow/pull/131), [#132](https://github.com/KitheK/MediFlow/pull/132) and
+[#133](https://github.com/KitheK/MediFlow/pull/133).
 Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Try it
@@ -97,7 +103,7 @@ removes the database again.
 ## Not built yet
 
 - What the modules do. The issue that builds each one is in the table above.
-- Five more modules, such as reports, and the five services: `gateway`, `core`, `worker`, `pass` and `mpi`. They
-  arrive empty first, in the later parts of E1-1.
+- The five services: `gateway`, `core`, `worker`, `pass` and `mpi`. They arrive empty first, in the last part of
+  E1-1.
 - Sign-in and the rules for who may do what (E2-2, E2-3).
 - The real cache (E1-12), and everything about passes.
