@@ -25,4 +25,5 @@ help:
 	@echo "make lane L=visits  run the checks of one lane"
 	@echo "make docs-check     check the links in the documents"
 	@echo "make scope          check this branch against its issue"
+	@echo "make size           check that this branch is small enough to review"
 	@echo "make hooks          add the co-author line to every commit"
