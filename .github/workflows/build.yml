@@ -30,11 +30,12 @@ env:
 
 jobs:
   merge:
-    if: ${{ !inputs.issue && github.event_name != 'issues' }}
+    if: ${{ !inputs.issue && github.event_name != 'issues' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
+      checks: read
       contents: write
       issues: write
       pull-requests: write
@@ -42,6 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: main
           persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}

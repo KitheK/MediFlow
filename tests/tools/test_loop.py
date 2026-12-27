@@ -89,9 +89,10 @@ class FakeGitHub:
             self.sent.append((method, path, payload))
             return {}
         if "ci.yml/runs?branch" in path:
-            return {"workflow_runs": [{"event": "pull_request", "conclusion": "failure"},
+            return {"workflow_runs": [{"event": "pull_request", "conclusion": "failure"}] + [
                                       {"event": self.answers.get("event", "push"),
-                                       "conclusion": self.answers["main"]}]}
+                                       "conclusion": c} for c in [
+                                          *self.answers.get("newer", []), self.answers["main"]]]}
         if "created=" in path:
             return {"total_count": self.answers["today"]}
         if "build.yml/runs" in path:
@@ -323,5 +324,11 @@ def test_an_earlier_failure_is_found_however_many_runs_came_after_it(before, par
 
 def test_main_counts_as_tested_after_an_automatic_merge_too():
     gh = FakeGitHub(event="workflow_dispatch")
+    wake(gh)
+    assert started(gh)
+
+
+def test_a_cancelled_run_on_main_says_nothing_about_main():
+    gh = FakeGitHub(newer=["cancelled"])
     wake(gh)
     assert started(gh)

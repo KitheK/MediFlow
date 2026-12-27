@@ -45,7 +45,8 @@ def test_the_job_that_pushes_runs_no_ai():
 def test_only_the_merge_job_can_merge_and_it_runs_no_ai_and_no_new_code():
     merging = job("merge")
     assert "python3 -m tools.merge" in merging and "contents: write" in merging
-    assert "CLAUDE" not in merging and "secrets." not in merging and "ref:" not in merging
+    assert "CLAUDE" not in merging and "secrets." not in merging and "ref: main" in merging
+    assert "github.ref == 'refs/heads/main'" in merging and "checks: read" in merging
     assert "!inputs.issue" in merging and "vars.AUTO_MERGE" in merging
     assert BUILD.count("tools.merge") == 1 and BUILD.count("contents: write") == 2
     assert "permission-contents: write" in job("publish")

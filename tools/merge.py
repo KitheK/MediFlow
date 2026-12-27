@@ -30,6 +30,11 @@ def tests(gh, sha: str) -> str:
     return max(judged, key=lambda r: r["run_number"])["conclusion"] or "running"
 
 
+def in_scope(gh, sha: str) -> bool:
+    runs = gh.run("GET", f"commits/{sha}/check-runs?check_name=scope")["check_runs"]
+    return not runs or max(runs, key=lambda c: c["started_at"] or "")["conclusion"] == "success"
+
+
 def review(gh, sha: str) -> str:
     statuses = gh.run("GET", f"commits/{sha}/status")["statuses"]
     return next((s["state"] for s in statuses if s["context"] == STATUS), "none")
@@ -63,7 +68,11 @@ def parts_before(gh, pull: dict) -> list[dict]:
 
 
 def may_leave_draft(gh, pull: dict) -> bool:
-    before = parts_before(gh, pull)
+    try:
+        before = parts_before(gh, pull)
+    except SystemExit as error:
+        ask_kithe(gh, pull["number"], "This draft names something that isn't a pull request.", error)
+        return False
     return bool(before) and all(p["merged_at"] and p["base"]["ref"] == "main" for p in before)
 
 
@@ -95,7 +104,7 @@ def main_is_green(gh) -> bool:
 def merge_one(gh, green: list[dict]) -> int | None:
     for pull in green:
         number, sha = pull["number"], pull["head"]["sha"]
-        if review(gh, sha) != "success":
+        if review(gh, sha) != "success" or not in_scope(gh, sha):
             continue
         fits = gh.run("GET", f"pulls/{number}")["mergeable"]
         if fits is False and pull["user"]["type"] != "Bot":

@@ -30,9 +30,10 @@ def merged(number, base="main"):
 class FakeGitHub:
     repo = "o/r"
 
-    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=()):
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=()):
         self.pulls = {p["number"]: p for p in pulls}
         self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
+        self.scope = scope
         self.sent = []
 
     def list(self, path):
@@ -62,9 +63,14 @@ class FakeGitHub:
             return {"workflow_runs": [
                 {"run_number": n, "conclusion": None if s == "running" else s}
                 for n, s in enumerate(rows)]}
+        if "check_name=scope" in path:
+            return {"check_runs": [{"conclusion": c, "started_at": f"2026-12-27T0{n}:00:00Z"}
+                                   for n, c in enumerate(self.scope)]}
         if path.endswith("/status"):
             return {"statuses": [{"context": "cursor-review", "state": self.review}]
                     if self.review else []}
+        if int(path.split("/")[1]) not in self.pulls:
+            raise SystemExit("404 Not Found")
         return self.pulls[int(path.split("/")[1])]
 
     def paths(self):
@@ -208,6 +214,22 @@ def test_a_draft_that_conflicts_with_main_goes_to_kithe():
     gh = FakeGitHub(merged(4), draft(5, 4), refuse=["merges"])
     run(gh)
     assert "issues/5/labels" in gh.paths() and ("READY", 5, None) not in gh.sent
+
+
+def test_a_draft_that_waits_for_something_unknown_does_not_stop_the_others():
+    gh = FakeGitHub(merged(4), draft(5, 99, base="main"), draft(6, 4))
+    run(gh)
+    assert "issues/5/labels" in gh.paths() and ("READY", 5, None) not in gh.sent
+    assert ("READY", 6, None) in gh.sent
+
+
+@pytest.mark.parametrize("scope, merges", [
+    ([], True), (["success"], True), (["failure"], False), (["failure", "success"], True),
+    (["success", None], False)])
+def test_a_change_outside_its_issue_is_not_merged(scope, merges):
+    gh = FakeGitHub(pull(5), scope=scope)
+    run(gh)
+    assert ("pulls/5/merge" in gh.paths()) is merges
 
 
 def test_the_hold_label_exists():

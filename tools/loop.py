@@ -140,7 +140,8 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
         print("today's run limit is reached")
         return 1 if wanted else 0
 
-    last = [r for r in gh.run("GET", MAIN_CI)["workflow_runs"] if r["event"] in ON_MAIN]
+    last = [r for r in gh.run("GET", MAIN_CI)["workflow_runs"] if r["event"] in ON_MAIN
+            and r["conclusion"] != "cancelled"]
     if not last or last[0]["conclusion"] != "success":
         print("the tests on main have not passed, so nothing starts")
         return 1 if wanted else 0
