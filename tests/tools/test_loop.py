@@ -157,6 +157,13 @@ def test_waking_starts_one_run_for_each_choice():
     assert all(p["ref"] == "main" for _, _, p in gh.sent)
 
 
+def test_waking_starts_a_fix_for_a_denied_pull_request():
+    gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED, "branches": [
+        {"name": "issue/E0-1"}]})
+    wake(gh)
+    assert started(gh)[0] == "E0-1" and "E0-2" not in started(gh)
+
+
 def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():
     gh = FakeGitHub(branches=[{"name": "issue/E0-2"}, {"name": "main"}])
     wake(gh)

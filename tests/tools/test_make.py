@@ -24,9 +24,8 @@ def test_the_makefile_only_includes_the_area_files():
 @needs_make
 def test_make_test_runs_every_area():
     commands = plan("test")
-    for words in ("pytest tests/tools", "tools.check_docs"):
+    for words in ("pytest tests/tools", "tools.check_docs", "--recursive test", "cargo test"):
         assert words in commands
-    assert "watchAll=false" in commands or "--recursive test" in commands
     assert re.search(r"cd backend && .*-m pytest", commands)
 
 
@@ -39,7 +38,7 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
     commands = plan("test", tmp_path)
     assert "cargo test" in commands
-    assert not re.search(r"watchAll|--recursive test|cd backend", commands)
+    assert not re.search(r"--recursive test|cd backend", commands)
 
 
 @needs_make
@@ -48,3 +47,9 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     "help"])
 def test_everyday_commands_exist(target):
     plan(target)
+
+
+def test_help_names_the_checks_of_every_area():
+    text = (ROOT / "make/_base.mk").read_text(encoding="utf-8")
+    for target in ("server-test", "web-test", "tools-test", "contracts-check", "rust-test", "db"):
+        assert f'"make {target} ' in text

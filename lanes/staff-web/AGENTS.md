@@ -13,7 +13,10 @@ The shared look, every staff page, and the web app that runs today.
 
 ## How the web app is laid out
 
-- `src/app` holds what every page shares: the routes, the sign-in state and the role rules. `src/old` holds today's pages, menu and styles, and goes away in E8-19.
+- `src/app` holds what every page shares: the routes, the sign-in state, the role rules and the connection to the server. `src/old` holds today's pages, menu and styles, and goes away in E8-19.
+- Each new page fills one folder, `src/staff/<page>` or `src/patient/<page>`, by replacing what its `index.tsx` exports. `app/pages.tsx` already gives it every address below `/staff/<page>` or `/patient/<page>`, so a page adds its own sub-pages without touching the routes. Until then it says that it isn't built.
+- A new page that shows patients opens only for the roles that can open Patients today. `patient/join` is the only new page that opens signed out. `clinic-code` has no menu, because it fills a screen at the front desk.
+- The patient pages ask only for a signed-in person, because no account has a patient role yet. E8-7 adds that rule.
 - `ui` has no single entry point, so a page loads only the folders it names.
 - A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
 - `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
