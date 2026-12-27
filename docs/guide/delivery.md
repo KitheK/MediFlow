@@ -32,6 +32,9 @@ flowchart TD
 
 - The rules that judge a pull request come from `main`, so a pull request can't change how it is judged.
 - The job that merges runs no AI and none of the new code, and it has no keys.
+- GitHub itself protects `main`. Nothing gets in without a pull request that passed `ci` and `cursor-review`, and only
+  results set by GitHub Actions count.
+- The Cursor key and the builder's keys can only be used by workflows that run from `main`.
 - An approval counts for one exact commit. A newer commit needs a new one.
 - Pull requests from strangers are never merged by themselves.
 
@@ -63,7 +66,5 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written but off. It would get Rust and the test database before Claude starts,
-  so a failed download costs no model time. It needs the builder app, its keys and three limits, which
-  only Kithe can set.
-- GitHub doesn't enforce any of this yet, because `main` has no protection rule. The setup guide shows how to add it.
+- Building issues without a person is written, and its keys and limits are saved, but it is off and hasn't been tried
+  yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
