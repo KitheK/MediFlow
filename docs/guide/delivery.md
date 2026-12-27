@@ -45,6 +45,7 @@ so check them there if it matters.
 | --- | --- | --- |
 | Rule for `main` | A pull request that passed `ci` and `cursor-review`, both set by GitHub Actions. Nobody may bypass it | [Rules](https://github.com/KitheK/MediFlow/rules), open to everyone |
 | Keys | The environments `cursor-review` and `builder` can be used from `main` only | Settings > Environments, for Kithe |
+| Builder app | It is on MediFlow only and may write contents, issues and pull requests, but not workflows or settings. Kithe confirmed this | Settings > Applications, for Kithe |
 | Loop | `LOOP_ENABLED` is `false`, with 3 issues at once and 20 runs a day | Settings > Secrets and variables > Actions, for Kithe |
 
 **"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
