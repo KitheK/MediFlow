@@ -7,9 +7,9 @@ has been merged. What is only planned is in
 
 **MediFlow is not ready for real patients.** Every patient in it is made up.
 
-## Where things stand
+## The two systems
 
-There are two systems. The first one works today. The second will replace it, one issue at a time.
+The first one works today. The second will replace it, one issue at a time.
 
 ```mermaid
 flowchart LR
