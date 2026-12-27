@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { bundle, createConfig, lint, parseYaml } from '@redocly/openapi-core'
 import { hidden, operations } from './document.mjs'
+import { breaches, redefined } from './rules.mjs'
 
 const config = await createConfig({
   rules: Object.fromEntries([
@@ -51,6 +52,8 @@ export async function lintContracts(root = defaultRoot) {
   const commonFile = join(root, 'common.yaml')
   const problems = (await builtInProblems(root, commonFile)).map((problem) => `common.yaml${problem}`)
   if (problems.length) return problems
+  const common = parseYaml(await readFile(commonFile, 'utf8'))
+  const allowed = { roles: common.components.schemas.Role.enum, services: common.components.schemas.Service.enum }
   const ids = new Map()
   const addresses = new Map()
   for (const name of await listed(root)) {
@@ -74,8 +77,9 @@ export async function lintContracts(root = defaultRoot) {
       problems.push(...builtIn.map((problem) => `${name}${problem}`))
       continue
     }
-    problems.push(...[...hidden(raw)].map((problem) => `${name}: ${problem}`))
+    problems.push(...[...hidden(raw), ...redefined(raw, common)].map((problem) => `${name}: ${problem}`))
     const contract = await open(file)
+    problems.push(...[...breaches(contract, allowed)].map((problem) => `${name}: ${problem}`))
     for (const { method, path, operation } of operations(contract)) {
       const address = `${method} ${path.replaceAll(/\{[^}]+\}/g, '{}')}`
       for (const [seen, key, shown] of [
