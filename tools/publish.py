@@ -5,8 +5,9 @@ import subprocess
 from pathlib import Path
 
 from tools.check_commits import CO_AUTHOR
-from tools.check_files_allowed import changed_files, git, problems
-from tools.issue_map import DEFAULT_MAP, by_id, glob_to_regex, load
+from tools.check_files_allowed import changed_files, git, map_at, problems
+from tools.check_size import count, fits
+from tools.issue_map import DEFAULT_MAP, by_id, glob_to_regex, load, passed
 from tools.sync_github import GitHub
 
 BOT = "mediflow-builder[bot]"
@@ -45,6 +46,8 @@ def refusals(repo: Path, issue: dict, task: str, parent: str, main: str, new: st
     added = git(repo, "diff", "--no-ext-diff", "--no-textconv", "-U0", start, new)
     if any(line.startswith(MARKERS) for line in added.splitlines()):
         out.append("a conflict was left in a file")
+    if not fits(*count(repo, main, new)):
+        out.append("the change is too large to review; build it in parts")
     return out
 
 
@@ -89,11 +92,12 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
         return 1
     summary = words(folder / "summary.md") or "The agent left no summary."
     if task == "build":
+        finished = passed(by_id(map_at(repo, new))[issue["id"]])
         try:
             gh.run("POST", "pulls", {
                 "title": f"{issue['id']}: {issue['title']}", "head": branch, "base": "main",
                 "draft": False,
-                "body": f"Closes #{number}\n\n{summary}\n\n---\n"
+                "body": f"{'Closes' if finished else 'Part of'} #{number}\n\n{summary}\n\n---\n"
                         "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
         except SystemExit:
             subprocess.run(["git", "-C", str(repo), "push", "--quiet",
