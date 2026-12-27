@@ -126,6 +126,13 @@ def test_the_reviewer_is_told_to_sort_its_findings():
     assert "\n## Blocking\n" in prompt and "\n## Non-blocking\n" in prompt
 
 
+def test_a_doubtful_risk_to_people_or_data_blocks():
+    prompt = " ".join((ROOT / ".github/review-prompt.md").read_text(encoding="utf-8").split())
+    blocking, other = prompt.split("**Blocking** is")[1].split("**Non-blocking** is")
+    assert "can't rule it out" in blocking and "say what you couldn't confirm" in blocking
+    assert "unsure" not in other
+
+
 @pytest.mark.parametrize("text, result", [
     (OK, "failure"), (OK, "cancelled"), (OK, "skipped"), ("", "success"), (None, "success"),
     ("Looks good to me", "success"), (OK.replace("APPROVE", "APPROVE, mostly"), "success"),

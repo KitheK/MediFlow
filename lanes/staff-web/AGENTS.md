@@ -11,6 +11,11 @@ The shared look, every staff page, and the web app that runs today.
 - `old-web` stops when `frontend/` is gone, and `web-app` in the shared set takes over once `apps/web` exists.
 - The web client is made from the contracts at build time and never committed, so contract changes cause no conflicts.
 
+## Shared packages
+
+- `ui` has no single entry point, so a page loads only the folders it names.
+- A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
+
 ## The web app that runs today
 
 - `permissions.ts` only hides what a role can't open. The server enforces the same rules in `permissions.py`, and `fakeServer.ts` copies them for the tests.
