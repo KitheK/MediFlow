@@ -68,3 +68,24 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
 - Kithe had E0-2 built early too, before E0-10 passed, because the loop has to exist before its settings can be tried.
+
+## The Rust workspace
+
+### What isn't built refuses
+
+- `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+
+### The database
+
+- `make db` starts PostgreSQL 18 on port 55432 of this computer only, with no password, and gives up a little safety for speed. It holds test data and nothing else. `.cargo/config.toml` points tests at it unless `DATABASE_URL` is already set.
+- Tests for Redis and the file storage start their own containers with `testcontainers`, because they have to stop and freeze them.
+
+### Dependencies
+
+- Every crate already names what its later issues need. Rust 1.100 warns about unused dependencies, so that warning is off.
+- `Cargo.lock` doesn't separate kinds of dependency. A crate may move one it already has between normal, test and build use without changing the lock file.
+- Encryption for connections comes from `aws-lc-rs` alone. With two such libraries built in, some programs stop when they start.
+- `chrono` was marked unmaintained in RUSTSEC-2026-0543. It has no known flaw, and the shared interfaces use its `DateTime`, so `deny.toml` allows that one notice. Moving to another library would change every signature that holds a time.
+- Time zones use `jiff`, not `chrono-tz`, which is also unmaintained. Old zone rules would give the wrong day at a hospital.
+- `matching` is optimised even in tests, because its issue has a time limit.
+- Build output goes in `build/cargo`, which Git already ignores.
