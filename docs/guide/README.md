@@ -26,7 +26,7 @@ flowchart LR
 | --- | --- |
 | [The web app](web-app.md) | Works. The screens for the new system come later |
 | [The Python server](python-server.md) | Works. It is replaced once the Rust services can do the same |
-| [The Rust base](rust-base.md) | The shared base is there. No service runs yet |
+| [The Rust base](rust-base.md) | The shared base is there, and the first three modules are there but empty. No service runs yet |
 | [Contracts](contracts.md) | The check and the shared shapes work. No real contract is written yet |
 | [How a change reaches main](delivery.md) | Works. The part that builds issues by itself is off until its keys are set |
 

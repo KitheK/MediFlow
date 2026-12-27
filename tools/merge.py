@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 
 from tools.check_commits import CO_AUTHOR
 from tools.review import STATUS
@@ -12,6 +13,7 @@ CREDIT = f"Co-authored-by: {CO_AUTHOR}"
 AFTER = re.compile(r"^After #(\d+)\b", re.M)
 HELD = {"hold", "needs-you"}
 NOT_A_RESULT = {"cancelled", "action_required"}
+LOOKS = 20
 
 
 class Merger(GitHub):
@@ -101,19 +103,42 @@ def main_is_green(gh) -> bool:
     return state == "success"
 
 
+def look(gh, number: int, field: str) -> bool | None:
+    for _ in range(LOOKS):
+        answer = gh.run("GET", f"pulls/{number}")[field]
+        if answer is not None and (answer or field == "mergeable"):
+            return answer
+        time.sleep(3 * gh.pause)
+    return None
+
+
+def merge(gh, pull: dict) -> None:
+    number = pull["number"]
+    request = {"sha": pull["head"]["sha"], "merge_method": "merge", "commit_message": CREDIT}
+    if not pull.get("stack"):
+        gh.run("PUT", f"pulls/{number}/merge", request)
+        return
+    gh.run("PUT", f"pulls/{number}/merge-async", request)
+    if not look(gh, number, "merged"):
+        raise SystemExit("GitHub accepted the merge of this stack but did not finish it in time.")
+
+
 def merge_one(gh, green: list[dict]) -> int | None:
     for pull in green:
         number, sha = pull["number"], pull["head"]["sha"]
-        if review(gh, sha) != "success" or not in_scope(gh, sha):
+        verdict = review(gh, sha)
+        if verdict != "success" or not in_scope(gh, sha):
+            print(f"#{number} waits: its review says {verdict}"
+                  f"{'' if in_scope(gh, sha) else ', and its scope check has not passed'}")
             continue
-        fits = gh.run("GET", f"pulls/{number}")["mergeable"]
+        fits = look(gh, number, "mergeable")
         if fits is False and pull["user"]["type"] != "Bot":
             ask_kithe(gh, number, "This is approved, but it conflicts with `main`.")
         if not fits:
+            print(f"#{number} waits: it conflicts, or GitHub has not said whether it fits")
             continue
         try:
-            gh.run("PUT", f"pulls/{number}/merge", {
-                "sha": sha, "merge_method": "merge", "commit_message": CREDIT})
+            merge(gh, pull)
         except SystemExit as error:
             ask_kithe(gh, number, "This is approved, but GitHub refused the automatic merge.",
                       error)
