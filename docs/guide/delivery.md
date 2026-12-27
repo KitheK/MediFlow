@@ -28,6 +28,9 @@ flowchart TD
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
 | Guide | A change to code without a change to a chapter here is refused | Code |
 
+**After a merge** the job deletes the branch, because the loop takes a leftover branch as a sign that someone is
+working on that issue. A branch stays while a draft still points at it, or if it got new work after the merge.
+
 **What keeps it safe**
 
 - The rules that judge a pull request come from `main`, so a pull request can't change how it is judged.
@@ -38,7 +41,7 @@ flowchart TD
 **Set on GitHub, not in the code.** These settings were read back from GitHub on 28 December 2026. No test watches them,
 so check them there if it matters.
 
-| Setting | What it was | Where to see it |
+| Setting | What it is | Where to see it |
 | --- | --- | --- |
 | Rule for `main` | A pull request that passed `ci` and `cursor-review`, both set by GitHub Actions. Nobody may bypass it | [Rules](https://github.com/KitheK/MediFlow/rules), open to everyone |
 | Keys | The environments `cursor-review` and `builder` can be used from `main` only | Settings > Environments, for Kithe |
