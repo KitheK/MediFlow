@@ -1,0 +1,4 @@
+[migrate]
+create-schemas = ["mpi"]
+table-name = "mpi._sqlx_migrations"
+ignored-chars = ["\r"]

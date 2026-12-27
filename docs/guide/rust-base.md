@@ -4,8 +4,9 @@
 
 This is the ground the new national system is built on. It gives every later service the same settings, logs,
 database connection, way to announce that something happened and way to know who is asking. It also gives each
-area of the hospital, such as patients, an empty module to fill. **No service runs yet,** so there is nothing to
-open in a browser.
+area of the hospital, such as patients, an empty module to fill.
+
+**The five services start, but they do nothing useful yet.** Every address answers "not built" or "not found".
 
 ## How it works
 
@@ -21,10 +22,31 @@ The code is split into crates, which are Rust's packages.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
+**Services** are the programs that run.
+
+| Service | What it will do | What it does now |
+| --- | --- | --- |
+| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything |
+| `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
+| `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
+| `pass` | Issues and checks Care Passes | Answers 501 to everything |
+| `mpi` | Finds records of the same person across regions | Answers 501 to everything |
+
+Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
+
+```mermaid
+flowchart LR
+  settings[Read settings] --> connect[Connect to the database] --> tables[Bring its schemas up to date] --> listen[Listen for requests]
+```
+
+`core` has the only list of modules, and `worker` uses the same one, so a module can't be in one and missing from
+the other. A test fails if a module with tables isn't on the list. Two copies of `core` can start at the same time
+without upsetting the database.
+
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
 elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
 far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event.
+every event. Any other address in `core` answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -60,7 +82,7 @@ didn't answer.
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
 | `REDIS_URL` | Optional, and not used yet |
-| `LISTEN` | Address and port. Without it, port 8080 |
+| `LISTEN` | Address and port. Without it, port 8080. It is the only setting `gateway` reads |
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:
@@ -77,7 +99,7 @@ sequenceDiagram
 ```
 
 The rule is that an event carries IDs, never a name or a medical detail. Each keeps its position and its
-transaction number, so the worker that will send them can't skip one that finished late.
+transaction number, so the worker, once it sends them, can't skip one that finished late.
 
 ## Where the code is
 
@@ -88,11 +110,12 @@ transaction number, so the worker that will send them can't skip one that finish
 | [crates/access](../../crates/access/) | Who is asking, and the rules |
 | [crates/audit](../../crates/audit/), [crates/patients](../../crates/patients/), [crates/resources](../../crates/resources/) | The first three modules |
 | The other folders in [crates](../../crates/) | One module each, under the name in the table above |
+| [services](../../services/) | The five services. The list of modules is in `core/src/lib.rs` |
 | [Cargo.toml](../../Cargo.toml) | Every dependency and its version |
 
 Built in [#129](https://github.com/KitheK/MediFlow/pull/129), [#130](https://github.com/KitheK/MediFlow/pull/130),
-[#131](https://github.com/KitheK/MediFlow/pull/131), [#132](https://github.com/KitheK/MediFlow/pull/132) and
-[#133](https://github.com/KitheK/MediFlow/pull/133).
+[#131](https://github.com/KitheK/MediFlow/pull/131), [#132](https://github.com/KitheK/MediFlow/pull/132),
+[#133](https://github.com/KitheK/MediFlow/pull/133) and [#119](https://github.com/KitheK/MediFlow/pull/119).
 Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Try it
@@ -100,10 +123,27 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 You need Rust and Docker. `make rust-test` starts a test database on port 55432 and runs every Rust test. `make db-stop`
 removes the database again.
 
+To see `core` answer, start it in one Bash terminal. The key is a public example, only for trying
+things out.
+
+```bash
+make db
+export REGION=north
+export PASS_PUBLIC_KEY=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
+cargo run -p core-service
+```
+
+Then ask it for something in another. The first answers 501 and the second 404. Ctrl+C stops `core`.
+
+```bash
+curl -i http://localhost:8080/patients
+curl -i http://localhost:8080/nowhere
+```
+
 ## Not built yet
 
 - What the modules do. The issue that builds each one is in the table above.
-- The five services: `gateway`, `core`, `worker`, `pass` and `mpi`. They arrive empty first, in the last part of
-  E1-1.
+- What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
+- One command that starts the whole system (E1-4).
 - Sign-in and the rules for who may do what (E2-2, E2-3).
 - The real cache (E1-12), and everything about passes.

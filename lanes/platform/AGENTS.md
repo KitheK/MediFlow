@@ -113,12 +113,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## The Rust workspace
 
+- `services/core` holds the only list of modules, `MODULES`. Core takes addresses and migrations from it, and the worker takes `on_event`. A test fails if a crate with migrations is missing from it.
+- There are 14 modules, one more than the plan counts, because the history (`audit`) has addresses of its own. `platform`, `cache`, `access`, `pass-code` and `matching` are libraries.
 - Until a module is built, `/<module>` answers 501. A stub claims only that one address, so a module can add an address under another module's name without stopping core from starting. Two modules that claim the same address and method do stop it.
+- Tests in `services/core` and `services/worker` never expect a module to be unbuilt, because the issue that builds it may not edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
+- `services/core/tests/interfaces.rs` uses every shared signature in the plan, so a changed signature doesn't compile.
 
 ### What isn't built refuses
 
 - `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
 - `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
+- The worker starts and warns that events are saved but not delivered. Remembering what was delivered is E7-3's job.
 
 ### Who is asking
 
@@ -139,5 +144,6 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Encryption for connections comes from `aws-lc-rs` alone. With two such libraries built in, some programs stop when they start.
 - `chrono` was marked unmaintained in RUSTSEC-2026-0543. It has no known flaw, and the shared interfaces use its `DateTime`, so `deny.toml` allows that one notice. Moving to another library would change every signature that holds a time.
 - Time zones use `jiff`, not `chrono-tz`, which is also unmaintained. Old zone rules would give the wrong day at a hospital.
+- `aws-sdk-s3` is large, but only it can create storage that refuses changes, which E7-3 must test.
 - `matching` is optimised even in tests, because its issue has a time limit.
 - Build output goes in `build/cargo`, which Git already ignores.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "services/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,6 +21,7 @@ accounts = { path = "crates/accounts" }
 audit = { path = "crates/audit" }
 cache = { path = "crates/cache" }
 careview = { path = "crates/careview" }
+core-service = { path = "services/core" }
 decisions = { path = "crates/decisions" }
 exchange = { path = "crates/exchange" }
 findings = { path = "crates/findings" }
