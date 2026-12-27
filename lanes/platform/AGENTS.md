@@ -61,8 +61,12 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Kithe asked on 2026-12-27 for every pull request that passes to merge by itself, and reads the guide in `docs/guide/` instead of each change. That replaces "Kithe merges" in the plan.
 - `tools/merge.py` decides, and no AI takes part. It needs both `ci` and `cursor-review`, because tests alone don't show that a change does what its issue asks.
 - **It is a job in `build.yml`,** because it needs the same wake-ups as the loop. Its token can write, so it runs only the code on `main` and has no secrets.
+- **The scope check counts when it has run.** Until its policy is set it never starts, and waiting for it would stop every merge. The reviewer checks the files as well.
 - **One at a time.** The next merge waits for the tests on `main`, so two changes that fail together are caught before a third lands on them. If `main` fails, everything waits for Kithe.
+- **Waiting for an answer.** After each merge GitHub needs a few seconds to work out whether the others still fit, and says nothing until someone asks. So the tool asks again for up to a minute.
+- **Stacks.** GitHub may treat pull requests that built on each other as a stack and then needs `merge-async`, which also merges every open one below. Only a pull request that points at `main` is ever merged, and nothing open can be below that.
 - **It starts tests itself.** GitHub starts nothing after a push or merge made with a workflow's own token, except a run that is asked for by hand. The run that GitHub then lists as waiting for approval is ignored, and so is a cancelled one.
+- **Runs it started must wake it again.** GitHub doesn't report the end of a run that a workflow started. So CI and the review have a last job, `wake`, for that case only. It checks out no code. The merge job reads the result of the job `ci`, because the run itself is still ending at that moment. The timer can't be relied on: in its first two hours it never ran.
 - **It starts missing reviews,** but only after the tests pass, because each review costs money. A review that broke is not repeated.
 - **Drafts.** GitHub may point a draft at `main` when a branch is deleted, and then its base no longer shows what it waited for. That is why the description says `After #<number>`.
 - **Leaving draft** first merges `main` into the draft's branch, so what is tested is what will land. This is the one case where a program pushes to a person's branch. Pull before working on it again.

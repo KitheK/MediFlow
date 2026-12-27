@@ -28,11 +28,12 @@ def merged(number, base="main"):
 
 
 class FakeGitHub:
-    repo = "o/r"
+    repo, pause = "o/r", 0
 
-    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=()):
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None):
         self.pulls = {p["number"]: p for p in pulls}
         self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
+        self.scope, self.stalled, self.judged = scope, stalled, judged
         self.sent = []
 
     def list(self, path):
@@ -50,9 +51,9 @@ class FakeGitHub:
             if any(word in path for word in self.refuse):
                 raise SystemExit("409 Merge conflict")
             self.sent.append((method, path, payload))
-            if path.endswith("/merge"):
+            if path.endswith(("/merge", "/merge-async")) and not self.stalled:
                 self.pulls[int(path.split("/")[1])] |= {
-                    "state": "closed", "merged_at": "2026-12-27T02:00:00Z"}
+                    "state": "closed", "merged": True, "merged_at": "2026-12-27T02:00:00Z"}
             return {}
         if path == "commits/main":
             return {"sha": MAIN}
@@ -60,12 +61,24 @@ class FakeGitHub:
             state = self.main if MAIN in path else self.ci
             rows = state if isinstance(state, list) else [state] if state else []
             return {"workflow_runs": [
-                {"run_number": n, "conclusion": None if s == "running" else s}
+                {"id": n, "run_number": n, "conclusion": None if s == "running" else s}
                 for n, s in enumerate(rows)]}
+        if "check_name=scope" in path:
+            return {"check_runs": [{"conclusion": c, "started_at": f"2026-12-27T0{n}:00:00Z"}
+                                   for n, c in enumerate(self.scope)]}
+        if path.endswith("/jobs?per_page=100"):
+            return {"jobs": [{"name": "Size", "conclusion": "success"},
+                             {"name": "ci", "conclusion": self.judged}]}
         if path.endswith("/status"):
             return {"statuses": [{"context": "cursor-review", "state": self.review}]
                     if self.review else []}
-        return self.pulls[int(path.split("/")[1])]
+        if int(path.split("/")[1]) not in self.pulls:
+            raise SystemExit("404 Not Found")
+        found = self.pulls[int(path.split("/")[1])]
+        if isinstance(found["mergeable"], list):
+            answers = found["mergeable"]
+            return found | {"mergeable": answers.pop(0) if len(answers) > 1 else answers[0]}
+        return found
 
     def paths(self):
         return [path for _, path, _ in self.sent]
@@ -118,6 +131,12 @@ def test_some_pull_requests_are_never_merged(fields):
     assert gh.sent == []
 
 
+def test_the_run_that_wakes_the_job_counts_before_it_has_ended():
+    gh = FakeGitHub(pull(5), main="running", judged="success")
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
+
+
 def test_only_one_merges_at_a_time_so_main_is_tested_after_each():
     gh = FakeGitHub(pull(6), pull(5))
     run(gh)
@@ -147,6 +166,37 @@ def test_a_conflict_goes_to_kithe_unless_the_loop_repairs_it():
     gh = FakeGitHub(pull(5, mergeable=False), pull(6, mergeable=False, user={"type": "Bot"}))
     run(gh)
     assert "issues/5/labels" in gh.paths() and "issues/6/labels" not in gh.paths()
+
+
+def test_it_waits_while_github_works_out_whether_a_merge_fits():
+    gh = FakeGitHub(pull(5, mergeable=[None, None, True]))
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
+
+
+def test_it_says_why_a_pull_request_has_to_wait(capsys):
+    run(FakeGitHub(pull(5, mergeable=None)))
+    assert "#5" in capsys.readouterr().out
+    run(FakeGitHub(pull(5), review="failure"))
+    assert "#5" in capsys.readouterr().out
+
+
+STACK = {"stack": {"number": 135, "position": 2, "size": 2}}
+
+
+def test_one_that_github_counts_as_a_stack_is_merged_the_way_stacks_need():
+    gh = FakeGitHub(pull(5, **STACK))
+    run(gh)
+    method, path, sent = gh.sent[0]
+    assert (method, path) == ("PUT", "pulls/5/merge-async")
+    assert sent["sha"] == f"{5:040d}" and sent["merge_method"] == "merge"
+    assert "pulls/5/merge" not in gh.paths() and dispatches(gh, "ci.yml") == [{"ref": "main"}]
+
+
+def test_a_stack_that_never_merges_goes_to_kithe():
+    gh = FakeGitHub(pull(5, merged=False, **STACK), stalled=True)
+    run(gh)
+    assert "issues/5/labels" in gh.paths() and dispatches(gh, "ci.yml") == []
 
 
 def test_a_review_is_started_once_the_tests_pass():
@@ -208,6 +258,22 @@ def test_a_draft_that_conflicts_with_main_goes_to_kithe():
     gh = FakeGitHub(merged(4), draft(5, 4), refuse=["merges"])
     run(gh)
     assert "issues/5/labels" in gh.paths() and ("READY", 5, None) not in gh.sent
+
+
+def test_a_draft_that_waits_for_something_unknown_does_not_stop_the_others():
+    gh = FakeGitHub(merged(4), draft(5, 99, base="main"), draft(6, 4))
+    run(gh)
+    assert "issues/5/labels" in gh.paths() and ("READY", 5, None) not in gh.sent
+    assert ("READY", 6, None) in gh.sent
+
+
+@pytest.mark.parametrize("scope, merges", [
+    ([], True), (["success"], True), (["failure"], False), (["failure", "success"], True),
+    (["success", None], False)])
+def test_a_change_outside_its_issue_is_not_merged(scope, merges):
+    gh = FakeGitHub(pull(5), scope=scope)
+    run(gh)
+    assert ("pulls/5/merge" in gh.paths()) is merges
 
 
 def test_the_hold_label_exists():

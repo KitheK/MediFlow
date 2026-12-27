@@ -26,7 +26,9 @@ jobs:
           persist-credentials: false
       - env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
-        run: python3 -m tools.check_size --base "$BASE"
+        run: |
+          python3 -m tools.check_size --base "$BASE"
+          python3 -m tools.check_guide --base "$BASE"
 
   plan:
     name: Choose the lanes
@@ -99,3 +101,15 @@ jobs:
           test "$SIZE" = success || test "$SIZE" = skipped
           test "$PLAN" = success
           test "$LANE" = success || { test "$LANE" = skipped && test "$JOBS" = '[]'; }
+
+  wake:
+    needs: ci
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref main

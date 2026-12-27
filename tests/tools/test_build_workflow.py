@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
 
@@ -45,7 +47,8 @@ def test_the_job_that_pushes_runs_no_ai():
 def test_only_the_merge_job_can_merge_and_it_runs_no_ai_and_no_new_code():
     merging = job("merge")
     assert "python3 -m tools.merge" in merging and "contents: write" in merging
-    assert "CLAUDE" not in merging and "secrets." not in merging and "ref:" not in merging
+    assert "CLAUDE" not in merging and "secrets." not in merging and "ref: main" in merging
+    assert "github.ref == 'refs/heads/main'" in merging and "checks: read" in merging
     assert "!inputs.issue" in merging and "vars.AUTO_MERGE" in merging
     assert BUILD.count("tools.merge") == 1 and BUILD.count("contents: write") == 2
     assert "permission-contents: write" in job("publish")
@@ -53,6 +56,16 @@ def test_only_the_merge_job_can_merge_and_it_runs_no_ai_and_no_new_code():
 
 def test_a_denial_and_a_merge_both_wake_the_loop():
     assert 'workflows: ["Cursor review", CI]' in BUILD and "schedule:" in BUILD
+
+
+@pytest.mark.parametrize("name, last", [("ci", "ci"), ("review", "decide")])
+def test_a_run_that_a_workflow_started_wakes_the_loop_itself(name, last):
+    text = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+    waking = job("wake", text)
+    assert f"needs: {last}\n" in waking and "gh workflow run build.yml" in waking
+    assert "always() && github.event_name == 'workflow_dispatch'" in waking
+    assert "actions: write" in waking and waking.count(": write") == 1
+    assert "checkout" not in waking and "secrets." not in waking
 
 
 def test_actions_are_pinned_and_no_outside_text_reaches_a_command():

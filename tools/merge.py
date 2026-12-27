@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 
 from tools.check_commits import CO_AUTHOR
 from tools.review import STATUS
@@ -12,6 +13,7 @@ CREDIT = f"Co-authored-by: {CO_AUTHOR}"
 AFTER = re.compile(r"^After #(\d+)\b", re.M)
 HELD = {"hold", "needs-you"}
 NOT_A_RESULT = {"cancelled", "action_required"}
+LOOKS = 20
 
 
 class Merger(GitHub):
@@ -27,7 +29,16 @@ def tests(gh, sha: str) -> str:
     judged = [r for r in rows["workflow_runs"] if r["conclusion"] not in NOT_A_RESULT]
     if not judged:
         return "none"
-    return max(judged, key=lambda r: r["run_number"])["conclusion"] or "running"
+    newest = max(judged, key=lambda r: r["run_number"])
+    if newest["conclusion"]:
+        return newest["conclusion"]
+    jobs = gh.run("GET", f"actions/runs/{newest['id']}/jobs?per_page=100")["jobs"]
+    return next((j["conclusion"] for j in jobs if j["name"] == "ci"), None) or "running"
+
+
+def in_scope(gh, sha: str) -> bool:
+    runs = gh.run("GET", f"commits/{sha}/check-runs?check_name=scope")["check_runs"]
+    return not runs or max(runs, key=lambda c: c["started_at"] or "")["conclusion"] == "success"
 
 
 def review(gh, sha: str) -> str:
@@ -63,7 +74,11 @@ def parts_before(gh, pull: dict) -> list[dict]:
 
 
 def may_leave_draft(gh, pull: dict) -> bool:
-    before = parts_before(gh, pull)
+    try:
+        before = parts_before(gh, pull)
+    except SystemExit as error:
+        ask_kithe(gh, pull["number"], "This draft names something that isn't a pull request.", error)
+        return False
     return bool(before) and all(p["merged_at"] and p["base"]["ref"] == "main" for p in before)
 
 
@@ -92,19 +107,42 @@ def main_is_green(gh) -> bool:
     return state == "success"
 
 
+def look(gh, number: int, field: str) -> bool | None:
+    for _ in range(LOOKS):
+        answer = gh.run("GET", f"pulls/{number}")[field]
+        if answer is not None and (answer or field == "mergeable"):
+            return answer
+        time.sleep(3 * gh.pause)
+    return None
+
+
+def merge(gh, pull: dict) -> None:
+    number = pull["number"]
+    request = {"sha": pull["head"]["sha"], "merge_method": "merge", "commit_message": CREDIT}
+    if not pull.get("stack"):
+        gh.run("PUT", f"pulls/{number}/merge", request)
+        return
+    gh.run("PUT", f"pulls/{number}/merge-async", request)
+    if not look(gh, number, "merged"):
+        raise SystemExit("GitHub accepted the merge of this stack but did not finish it in time.")
+
+
 def merge_one(gh, green: list[dict]) -> int | None:
     for pull in green:
         number, sha = pull["number"], pull["head"]["sha"]
-        if review(gh, sha) != "success":
+        verdict = review(gh, sha)
+        if verdict != "success" or not in_scope(gh, sha):
+            print(f"#{number} waits: its review says {verdict}"
+                  f"{'' if in_scope(gh, sha) else ', and its scope check has not passed'}")
             continue
-        fits = gh.run("GET", f"pulls/{number}")["mergeable"]
+        fits = look(gh, number, "mergeable")
         if fits is False and pull["user"]["type"] != "Bot":
             ask_kithe(gh, number, "This is approved, but it conflicts with `main`.")
         if not fits:
+            print(f"#{number} waits: it conflicts, or GitHub has not said whether it fits")
             continue
         try:
-            gh.run("PUT", f"pulls/{number}/merge", {
-                "sha": sha, "merge_method": "merge", "commit_message": CREDIT})
+            merge(gh, pull)
         except SystemExit as error:
             ask_kithe(gh, number, "This is approved, but GitHub refused the automatic merge.",
                       error)
