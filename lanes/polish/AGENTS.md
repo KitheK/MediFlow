@@ -16,6 +16,12 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - There is no way to switch the size check off for one pull request. Kithe can still merge past a red check. A change that only moves files stays small, because moved lines aren't counted.
 - The commit hook is kept with Unix line ends. Git runs it with bash, which can't read Windows ones.
 
+## The guide
+
+- `docs/guide/` describes the system as it is on `main`, one chapter for each part. A list of changes would be out of date with the next one, and Git already keeps that.
+- `tools/check_guide.py` refuses code without a changed chapter. It can only see that something was written, so the reviewer checks that it is true.
+- Tests, documents and lock files alone need no chapter.
+
 ## Make
 
 - The `Makefile` only includes `make/*.mk`. To add an area, add a file with its own target and a line `test: <area>-test`. Never edit the `Makefile`.

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,15 +16,19 @@ concurrency:
 jobs:
   size:
     name: Size
-    if: github.event_name == 'pull_request'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
-      - run: python3 -m tools.check_size --base HEAD^1
+      - env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+        run: |
+          python3 -m tools.check_size --base "$BASE"
+          python3 -m tools.check_guide --base "$BASE"
 
   plan:
     name: Choose the lanes
@@ -96,3 +101,15 @@ jobs:
           test "$SIZE" = success || test "$SIZE" = skipped
           test "$PLAN" = success
           test "$LANE" = success || { test "$LANE" = skipped && test "$JOBS" = '[]'; }
+
+  wake:
+    needs: ci
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref main

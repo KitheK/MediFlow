@@ -53,6 +53,12 @@ def test_the_issue_s_own_plan_is_always_allowed(work):
     assert check(work, branch="issue/E0-2") == 1
 
 
+def test_the_guide_is_always_allowed(work):
+    work.write("docs/guide/platform.md", "What was built")
+    work.commit()
+    assert check(work) == 0
+
+
 def test_a_branch_may_update_its_own_progress_in_the_map(work):
     data = copy.deepcopy(work.data)
     data["issues"][0] |= {"status": "done", "passes": True, "notes": "Built"}
