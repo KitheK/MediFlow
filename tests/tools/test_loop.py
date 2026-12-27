@@ -94,7 +94,10 @@ class FakeGitHub:
                                        "conclusion": c} for c in [
                                           *self.answers.get("newer", []), self.answers["main"]]]}
         if "created=" in path:
-            return {"total_count": self.answers["today"]}
+            if "&page=1" not in path:
+                return {"workflow_runs": []}
+            titles = ["Build E0-1"] * self.answers["today"] + ["Wake"] * 9
+            return {"workflow_runs": [{"display_title": t} for t in titles]}
         if "build.yml/runs" in path:
             state = re.search(r"status=(\w+)", path).group(1)
             return {"workflow_runs": [{"display_title": t, "id": n} for n, t in enumerate(

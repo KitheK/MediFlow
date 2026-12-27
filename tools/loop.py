@@ -118,8 +118,13 @@ def has_room(gh, data: dict, iid: str, run_id: int, most: int) -> bool:
 
 def runs_left(gh, env) -> int:
     today = datetime.now(UTC).date().isoformat()
-    path = f"{RUNS}?event=workflow_dispatch&created=%3E%3D{today}&per_page=1"
-    return int(env["MAX_RUNS_PER_DAY"]) - gh.run("GET", path)["total_count"]
+    path = f"{RUNS}?event=workflow_dispatch&created=%3E%3D{today}&per_page=100"
+    builds = 0
+    for page in count(1):
+        rows = gh.run("GET", f"{path}&page={page}")["workflow_runs"]
+        builds += sum(r["display_title"].startswith("Build ") for r in rows)
+        if len(rows) < 100:
+            return int(env["MAX_RUNS_PER_DAY"]) - builds
 
 
 def within_limit(gh, env) -> bool:

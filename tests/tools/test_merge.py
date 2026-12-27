@@ -30,10 +30,10 @@ def merged(number, base="main"):
 class FakeGitHub:
     repo, pause = "o/r", 0
 
-    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False):
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None):
         self.pulls = {p["number"]: p for p in pulls}
         self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
-        self.scope, self.stalled = scope, stalled
+        self.scope, self.stalled, self.judged = scope, stalled, judged
         self.sent = []
 
     def list(self, path):
@@ -61,11 +61,14 @@ class FakeGitHub:
             state = self.main if MAIN in path else self.ci
             rows = state if isinstance(state, list) else [state] if state else []
             return {"workflow_runs": [
-                {"run_number": n, "conclusion": None if s == "running" else s}
+                {"id": n, "run_number": n, "conclusion": None if s == "running" else s}
                 for n, s in enumerate(rows)]}
         if "check_name=scope" in path:
             return {"check_runs": [{"conclusion": c, "started_at": f"2026-12-27T0{n}:00:00Z"}
                                    for n, c in enumerate(self.scope)]}
+        if path.endswith("/jobs?per_page=100"):
+            return {"jobs": [{"name": "Size", "conclusion": "success"},
+                             {"name": "ci", "conclusion": self.judged}]}
         if path.endswith("/status"):
             return {"statuses": [{"context": "cursor-review", "state": self.review}]
                     if self.review else []}
@@ -126,6 +129,12 @@ def test_some_pull_requests_are_never_merged(fields):
     gh = FakeGitHub(pull(5, **fields))
     run(gh)
     assert gh.sent == []
+
+
+def test_the_run_that_wakes_the_job_counts_before_it_has_ended():
+    gh = FakeGitHub(pull(5), main="running", judged="success")
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
 
 
 def test_only_one_merges_at_a_time_so_main_is_tested_after_each():

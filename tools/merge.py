@@ -29,7 +29,11 @@ def tests(gh, sha: str) -> str:
     judged = [r for r in rows["workflow_runs"] if r["conclusion"] not in NOT_A_RESULT]
     if not judged:
         return "none"
-    return max(judged, key=lambda r: r["run_number"])["conclusion"] or "running"
+    newest = max(judged, key=lambda r: r["run_number"])
+    if newest["conclusion"]:
+        return newest["conclusion"]
+    jobs = gh.run("GET", f"actions/runs/{newest['id']}/jobs?per_page=100")["jobs"]
+    return next((j["conclusion"] for j in jobs if j["name"] == "ci"), None) or "running"
 
 
 def in_scope(gh, sha: str) -> bool:
