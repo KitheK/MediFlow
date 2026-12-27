@@ -10,17 +10,17 @@ beforeEach(() => {
 });
 
 async function signIn(password = PASSWORD) {
-  userEvent.type(await screen.findByLabelText('Username'), USERNAME);
-  userEvent.type(screen.getByLabelText('Password'), password);
-  userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await userEvent.type(await screen.findByLabelText('Username'), USERNAME);
+  await userEvent.type(screen.getByLabelText('Password'), password);
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Main menu' }));
 
-test('the page that index.tsx puts on screen is the sign-in form', async () => {
+test('the page that main.tsx puts on screen is the sign-in form', async () => {
   document.body.innerHTML = '<div id="root"></div>';
 
-  await act(async () => { require('./index'); });
+  await act(async () => { import('./main'); });
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   document.body.innerHTML = '';
@@ -69,7 +69,7 @@ test('an expired session returns you to the sign-in form', async () => {
   await screen.findByRole('heading', { name: 'Dashboard' });
   localStorage.setItem('token', 'expired');
 
-  userEvent.click(menu().getByRole('link', { name: 'Patients' }));
+  await userEvent.click(menu().getByRole('link', { name: 'Patients' }));
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
 });
@@ -106,7 +106,7 @@ test.each([
   await signIn();
   await screen.findByRole('heading', { name: 'Dashboard' });
 
-  userEvent.click(menu().getByRole('link', { name: link }));
+  await userEvent.click(menu().getByRole('link', { name: link }));
 
   expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
 });
@@ -116,7 +116,7 @@ test('the patient list shows patients from the server', async () => {
   await signIn();
   await screen.findByRole('heading', { name: 'Dashboard' });
 
-  userEvent.click(menu().getByRole('link', { name: 'Patients' }));
+  await userEvent.click(menu().getByRole('link', { name: 'Patients' }));
 
   expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
 });
@@ -126,7 +126,7 @@ test.each(['Appointments', 'Doctors'])('%s says its rows are only samples', asyn
   await signIn();
   await screen.findByRole('heading', { name: 'Dashboard' });
 
-  userEvent.click(menu().getByRole('link', { name: link }));
+  await userEvent.click(menu().getByRole('link', { name: link }));
 
   expect(await screen.findByRole('note')).toHaveTextContent(/sample data/i);
 });
@@ -136,7 +136,7 @@ test('logging out returns to the sign-in form', async () => {
   await signIn();
   await screen.findByRole('heading', { name: 'Dashboard' });
 
-  userEvent.click(screen.getByTitle('Logout'));
+  await userEvent.click(screen.getByTitle('Logout'));
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   await waitFor(() => expect(localStorage.getItem('token')).toBeNull());
@@ -177,7 +177,7 @@ test('a nurse sees the dashboard without a profit margin', async () => {
 test('a nurse sees analytics without finances', async () => {
   await signInAs('nurse');
 
-  userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
+  await userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
 
   expect(await screen.findByRole('heading', { name: 'Analytics' })).toBeInTheDocument();
   expect(screen.queryByText('Profit Margin')).not.toBeInTheDocument();
@@ -188,7 +188,7 @@ test('an analyst still sees finances', async () => {
   await signInAs('analyst');
   expect(screen.getByText('Profit Margin')).toBeInTheDocument();
 
-  userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
+  await userEvent.click(menu().getByRole('link', { name: 'Analytics' }));
 
   expect(await screen.findByText('Cost Analysis')).toBeInTheDocument();
 });
@@ -196,7 +196,7 @@ test('an analyst still sees finances', async () => {
 test.each([['nurse', 0], ['admin', 1]])('%s sees %i delete buttons on the patient list', async (role, buttons) => {
   await signInAs(role);
 
-  userEvent.click(menu().getByRole('link', { name: 'Patients' }));
+  await userEvent.click(menu().getByRole('link', { name: 'Patients' }));
 
   expect(await screen.findByText('Alice Johnson')).toBeInTheDocument();
   expect(screen.queryAllByTitle('Delete')).toHaveLength(buttons);
@@ -204,7 +204,7 @@ test.each([['nurse', 0], ['admin', 1]])('%s sees %i delete buttons on the patien
 
 test('the next person to sign in never sees figures loaded for the last one', async () => {
   await signInAs('nurse');
-  userEvent.click(screen.getByTitle('Logout'));
+  await userEvent.click(screen.getByTitle('Logout'));
   await screen.findByRole('button', { name: 'Sign in' });
   startFakeServer({ role: 'manager', hanging: ['/api/analytics/dashboard'] });
 

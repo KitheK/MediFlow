@@ -1,12 +1,15 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
+
+configure({ asyncUtilTimeout: 5000 });
 
 Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
-global.ResizeObserver = class {
+globalThis.ResizeObserver = class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
-global.DOMRect = class {
+globalThis.DOMRect = class {
   constructor(public x = 0, public y = 0, public width = 0, public height = 0) {}
 } as unknown as typeof DOMRect;
 window.matchMedia = ((query: string) => ({

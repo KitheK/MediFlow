@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from 'axios';
-import api from './services/api';
+import api from '../old/services/api';
 
 export const USERNAME = 'kim';
 export const PASSWORD = 'a-long-password';

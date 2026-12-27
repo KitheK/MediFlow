@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { isAxiosError } from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
-import { authApi, setSessionExpiredHandler } from '../services/api';
+import { authApi, setSessionExpiredHandler } from '../old/services/api';
 import toast from 'react-hot-toast';
 
 interface User {
@@ -59,7 +60,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const userData = await authApi.getCurrentUser(storedToken);
           setUser(userData);
           setToken(storedToken);
-        } catch (error) {
+        } catch {
           localStorage.removeItem('token');
           setToken(null);
         }
@@ -82,8 +83,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(userData);
       
       toast.success('Login successful!');
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || 'Sign-in failed. Check that the MediFlow server is running.');
+    } catch (error) {
+      const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+      toast.error(detail || 'Sign-in failed. Check that the MediFlow server is running.');
       throw error;
     }
   };
