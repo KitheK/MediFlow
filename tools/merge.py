@@ -8,6 +8,7 @@ from tools.check_commits import CO_AUTHOR
 from tools.review import STATUS
 from tools.sync_github import GitHub
 
+CREDIT = f"Co-authored-by: {CO_AUTHOR}"
 AFTER = re.compile(r"^After #(\d+)\b", re.M)
 HELD = {"hold", "needs-you"}
 NOT_A_RESULT = {"cancelled", "action_required"}
@@ -70,7 +71,7 @@ def release(gh, pull: dict) -> None:
     number, branch = pull["number"], pull["head"]["ref"]
     try:
         gh.run("POST", "merges", {"base": branch, "head": "main",
-                                  "commit_message": f"Bring in main\n\n{CO_AUTHOR}"})
+                                  "commit_message": f"Bring in main\n\n{CREDIT}"})
         start_tests(gh, branch)
         gh.ready(number)
         if pull["base"]["ref"] != "main":
@@ -103,7 +104,7 @@ def merge_one(gh, green: list[dict]) -> int | None:
             continue
         try:
             gh.run("PUT", f"pulls/{number}/merge", {
-                "sha": sha, "merge_method": "merge", "commit_message": CO_AUTHOR})
+                "sha": sha, "merge_method": "merge", "commit_message": CREDIT})
         except SystemExit as error:
             ask_kithe(gh, number, "This is approved, but GitHub refused the automatic merge.",
                       error)

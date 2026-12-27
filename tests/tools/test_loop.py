@@ -153,12 +153,6 @@ def test_waking_starts_one_run_for_each_choice():
     assert all(p["ref"] == "main" for _, _, p in gh.sent)
 
 
-def test_main_counts_as_tested_after_an_automatic_merge_too():
-    gh = FakeGitHub(event="workflow_dispatch")
-    wake(gh)
-    assert started(gh)
-
-
 def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():
     gh = FakeGitHub(branches=[{"name": "issue/E0-2"}, {"name": "main"}])
     wake(gh)
@@ -325,3 +319,9 @@ def test_an_earlier_failure_is_found_however_many_runs_came_after_it(before, par
     gh = Busy()
     loop.failed(gh, "E0-1", "7")
     assert gh.sent == ([("POST", "issues/7/labels", {"labels": ["needs-you"]})] if parked else [])
+
+
+def test_main_counts_as_tested_after_an_automatic_merge_too():
+    gh = FakeGitHub(event="workflow_dispatch")
+    wake(gh)
+    assert started(gh)
