@@ -32,9 +32,8 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
 | [packages](../../packages/) | The shared packages |
 
-Built in [#112](https://github.com/KitheK/MediFlow/pull/112),
-[#127](https://github.com/KitheK/MediFlow/pull/127) and
-[#128](https://github.com/KitheK/MediFlow/pull/128). Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
+The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
+[#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
 
 ## Try it
 

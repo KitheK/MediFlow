@@ -48,8 +48,8 @@ database that needs upgrading. The upgrade copies a SQLite file first.
 | [backend/app/models](../../backend/app/models/) | The database tables |
 | [backend/app/migrations](../../backend/app/migrations/) | The steps that upgrade a database |
 
-Built in [#112](https://github.com/KitheK/MediFlow/pull/112) and
-[#117](https://github.com/KitheK/MediFlow/pull/117). Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
+The server is older than the plan. [#117](https://github.com/KitheK/MediFlow/pull/117) made beds and stays move
+together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
 
 ## Try it
 
