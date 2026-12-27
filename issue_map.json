@@ -384,9 +384,9 @@
         "A spending cap is set at Claude and at Cursor"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
-      "notes": "",
+      "status": "done",
+      "passes": true,
+      "notes": "Kithe confirmed on 2026-12-28 that the app is on MediFlow only with Contents, Issues and Pull requests, and that spending is capped at Claude and Cursor. The names of the three secrets and LOOP_ENABLED=false were read back from GitHub.",
       "router": [],
       "priority": 99
     },
