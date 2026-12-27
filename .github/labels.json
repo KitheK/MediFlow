@@ -112,7 +112,7 @@
   {
     "name": "read-closely",
     "color": "b60205",
-    "description": "Kithe reads the changes before merging"
+    "description": "Kithe reads this part of the guide closely"
   },
   {
     "name": "patient-safety",
@@ -133,6 +133,11 @@
     "name": "needs-you",
     "color": "d93f0b",
     "description": "Stopped until Kithe decides"
+  },
+  {
+    "name": "hold",
+    "color": "d93f0b",
+    "description": "Never merged automatically while this is on"
   },
   {
     "name": "build-now",

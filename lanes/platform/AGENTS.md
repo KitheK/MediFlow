@@ -58,6 +58,21 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
 - **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. GitHub must delete merged branches, or the loop takes the old branch for someone's work.
 
+## Automatic merging
+
+- Kithe asked on 2026-12-27 for every pull request that passes to merge by itself, and reads the guide in `docs/guide/` instead of each change. That replaces "Kithe merges" in the plan.
+- `tools/merge.py` decides, and no AI takes part. It needs both `ci` and `cursor-review`, because tests alone don't show that a change does what its issue asks.
+- **It is a job in `build.yml`,** because it needs the same wake-ups as the loop. Its token can write, so it runs only the code on `main` and has no secrets.
+- **The scope check counts when it has run.** Until its policy is set it never starts, and waiting for it would stop every merge. The reviewer checks the files as well.
+- **One at a time.** The next merge waits for the tests on `main`, so two changes that fail together are caught before a third lands on them. If `main` fails, everything waits for Kithe.
+- **Waiting for an answer.** After each merge GitHub needs a few seconds to work out whether the others still fit, and says nothing until someone asks. So the tool asks again for up to a minute.
+- **Stacks.** GitHub may treat pull requests that built on each other as a stack and then needs `merge-async`, which also merges every open one below. Only a pull request that points at `main` is ever merged, and nothing open can be below that.
+- **It starts tests itself.** GitHub starts nothing after a push or merge made with a workflow's own token, except a run that is asked for by hand. The run that GitHub then lists as waiting for approval is ignored, and so is a cancelled one.
+- **Runs it started must wake it again.** GitHub doesn't report the end of a run that a workflow started. So CI and the review have a last job, `wake`, for that case only. It checks out no code. The merge job reads the result of the job `ci`, because the run itself is still ending at that moment. The timer can't be relied on: in its first two hours it never ran.
+- **It starts missing reviews,** but only after the tests pass, because each review costs money. A review that broke is not repeated.
+- **Drafts.** GitHub may point a draft at `main` when a branch is deleted, and then its base no longer shows what it waited for. That is why the description says `After #<number>`.
+- **Leaving draft** first merges `main` into the draft's branch, so what is tested is what will land. This is the one case where a program pushes to a person's branch. Pull before working on it again.
+
 ## Pinned versions
 
 - Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2, download-artifact 8.0.2 and create-github-app-token 3.5.0.
@@ -79,16 +94,34 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## Contracts
 
-- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter.
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter. Our own rules are in `rules.mjs`.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
+- Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
+- `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
+- `public` needs a reason in words, because a patient with a sign-in card has nobody signed in yet. It is the only way to have no list, so a forgotten list can't pass as public.
+- An address can't sit behind a `$ref`. The Rust access rules and the access test can then read `x-callers` straight from the file.
+- The names of roles and services come from `common.yaml`, so the check and the contracts can't disagree.
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
+- The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
+- The check knows moments and dates by the ends of their names, `_at` and `_date`. FHIR calls some moments a date, such as `recordedDate`, so `_date` also accepts the shared `Time`. No program can spot a moment called `started`, so the README asks the reviewer to.
+- An example can't have a field its shape doesn't list, or a screen could be built on a field that never comes. Redocly checks this for simple shapes but misses `allOf` ones, such as pages, so our own rule covers those.
+- When an answer has a shape for each role, every shape must follow the rules.
+- A `GET` that sits beside a save must return the `version`. A screen can't save without it.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.
 
 ## The Rust workspace
 
+- Until a module is built, `/<module>` answers 501. A stub claims only that one address, so a module can add an address under another module's name without stopping core from starting. Two modules that claim the same address and method do stop it.
+
 ### What isn't built refuses
 
-- `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
+
+### Who is asking
+
+- `access::protect` runs `access::identify` once for each request. It leaves an `Actor` or a `Service` on the request, and a handler that takes one gets it, or answers 401. E2-3 fills in `identify`, and nothing else has to change.
+- A module's test can put an `Actor` on a request with `.extension(actor)`, so it needs no token.
 
 ### The database
 

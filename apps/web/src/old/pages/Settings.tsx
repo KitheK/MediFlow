@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../app/AuthContext';
-import { authApi } from '../services/api';
+import { authApi } from '../../app/http';
 import { 
   User, 
   Lock, 

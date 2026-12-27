@@ -15,6 +15,8 @@ import { Login } from '../old/pages/Login';
 import { Patients } from '../old/pages/Patients';
 import { Resources } from '../old/pages/Resources';
 import { Settings } from '../old/pages/Settings';
+import PatientFrame from '../patient/frame';
+import { fullScreenPages, patientPages, routesFor, signedOutPages, staffPages } from './pages';
 import { canOpenPatients } from './permissions';
 
 const createQueryClient = () =>
@@ -52,7 +54,13 @@ function App() {
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/resources" element={<Resources />} />
               <Route path="/settings" element={<Settings />} />
+              {routesFor(staffPages)}
             </Route>
+            <Route element={<ProtectedRoute><Outlet /></ProtectedRoute>}>
+              {routesFor(fullScreenPages)}
+              <Route element={<PatientFrame />}>{routesFor(patientPages)}</Route>
+            </Route>
+            {routesFor(signedOutPages)}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </BrowserRouter>

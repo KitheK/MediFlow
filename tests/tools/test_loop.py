@@ -89,9 +89,15 @@ class FakeGitHub:
             self.sent.append((method, path, payload))
             return {}
         if "ci.yml/runs?branch" in path:
-            return {"workflow_runs": [{"conclusion": self.answers["main"]}]}
+            return {"workflow_runs": [{"event": "pull_request", "conclusion": "failure"}] + [
+                                      {"event": self.answers.get("event", "push"),
+                                       "conclusion": c} for c in [
+                                          *self.answers.get("newer", []), self.answers["main"]]]}
         if "created=" in path:
-            return {"total_count": self.answers["today"]}
+            if "&page=1" not in path:
+                return {"workflow_runs": []}
+            titles = ["Build E0-1"] * self.answers["today"] + ["Wake"] * 9
+            return {"workflow_runs": [{"display_title": t} for t in titles]}
         if "build.yml/runs" in path:
             state = re.search(r"status=(\w+)", path).group(1)
             return {"workflow_runs": [{"display_title": t, "id": n} for n, t in enumerate(
@@ -324,3 +330,15 @@ def test_an_earlier_failure_is_found_however_many_runs_came_after_it(before, par
     gh = Busy()
     loop.failed(gh, "E0-1", "7")
     assert gh.sent == ([("POST", "issues/7/labels", {"labels": ["needs-you"]})] if parked else [])
+
+
+def test_main_counts_as_tested_after_an_automatic_merge_too():
+    gh = FakeGitHub(event="workflow_dispatch")
+    wake(gh)
+    assert started(gh)
+
+
+def test_a_cancelled_run_on_main_says_nothing_about_main():
+    gh = FakeGitHub(newer=["cancelled"])
+    wake(gh)
+    assert started(gh)

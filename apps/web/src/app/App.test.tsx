@@ -20,7 +20,7 @@ const menu = () => within(screen.getByRole('navigation', { name: 'Main menu' }))
 test('the page that main.tsx puts on screen is the sign-in form', async () => {
   document.body.innerHTML = '<div id="root"></div>';
 
-  await act(async () => { import('./main'); });
+  await act(async () => { await import('./main'); });
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   document.body.innerHTML = '';
