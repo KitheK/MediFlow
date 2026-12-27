@@ -24,7 +24,7 @@ flowchart TD
 | Choose | [issue_map.json](../../issue_map.json) lists 102 issues, what each needs first and which files it may change | Code |
 | Test | Only the lanes a change touches run, all at once. A change over 400 lines of code is refused | Code |
 | Review | Cursor sorts what it finds into blocking and non-blocking | AI. It reads the change and can't alter anything |
-| Merge | Both must pass. One goes in at a time, and `main` must pass before the next | Code |
+| Merge | Both must pass. A failed check of which files changed stops it too. One goes in at a time, and `main` must pass before the next | Code |
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
 | Guide | A change to code without a change to a chapter here is refused | Code |
 
@@ -59,6 +59,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written but off. It needs the builder app, its keys and three limits, which
+- Building issues without a person is written but off. It would get Rust and the test database before Claude starts,
+  so a failed download costs no model time. It needs the builder app, its keys and three limits, which
   only Kithe can set.
 - GitHub doesn't enforce any of this yet, because `main` has no protection rule. The setup guide shows how to add it.
