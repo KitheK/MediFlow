@@ -22,8 +22,15 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Links and rule files are removed from the copy Cursor reads. A link could lead outside the copy, and Cursor would obey a rule file. Changes to them still show in the diff.
 - A review that didn't finish is an error, never a pass. So is one whose first line isn't exactly the verdict.
 - A review of an older commit never approves a newer one.
+- **Blocking or not.** Cursor sorts its findings into the two groups, and only a blocking one stops a merge. `tools/review.py` checks that the verdict matches the groups. If it doesn't, the review counts as unfinished, so an approval can never hide a blocking problem. A possible risk to someone's data or access blocks even when Cursor isn't sure of it, because a needless second look costs less than a leak.
 - `@` is broken up in the posted review, because it may repeat text that would notify strangers. The review is cut at 60,000 characters, since GitHub refuses more than 65,536.
 - Pull requests from strangers' copies wait until Kithe starts the review, because each one costs money.
+- GitHub blocks `pull_request_target` in public repositories by default. A policy allows it for `review.yml`, `label.yml` and `scope.yml` alone, because none of them runs a pull request's code. A new workflow with that trigger needs the same care before it is added.
+
+## The scope check
+
+- It runs with `pull_request_target`, so the tools and the issue map come from `main`. The pull request is only read as Git data and nothing in it runs.
+- It also checks that every commit ends with the co-author line.
 
 ## Labels on pull requests
 
@@ -37,11 +44,19 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.
 - The Cursor program is pinned to 2026.12.23-045d656 by its published checksum.
 
+## What the loop may publish
+
+- **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the new branch is deleted, or the loop would take it for someone's work and skip the issue. A push or a delete goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
+- **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
+- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
+
 ## Building
 
+- Kithe had E0-5, E1-1, E1-2 and E8-1 built on 2026-12-26, before E0-3 passed. E0-3 is the loop's trial run and gives them no code.
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
 - Until the cache is built, its stub reads the database every time.
+- Kithe had E0-2 built early too, before E0-10 passed, because the loop has to exist before its settings can be tried.
 
 ## Contracts
 

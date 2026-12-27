@@ -1,4 +1,4 @@
-.PHONY: map-check tools-test lane scope hooks
+.PHONY: map-check tools-test lane scope size hooks
 
 TOOLS_VENV := $(VENVS)/tools
 TOOLS_PY := "$(TOOLS_VENV)/$(VENV_BIN)/python"
@@ -20,6 +20,9 @@ tools-test: $(TOOLS_READY)
 
 lane:
 	$(PY) -m tools.lanes run $(L)
+
+size:
+	$(PY) -m tools.check_size --base $(BASE)
 
 scope:
 	$(PY) -m tools.check_files_allowed --base $(BASE)
