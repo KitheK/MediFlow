@@ -168,7 +168,8 @@ Open **Settings > Secrets and variables > Actions > Variables** and add these fo
 | `MAX_RUNS_PER_DAY` | `20` | Runs a day, counted in UTC. Every build and every fix is one |
 
 Then open **Settings > General**, tick **Automatically delete head branches** and save. A large issue is
-built in parts, and a branch left over from one part would stop the next.
+built in parts, and a branch left over from one part would stop the next. The setting covers what you merge
+yourself. GitHub left the branch in place after a merge by the automatic job, so that job deletes its own.
 
 ## 5. Try one issue
 
