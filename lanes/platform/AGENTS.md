@@ -71,7 +71,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## Contracts
 
-- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files.
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.
