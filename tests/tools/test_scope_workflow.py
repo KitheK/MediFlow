@@ -8,6 +8,8 @@ SCOPE = (Path(__file__).resolve().parents[2] / ".github/workflows/scope.yml").re
 def test_the_scope_check_runs_main_s_copy_and_none_of_the_pull_request_s_code():
     assert "pull_request_target:" in SCOPE and "\n  pull_request:" not in SCOPE
     assert ": write" not in SCOPE and "secrets." not in SCOPE and "ref:" not in SCOPE
+    assert "python3 -m tools.check_files_allowed" in SCOPE
+    assert "python3 -m tools.check_commits" in SCOPE
 
 
 def test_actions_are_pinned_and_no_outside_text_reaches_a_command():

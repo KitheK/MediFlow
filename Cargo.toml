@@ -19,6 +19,7 @@ unsafe_code = "forbid"
 cache = { path = "crates/cache" }
 matching = { path = "crates/matching" }
 pass-code = { path = "crates/pass-code" }
+platform = { path = "crates/platform" }
 
 aes-gcm = "0.11"
 anyhow = "1"
