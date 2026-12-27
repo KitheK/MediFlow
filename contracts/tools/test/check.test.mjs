@@ -265,7 +265,8 @@ test('refuses a file it would otherwise skip', async (t) => {
 
 test('refuses a file that is not YAML', async (t) => {
   const problems = await lintContracts(await folder(t, { 'sample.yaml': 'a: [' }))
-  assert.match(problems.join('\n'), /^sample\.yaml/)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /^sample\.yaml: unexpected end of the stream/)
 })
 
 test('the command fails on a broken contract and passes on a good one', async (t) => {
