@@ -32,11 +32,17 @@ flowchart TD
 
 - The rules that judge a pull request come from `main`, so a pull request can't change how it is judged.
 - The job that merges runs no AI and none of the new code, and it has no keys.
-- GitHub itself protects `main`. Nothing gets in without a pull request that passed `ci` and `cursor-review`, and only
-  results set by GitHub Actions count.
-- The Cursor key and the builder's keys can only be used by workflows that run from `main`.
 - An approval counts for one exact commit. A newer commit needs a new one.
 - Pull requests from strangers are never merged by themselves.
+
+**Set on GitHub, not in the code.** These settings were read back from GitHub on 28 December 2026. No test watches them,
+so check them there if it matters.
+
+| Setting | What it was | Where to see it |
+| --- | --- | --- |
+| Rule for `main` | A pull request that passed `ci` and `cursor-review`, both set by GitHub Actions. Nobody may bypass it | [Rules](https://github.com/KitheK/MediFlow/rules), open to everyone |
+| Keys | The environments `cursor-review` and `builder` can be used from `main` only | Settings > Environments, for Kithe |
+| Loop | `LOOP_ENABLED` is `false`, with 3 issues at once and 20 runs a day | Settings > Secrets and variables > Actions, for Kithe |
 
 **"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
 include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
@@ -66,5 +72,4 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written, and its keys and limits are saved, but it is off and hasn't been tried
-  yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
+- Building issues without a person is written, but it is off and hasn't been tried yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
