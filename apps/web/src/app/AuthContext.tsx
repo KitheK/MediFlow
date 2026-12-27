@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { isAxiosError } from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
-import { authApi, setSessionExpiredHandler } from '../old/services/api';
+import { authApi, setSessionExpiredHandler } from './http';
 import toast from 'react-hot-toast';
 
 interface User {
