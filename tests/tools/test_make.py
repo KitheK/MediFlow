@@ -51,5 +51,6 @@ def test_everyday_commands_exist(target):
 
 def test_help_names_the_checks_of_every_area():
     text = (ROOT / "make/_base.mk").read_text(encoding="utf-8")
-    for target in ("server-test", "web-test", "tools-test", "contracts-check", "rust-test", "db"):
+    for target in ("server-test", "web-test", "tools-test", "contracts-check",
+                   "contracts-fake", "rust-test", "db"):
         assert f'"make {target} ' in text
