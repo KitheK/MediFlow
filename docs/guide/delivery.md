@@ -2,7 +2,7 @@
 
 ## What it does
 
-It takes a change from an issue to `main` with tests, a review by a different AI, and no clicks. You read this guide
+It takes a pull request to `main` with tests, a review by a different AI, and no clicks. You read this guide
 to follow what was built, and step in only when something carries the label `needs-you`.
 
 ## How it works
@@ -35,9 +35,10 @@ flowchart TD
 - An approval counts for one exact commit. A newer commit needs a new one.
 - Pull requests from strangers are never merged by themselves.
 
-**A red "Size" on a waiting draft** has two possible causes. The draft is measured against the branch it points at,
-which can lack what `main` has gained since, so that is counted too. Or the part itself is too large. When the
-draft is released it is measured against `main`, and only a part that is really too large stays red.
+**A red "Size" on a waiting draft** has two possible causes. Either the part itself is too large, or the draft has
+brought in newer `main` and the branch it points at hasn't. The draft is measured against that branch, so the work from
+`main` is then counted as its own. #132 showed 947 lines that way, and was 380. Once released, a draft is measured
+against `main`, and only a part that is itself too large stays red.
 
 **When it asks for you:** a conflict, a merge that GitHub refuses, or three failed attempts by the builder. If the
 tests on `main` fail, everything waits until you merge a fix.
