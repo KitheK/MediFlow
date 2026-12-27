@@ -31,6 +31,12 @@ every event.
 | `audit` | The history of who saw and changed what | E7-2 |
 | `patients` | Patients and their own details | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
+| `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
+| `medicines` | Allergies, medicines and safety notes | E3-4 |
+| `findings` | Conditions, procedures, vaccinations and tests | E3-5 |
+| `flow` | Admissions, moves and discharges | E4-3 |
+| `outcomes` | Outcomes, returns and satisfaction | E4-4 |
+| `scheduling` | Appointments | E5-2 |
 
 Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
 fails, so no module can save a change without it.
@@ -75,11 +81,12 @@ transaction number, so the worker that will send them can't skip one that finish
 | [crates/platform](../../crates/platform/) | The shared base. Its event table is in `migrations` |
 | [crates/cache](../../crates/cache/), [crates/pass-code](../../crates/pass-code/), [crates/matching](../../crates/matching/) | The other shared crates |
 | [crates/access](../../crates/access/) | Who is asking, and the rules |
-| [crates/audit](../../crates/audit/), [crates/patients](../../crates/patients/), [crates/resources](../../crates/resources/) | The modules |
+| [crates/audit](../../crates/audit/), [crates/patients](../../crates/patients/), [crates/resources](../../crates/resources/) | The first three modules |
+| The other folders in [crates](../../crates/) | One module each, under the name in the table above |
 | [Cargo.toml](../../Cargo.toml) | Every dependency and its version |
 
-Built in [#129](https://github.com/KitheK/MediFlow/pull/129), [#130](https://github.com/KitheK/MediFlow/pull/130) and
-[#131](https://github.com/KitheK/MediFlow/pull/131).
+Built in [#129](https://github.com/KitheK/MediFlow/pull/129), [#130](https://github.com/KitheK/MediFlow/pull/130),
+[#131](https://github.com/KitheK/MediFlow/pull/131) and [#132](https://github.com/KitheK/MediFlow/pull/132).
 Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Try it
@@ -90,7 +97,7 @@ removes the database again.
 ## Not built yet
 
 - What the modules do. The issue that builds each one is in the table above.
-- Eleven more modules, such as appointments and medicines, and the five services: `gateway`, `core`, `worker`,
-  `pass` and `mpi`. They arrive empty first, in the later parts of E1-1.
+- Five more modules, such as reports, and the five services: `gateway`, `core`, `worker`, `pass` and `mpi`. They
+  arrive empty first, in the later parts of E1-1.
 - Sign-in and the rules for who may do what (E2-2, E2-3).
 - The real cache (E1-12), and everything about passes.
