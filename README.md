@@ -6,7 +6,8 @@ A comprehensive, production-ready medical workflow management system with a mode
 
 ### Prerequisites
 - Python 3.13+
-- Node.js 18 or higher
+- Node.js 22 or 24. Newer versions leave out `corepack`, which the web app will need
+- `make`. On Windows, `winget install ezwinports.make` adds it. Run the `make` commands in Git Bash
 
 The database is a SQLite file that is created for you. See [Installation & Running](#installation--running).
 
@@ -89,15 +90,13 @@ venv\Scripts\python -m app.create_admin
 venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
 
-**4. Start the web app** in a second terminal:
+**4. Start the web app** in a second terminal, from the top folder of the project:
 ```bash
-cd frontend
-npm install
-npm start
+make web-start
 ```
 
 Sign in at the address it prints, normally `http://localhost:3000`. If another program is using port 3000,
-answer `Y` when asked to use a different one; nothing else needs to change.
+the web app picks or offers a different one; nothing else needs to change.
 
 **After getting new code**, stop the server and bring the database up to date before starting it again:
 ```bash
@@ -159,17 +158,10 @@ mediflow/
 │   ├── tests/                   # Server tests
 │   ├── requirements.txt         # Python dependencies
 │   └── requirements-dev.txt     # The same, plus test tools
-├── frontend/                     # React Frontend
-│   ├── public/                   # Static public assets
-│   ├── src/                     # React application source code
-│   ├── build/                   # Production build output
-│   │   └── static/
-│   │       ├── css/            # Compiled CSS stylesheets
-│   │       └── js/             # Bundled JavaScript files
-│   ├── node_modules/            # Project dependencies (auto-generated)
-│   └── package.json            # Project configuration and dependencies
 └── README.md                    # Project documentation
 ```
+
+The web app has a folder of its own: `frontend/` today, and `apps/web/` once it has moved to Vite.
 
 
 
@@ -238,11 +230,9 @@ gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
 **Frontend:**
 ```bash
 # Build for production
-npm run build
-
-# Serve with nginx or static server
-serve -s build -l 3000
+make web-build
 ```
+Then serve the `build` folder it makes, inside the web app's folder, with nginx or another static server.
 
 ## 🧪 Testing & Development
 
@@ -254,8 +244,7 @@ venv\Scripts\python -m pytest
 
 ### Frontend Testing
 ```bash
-cd frontend
-npm test
+make web-test
 ```
 
 ### Checks on Pull Requests
@@ -266,8 +255,10 @@ Cursor then reviews the change: see [Setting up the Cursor review](docs/github-s
 ### Development Scripts
 ```bash
 # Build the web app for production (also runs the type checker and linter)
-cd frontend
-npm run build
+make web-build
+
+# Run every test and check
+make test
 ```
 
 ## ⚙️ Configuration
@@ -354,7 +345,7 @@ The React app automatically connects to the backend API and includes:
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/new-feature`
 3. Make your changes with proper tests
-4. Run tests: `npm test` (frontend) and `pytest` (backend)
+4. Run tests: `make test`
 5. Commit changes: `git commit -am 'Add new feature'`
 6. Push to branch: `git push origin feature/new-feature`
 7. Submit a pull request
