@@ -5,7 +5,7 @@ ifneq ($(wildcard $(CONTRACT_TOOLS)/package.json),)
 
 CONTRACTS_READY := $(CONTRACT_TOOLS)/node_modules/.package-lock.json
 
-$(CONTRACTS_READY): $(CONTRACT_TOOLS)/package-lock.json
+$(CONTRACTS_READY): $(CONTRACT_TOOLS)/package.json $(CONTRACT_TOOLS)/package-lock.json
 	cd $(CONTRACT_TOOLS) && npm ci
 	touch $@
 

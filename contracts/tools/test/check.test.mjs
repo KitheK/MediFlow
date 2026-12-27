@@ -53,6 +53,9 @@ const broken = {
     (c) => { twoShapes(c, one(c)); c.components.examples.Soup.value.salary = 1 }, /salary/],
   'a reference that leads nowhere': [
     (c) => { meal(c).title = { $ref: '#/components/schemas/Nothing' } }, /resolve/i],
+  'operations hidden behind a reference': [
+    (c) => { c.components.pathItems = { Hidden: { get: { operationId: 'hidden', summary: 'Hidden', responses: { 200: { description: 'Yes' } } } } }
+      c.paths['/hidden'] = { $ref: '#/components/pathItems/Hidden' } }, /\/hidden.*written out/],
   'a reference that leads to itself': [
     (c) => { c.components.schemas.Loop = { $ref: '#/components/schemas/Loop' }
       meal(c).chef_id = { $ref: '#/components/schemas/Loop' } }, /Loop|resolve|circular/i],

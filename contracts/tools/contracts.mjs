@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { bundle, createConfig, lint, parseYaml } from '@redocly/openapi-core'
-import { operations } from './document.mjs'
+import { hidden, operations } from './document.mjs'
 
 const config = await createConfig({
   rules: Object.fromEntries([
@@ -60,9 +60,11 @@ export async function lintContracts(root = defaultRoot) {
     }
     const file = join(root, 'openapi', name)
     const text = await readFile(file, 'utf8')
+    let raw
     let builtIn
     try {
-      if (!String(parseYaml(text)?.openapi).startsWith('3.1.')) throw new Error('it must use OpenAPI 3.1')
+      raw = parseYaml(text)
+      if (!String(raw?.openapi).startsWith('3.1.')) throw new Error('it must use OpenAPI 3.1')
       builtIn = await builtInProblems(root, file)
     } catch (error) {
       problems.push(`${name}: ${error.message.split('\n')[0]}`)
@@ -72,6 +74,7 @@ export async function lintContracts(root = defaultRoot) {
       problems.push(...builtIn.map((problem) => `${name}${problem}`))
       continue
     }
+    problems.push(...[...hidden(raw)].map((problem) => `${name}: ${problem}`))
     const contract = await open(file)
     for (const { method, path, operation } of operations(contract)) {
       const address = `${method} ${path.replaceAll(/\{[^}]+\}/g, '{}')}`

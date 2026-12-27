@@ -9,6 +9,12 @@ export function follow(contract, node) {
   return node
 }
 
+export function* hidden(contract) {
+  for (const [path, item] of Object.entries(contract.paths ?? {})) {
+    if (item?.$ref) yield `${path} must be written out here and not behind a $ref, so its callers can be read`
+  }
+}
+
 export function operations(contract) {
   return Object.entries(contract.paths ?? {}).flatMap(([path, item]) =>
     METHODS.filter((method) => item[method]).map((method) => ({

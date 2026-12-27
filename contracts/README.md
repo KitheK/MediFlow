@@ -74,5 +74,7 @@ and an internal one. It is only for the tests.
 
 The check refuses a contract that breaks one of these:
 
+- **Files:** each one uses OpenAPI 3.1 and ends in `.yaml`.
+- **Addresses:** each path is written out under `paths`, not behind a `$ref`.
 - **Examples:** an example under `examples` must fit its shape. Use made-up people only.
 - **Names:** each `operationId`, and each method and address, appears once across all contracts.
