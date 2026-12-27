@@ -3,7 +3,8 @@
 ## What it does
 
 A contract describes the addresses of one area before anybody builds them: what you send, what comes back and who
-may call it. Screens and servers can then be built at the same time and still fit together.
+may call it. A small fake server answers from the contract, so a screen can be built before its real server exists,
+and the two still fit together.
 
 ## How it works
 
@@ -48,28 +49,39 @@ The check also refuses a contract that goes its own way:
 It recognises IDs, times and personal details by the name of the field, such as `patient_id` or `changed_at`. It
 can't spot a time called `started`, so the reviewer looks for those.
 
+### The fake server
+
+`make contracts-fake` starts a server on this computer that sends back the examples written in the contracts. It
+picks the first example of the first successful answer. A screen can ask for another one, such as an error, with a
+`Prefer` header.
+
+It remembers nothing, and it checks neither who is asking nor what they send. It is for building screens, not for
+testing rules.
+
 ## Where the code is
 
 | Path | Holds |
 | --- | --- |
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
-| [contracts/tools](../../contracts/tools/) | The check and its tests |
+| [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 
-Built in [#124](https://github.com/KitheK/MediFlow/pull/124) and
-[#125](https://github.com/KitheK/MediFlow/pull/125).
+Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
+[#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
 Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Try it
 
-1. Copy the example from the README into a new file, `contracts/openapi/wards.yaml`.
+1. Create the folder `contracts/openapi` if it isn't there, and copy the example from the README into a new file in
+   it called `wards.yaml`.
 2. Run `make contracts-check`. It passes.
-3. Delete the two lines that start with `x-callers` and `roles`, and run the check again. It refuses
+3. Run `make contracts-fake`, then open <http://127.0.0.1:4010/wards/019b5a00-0000-7000-8000-000000000001> in a
+   browser. The example ward comes back. Stop the server with Ctrl+C.
+4. Delete the two lines that start with `x-callers` and `roles`, and run the check again. It refuses
    the contract, because nothing says who may call the operation.
-4. Delete the file.
+5. Delete the file, and the folder if it is empty.
 
 ## Not built yet
 
-- The fake server, which will answer from a contract so that screens can be built first. It is the last part of E1-2.
 - The contracts themselves. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A check for the events that services send each other.

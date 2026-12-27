@@ -1,20 +1,23 @@
 # Contracts
 
-A contract describes one area's addresses before anybody builds them.
+A contract describes one area's addresses before anybody builds them. Screens are built against a fake
+server made from it, and the access rules are made from its lists of callers.
 
 | Path | What it holds |
 | --- | --- |
 | `openapi/<area>.yaml` | One contract for each area, in OpenAPI 3.1 |
 | [common.yaml](common.yaml) | The shapes every contract shares |
-| [tools](tools/) | The check |
+| [tools](tools/) | The check and the fake server |
 
 ## Commands
 
 | Task | Command |
 | --- | --- |
 | Check every contract, and test the tools | `make contracts-check` |
+| Start the fake server on port 4010 | `make contracts-fake` |
 
-Without `make`, run `npm ci`, `npm test` and `npm run check` inside `contracts/tools`.
+Without `make`, run `npm ci`, `npm test`, `npm run check` and `npm run fake` inside `contracts/tools`.
+Set `PORT` to use another port.
 
 ## Write a contract
 
@@ -105,7 +108,8 @@ The check refuses a contract that breaks one of these:
 - **Privacy:** no name, birth date, phone number, email or free search in the address. Send them in the
   body of a `POST`.
 - **Examples:** every answer with a body has at least one example under `examples`, and it must fit its
-  shape, with no field the shape doesn't list. Use made-up people only.
+  shape, with no field the shape doesn't list. The fake server has nothing else to send. Use made-up
+  people only.
 - **Names:** each `operationId`, and each method and address, appears once across all contracts. A
   contract can't redefine a name from `common.yaml`.
 
@@ -117,3 +121,19 @@ FHIR style, such as `patientId`, count too.
 
 The check can't see everything. A reviewer still has to look for a moment or a date under another name,
 and for personal details in descriptions, error messages and the `next` value of a page.
+
+## Use the fake server
+
+It sends the first example of the first success. To get another answer, name it in the `Prefer` header:
+
+```sh
+curl http://127.0.0.1:4010/wards/019b5a00-0000-7000-8000-000000000001
+curl -H 'Prefer: code=404' http://127.0.0.1:4010/wards/019b5a00-0000-7000-8000-000000000001
+curl -H 'Prefer: code=404, example=not_found' http://127.0.0.1:4010/wards/019b5a00-0000-7000-8000-000000000001
+```
+
+It remembers nothing, and it checks neither the sign-in nor what you send. Use it to build screens, not
+to test rules.
+
+From JavaScript, `loadContracts` in `tools/contracts.mjs` reads the contracts. `createFake` in
+`tools/fake.mjs` answers without a network, and `startFakeServer` starts a server on a free port.

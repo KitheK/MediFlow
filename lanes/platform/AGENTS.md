@@ -95,6 +95,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## Contracts
 
 - `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter. Our own rules are in `rules.mjs`.
+- The fake server is our own, about 80 lines. Prism is the usual choice, but its current version needs Node 24.18 and MediFlow uses Node 22.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
 - Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
 - `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
@@ -107,6 +108,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - An example can't have a field its shape doesn't list, or a screen could be built on a field that never comes. Redocly checks this for simple shapes but misses `allOf` ones, such as pages, so our own rule covers those.
 - When an answer has a shape for each role, every shape must follow the rules.
 - A `GET` that sits beside a save must return the `version`. A screen can't save without it.
+- The fake server listens only on this computer and doesn't check requests. It says so in the README, so nobody tests a rule against it.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.
 
 ## The Rust workspace
