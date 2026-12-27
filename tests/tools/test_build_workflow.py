@@ -30,6 +30,19 @@ def test_the_builder_s_rules_are_copied_from_main_before_the_pull_request_is_ope
     assert "check_size" in prompt
 
 
+def test_the_builder_is_told_every_path_it_may_not_publish():
+    prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
+    for path in (".github/", "tools/", "tests/tools/", "checks.json", "router.json",
+                 "`AGENTS.md`", "`CLAUDE.md`"):
+        assert path in prompt.split("Never edit")[1].split("Never set")[0]
+
+
+def test_what_the_builder_needs_is_installed_before_claude_starts():
+    agent = job("agent")
+    for command in ("rustup toolchain install", "docker pull --quiet postgres:18"):
+        assert agent.index("git switch") < agent.index(command) < agent.index("claude -p")
+
+
 def test_nothing_claude_runs_or_reads_can_see_its_token():
     agent = job("agent")
     assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in agent

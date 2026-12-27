@@ -12,6 +12,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `across` starts a check when a change touches those files in two or more lanes. `exists` holds a check back until its command has been built. `heavy` keeps slow drills out of the full run.
 - A changed file that no check covers starts every check except the heavy ones. Slow is safer than untested.
 - `python -m tools.lanes validate` fails if any path in `router.json` has no check.
+- The web packages aren't cached. Installing them takes seconds, and the cache step fails in a job that has Node but no web packages.
 - A push to `main` runs everything except the heavy drills. It catches two changes that pass alone and fail together.
 - The merge rule needs only the job called `ci`. It always reports, and it fails if a lane failed, was cancelled or never started.
 
@@ -53,6 +54,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Three jobs, three sets of rights.** The job that runs Claude can only read GitHub. The job that pushes has the builder app's key and runs no AI and none of the new code. They pass a Git bundle between them.
 - **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. Its rules are copied from `main` before the pull request is opened up, since a pull request may change its lane's `AGENTS.md`, and project settings are ignored. It sees Cursor's review and the failed test log as data. It has no web access tools.
 - **Claude's token.** Commands need the network to install packages, so the token is kept from them instead. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` removes it from their environment and hides Claude's own process, so `/proc` doesn't show it either. Claude's reading tools may not open `/proc`. Work that contains the token is thrown away.
+- Rust and the test database are fetched before Claude starts, so a failed download costs no model time. The Python and web packages are installed by `make` when they are needed.
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
 - **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. GitHub must delete merged branches, or the loop takes the old branch for someone's work.
 

@@ -126,6 +126,12 @@ jobs:
           git switch --quiet --create "issue/$ISSUE" "$PARENT"
           if [ "$TASK" = merge ]; then git merge --no-edit "$BASE" || true; fi
 
+      - name: Get Rust and the test database
+        if: hashFiles('Cargo.toml') != ''
+        run: |
+          rustup toolchain install
+          docker pull --quiet postgres:18
+
       - name: Install Claude
         env:
           CLAUDE_VERSION: 2.1.352
