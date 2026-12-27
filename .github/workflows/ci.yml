@@ -13,6 +13,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  size:
+    name: Size
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -m tools.check_size --base HEAD^1
+
   plan:
     name: Choose the lanes
     runs-on: ubuntu-latest
@@ -70,15 +82,17 @@ jobs:
 
   ci:
     if: always()
-    needs: [plan, lane]
+    needs: [size, plan, lane]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
+          SIZE: ${{ needs.size.result }}
           PLAN: ${{ needs.plan.result }}
           JOBS: ${{ needs.plan.outputs.jobs }}
           LANE: ${{ needs.lane.result }}
         run: |
-          echo "plan: $PLAN, lanes: $LANE"
+          echo "size: $SIZE, plan: $PLAN, lanes: $LANE"
+          test "$SIZE" = success || test "$SIZE" = skipped
           test "$PLAN" = success
           test "$LANE" = success || { test "$LANE" = skipped && test "$JOBS" = '[]'; }
