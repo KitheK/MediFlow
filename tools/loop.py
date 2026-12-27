@@ -15,7 +15,8 @@ from tools.queue import pick
 from tools.sync_github import TITLE_RE, GitHub, match
 
 RUNS = "actions/workflows/build.yml/runs"
-MAIN_CI = "actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=1"
+MAIN_CI = "actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=50"
+ON_MAIN = {"push", "workflow_dispatch"}
 MOST_DENIALS = 3
 FAILED = {"failure", "timed_out"}
 NEEDS_YOU = {"labels": ["needs-you"]}
@@ -117,8 +118,13 @@ def has_room(gh, data: dict, iid: str, run_id: int, most: int) -> bool:
 
 def runs_left(gh, env) -> int:
     today = datetime.now(UTC).date().isoformat()
-    path = f"{RUNS}?event=workflow_dispatch&created=%3E%3D{today}&per_page=1"
-    return int(env["MAX_RUNS_PER_DAY"]) - gh.run("GET", path)["total_count"]
+    path = f"{RUNS}?event=workflow_dispatch&created=%3E%3D{today}&per_page=100"
+    builds = 0
+    for page in count(1):
+        rows = gh.run("GET", f"{path}&page={page}")["workflow_runs"]
+        builds += sum(r["display_title"].startswith("Build ") for r in rows)
+        if len(rows) < 100:
+            return int(env["MAX_RUNS_PER_DAY"]) - builds
 
 
 def within_limit(gh, env) -> bool:
@@ -139,7 +145,8 @@ def wake(gh, repo: str, data: dict, router: dict, env) -> int:
         print("today's run limit is reached")
         return 1 if wanted else 0
 
-    last = gh.run("GET", MAIN_CI)["workflow_runs"]
+    last = [r for r in gh.run("GET", MAIN_CI)["workflow_runs"] if r["event"] in ON_MAIN
+            and r["conclusion"] != "cancelled"]
     if not last or last[0]["conclusion"] != "success":
         print("the tests on main have not passed, so nothing starts")
         return 1 if wanted else 0

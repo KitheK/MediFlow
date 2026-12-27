@@ -5,8 +5,8 @@ Two things need your keys: the Cursor review and the building loop.
 # The Cursor review
 
 Cursor reviews every pull request into `main`, whoever opens it. It either approves or asks for
-changes, and it sets a status called `cursor-review`. If Cursor approves, no other review is needed
-and Kithe merges. Nothing here merges on its own.
+changes, and it sets a status called `cursor-review`. If Cursor approves and the tests pass, no
+other review is needed and GitHub merges it. See [Automatic merging](#automatic-merging).
 
 Only Kithe can do the steps below. Never paste the key into a chat, an issue or a file.
 
@@ -79,7 +79,10 @@ Do this only after step 5 has worked, because it blocks every pull request that 
    default branch.
 2. Tick **Require a pull request before merging** and leave the required approvals at 0. The status
    does the job, and GitHub may not count an approval from a workflow.
-3. Tick **Require status checks to pass** and add `cursor-review`.
+3. Tick **Require status checks to pass** and add `ci` and `cursor-review`.
+
+Don't add the rule **Restrict updates**, which an earlier version of the plan asked for. It would stop
+the automatic merge too.
 
 A new commit has no status until Cursor has reviewed it, so an old approval never carries over.
 
@@ -88,7 +91,7 @@ A new commit has no status until Cursor has reviewed it, so an old approval neve
 | `cursor-review` | Meaning | What to do |
 | --- | --- | --- |
 | Pending | Cursor is reading, or the pull request comes from a stranger's copy | Wait, or read the change and then run the workflow by hand |
-| Success | Approved | Merge |
+| Success | Approved | Nothing. It is merged once `ci` passes too |
 | Failure | Changes requested | Fix and push. The review runs again |
 | Error | The review did not finish, or GitHub refused it | Open the run log, then run the workflow by hand |
 
@@ -99,10 +102,34 @@ Draft pull requests are reviewed once they are marked ready.
 Make a new key as in step 1, save it over `CURSOR_API_KEY`, then delete the old one in the
 dashboard. Do this before it expires, and at once if it may have leaked.
 
+# Automatic merging
+
+The job `merge` in the workflow **Build** runs after every test run and review, and every 30 minutes. It
+needs no key and no setting.
+
+1. **Review.** A pull request into `main` whose tests pass gets its Cursor review started, if it has none.
+2. **Merge.** If `ci` and `cursor-review` both pass, it is merged. One goes in at a time, and the next
+   waits until the tests on `main` have passed.
+3. **Drafts.** A draft with the line `After #12` in its description waits for pull request 12. So does
+   one that points at another pull request's branch. When everything it waits for is merged, it gets the
+   newest `main`, points at `main` and is marked ready. A draft that names nothing stays a draft.
+
+| To do this | Do that |
+| --- | --- |
+| Keep one pull request from merging | Give it the label `hold`, or make it a draft |
+| Stop all automatic merging | Under **Settings > Secrets and variables > Actions > Variables**, set `AUTO_MERGE` to `false` |
+| Let a stopped one go on | Read the comment on it, sort it out, then remove the label `needs-you` |
+
+It asks for you with `needs-you` when there is a conflict or GitHub refuses. GitHub may refuse a change to
+a file in `.github/workflows`, because the job's token isn't allowed to change those. Merge that one
+yourself. If the tests on `main` fail, nothing merges until you merge the fix yourself.
+
+Pull requests from strangers' copies are never merged automatically.
+
 # The building loop
 
 Claude builds the ready issues and fixes pull requests that were denied. A GitHub App opens the pull
-requests, so they aren't yours to approve and it can't merge.
+requests, so they aren't yours to approve. They are merged like any other.
 
 ## 1. Create the builder app
 

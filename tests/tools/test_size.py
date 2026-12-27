@@ -84,6 +84,9 @@ def test_the_message_says_what_to_do(work, capsys):
 
 def test_ci_needs_the_size_check():
     job = re.search(r"^  size:\n(.*?)(?=^  \w)", CI, re.S | re.M).group(1)
-    assert "python3 -m tools.check_size --base HEAD^1" in job
+    assert 'python3 -m tools.check_size --base "$BASE"' in job
+    assert "github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main'" in job
+    assert "if: github.ref != 'refs/heads/main'" in job and "fetch-depth: 0" in job
+    assert "workflow_dispatch:" in CI
     assert "needs: [size, plan, lane]" in CI and 'SIZE: ${{ needs.size.result }}' in CI
     assert '          test "$SIZE" = success || test "$SIZE" = skipped\n' in CI
