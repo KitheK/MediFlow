@@ -39,6 +39,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - GitHub never lets the author of a pull request be changed. `author:Kithe` and the assignee show whose work it is, even when the builder app opened it. A pull request from a stranger's copy gets neither.
 - This is a workflow of its own because it needs to write. It runs from `main` and never runs the pull request's code, so the CI jobs can stay read-only.
 
+## The building loop
+
+- `tools/loop.py` decides everything about when and what to build. No AI takes part in that, and a wake with nothing to do never calls a model.
+- **Order.** Each lane first fixes its denied pull request, then repairs a conflict, then takes the best ready issue. Lanes compete for the `MAX_LANES` places in the same order.
+- **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it. Only the newest `ci` result counts: GitHub sometimes starts two runs for one push and cancels one, and the cancelled one reports a failure.
+- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
+- **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
+- **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
+- **`build-now`** starts one issue even when the loop is off. So does running the workflow by hand with an issue's ID. The issue must still be ready, the tests on `main` must have passed, and the daily limit still counts.
+- **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted. It also stops if `MAX_LANES` older runs are working. `build-now` doesn't share the queue of the other wakes, because GitHub keeps only the newest waiting run and could drop it.
+
 ## Pinned versions
 
 - Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.
@@ -74,3 +85,24 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - When an answer has a shape for each role, every shape must follow the rules.
 - A `GET` that sits beside a save must return the `version`. A screen can't save without it.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.
+
+## The Rust workspace
+
+### What isn't built refuses
+
+- `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+
+### The database
+
+- `make db` starts PostgreSQL 18 on port 55432 of this computer only, with no password, and gives up a little safety for speed. It holds test data and nothing else. `.cargo/config.toml` points tests at it unless `DATABASE_URL` is already set.
+- Tests for Redis and the file storage start their own containers with `testcontainers`, because they have to stop and freeze them.
+
+### Dependencies
+
+- Every crate already names what its later issues need. Rust 1.100 warns about unused dependencies, so that warning is off.
+- `Cargo.lock` doesn't separate kinds of dependency. A crate may move one it already has between normal, test and build use without changing the lock file.
+- Encryption for connections comes from `aws-lc-rs` alone. With two such libraries built in, some programs stop when they start.
+- `chrono` was marked unmaintained in RUSTSEC-2026-0543. It has no known flaw, and the shared interfaces use its `DateTime`, so `deny.toml` allows that one notice. Moving to another library would change every signature that holds a time.
+- Time zones use `jiff`, not `chrono-tz`, which is also unmaintained. Old zone rules would give the wrong day at a hospital.
+- `matching` is optimised even in tests, because its issue has a time limit.
+- Build output goes in `build/cargo`, which Git already ignores.
