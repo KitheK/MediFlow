@@ -49,17 +49,23 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
 - **`build-now`** starts one issue even when the loop is off. So does running the workflow by hand with an issue's ID. The issue must still be ready, the tests on `main` must have passed, and the daily limit still counts.
 - **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted. It also stops if `MAX_LANES` older runs are working. `build-now` doesn't share the queue of the other wakes, because GitHub keeps only the newest waiting run and could drop it.
+- **Waking.** The end of any review or CI run wakes the loop, which covers a denial and a merge. The timer every 30 minutes is a safety net, because GitHub may delay it.
+- **Three jobs, three sets of rights.** The job that runs Claude can only read GitHub. The job that pushes has the builder app's key and runs no AI and none of the new code. They pass a Git bundle between them.
+- **What the builder reads.** The issue comes from the map on `main`, never from GitHub's text. Its rules are copied from `main` before the pull request is opened up, since a pull request may change its lane's `AGENTS.md`, and project settings are ignored. It sees Cursor's review and the failed test log as data. It has no web access tools.
+- **Claude's token.** Commands need the network to install packages, so the token is kept from them instead. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` removes it from their environment and hides Claude's own process, so `/proc` doesn't show it either. Claude's reading tools may not open `/proc`. Work that contains the token is thrown away.
+- Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
+- **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. GitHub must delete merged branches, or the loop takes the old branch for someone's work.
 
 ## Pinned versions
 
-- Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2 and download-artifact 8.0.2.
-- The Cursor program is pinned to 2026.12.23-045d656 by its published checksum.
+- Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2, download-artifact 8.0.2 and create-github-app-token 3.5.0.
+- The Cursor program is pinned to 2026.12.23-045d656 by its published checksum. Claude Code is pinned to 2.1.352.
 
 ## What the loop may publish
 
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the new branch is deleted, or the loop would take it for someone's work and skip the issue. A push or a delete goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
-- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools, any `checks.json`, `router.json` or the root `AGENTS.md`.
+- **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 
 ## Building
 
