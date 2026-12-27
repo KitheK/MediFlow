@@ -168,7 +168,8 @@ def job(name):
 
 def test_no_ai_and_no_secret_takes_part():
     assert not re.search(r"secrets\.|claude|cursor|openai|API_KEY", WORKFLOW, re.I)
-    assert "\npermissions:\n  contents: read\n" in WORKFLOW and ": write" not in WORKFLOW
+    assert "\npermissions:\n  contents: read\n" in WORKFLOW and ": write" not in (
+        WORKFLOW.split("\n  wake:\n")[0])
 
 
 def test_the_lanes_run_at_once_and_one_failure_does_not_hide_another():

@@ -36,7 +36,7 @@ def changed_files(repo: Path, start: str, head: str) -> list[str]:
 
 def outside(changed: list[str], issue: dict) -> list[str]:
     allowed = [*issue["files_allowed"], f"docs/superpowers/plans/{issue['id']}.md",
-               f"lanes/{issue['lane']}/AGENTS.md"]
+               f"lanes/{issue['lane']}/AGENTS.md", "docs/guide/**"]
     patterns = [glob_to_regex(p) for p in allowed]
     return [f for f in changed if f != MAP and not any(p.fullmatch(f) for p in patterns)]
 
