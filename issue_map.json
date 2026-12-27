@@ -386,7 +386,7 @@
       "replaces": null,
       "status": "done",
       "passes": true,
-      "notes": "Kithe confirmed on 2026-12-28 that the app is on MediFlow only with Contents, Issues and Pull requests, and that spending is capped at Claude and Cursor. The names of the three secrets and LOOP_ENABLED=false were read back from GitHub.",
+      "notes": "Kithe confirmed on 2026-12-28 that the app is on MediFlow only, with read and write for just Contents, Issues and Pull requests, so Workflows and Administration are off, and that spending is capped at Claude and Cursor. Read back from GitHub: CURSOR_API_KEY, CLAUDE_CODE_OAUTH_TOKEN and BUILDER_APP_PRIVATE_KEY are saved, and LOOP_ENABLED is false.",
       "router": [],
       "priority": 99
     },
