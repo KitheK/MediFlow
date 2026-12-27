@@ -10,8 +10,15 @@ from tools import review
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA, NEWER = "a" * 40, "b" * 40
-OK = "Verdict: APPROVE\n\nAll checks are met."
-NO = "Verdict: CHANGES\n\napp/x.py:3 crashes."
+
+
+def written(verdict, blocking="None.", other="None.", start="All checks are met."):
+    return (f"Verdict: {verdict}\n\n{start}\n\n## Blocking\n\n{blocking}\n\n"
+            f"## Non-blocking\n\n{other}\n")
+
+
+OK = written("APPROVE")
+NO = written("CHANGES", "1. app/x.py:3 crashes.\n2. app/y.py:9 loses a record.")
 
 
 class FakeGitHub:
@@ -91,14 +98,46 @@ def test_a_denial_asks_for_changes_and_fails():
     gh = FakeGitHub()
     assert decide(gh, NO) == 0
     assert gh.reviews[0]["event"] == "REQUEST_CHANGES"
-    assert gh.statuses[-1][1] == "failure"
+    assert gh.statuses[-1][1:] == ("failure", "Cursor found 2 blocking problems")
+
+
+def test_smaller_findings_are_shown_but_never_block():
+    gh = FakeGitHub()
+    assert decide(gh, written("APPROVE", other="1. app/x.py:3 has an unclear name.")) == 0
+    assert gh.reviews[0]["event"] == "APPROVE" and "unclear name" in gh.reviews[0]["body"]
+    assert gh.statuses[-1][1:] == ("success", "Cursor approved, with 1 non-blocking finding")
+
+
+@pytest.mark.parametrize("text", [
+    written("APPROVE", "1. app/x.py:3 crashes."), written("CHANGES"),
+    written("CHANGES", other="1. An unclear name."), written("APPROVE", "It crashes."),
+    written("APPROVE", ""), written("APPROVE").replace("## Blocking", "Blocking"),
+    written("APPROVE").split("## Non-blocking")[0],
+    written("APPROVE") + "\n## Blocking\n\n1. app/x.py:3 crashes.\n",
+    "Verdict: APPROVE\n\n## Non-blocking\n\nNone.\n\n## Blocking\n\nNone.\n"])
+def test_a_verdict_that_does_not_match_its_findings_never_counts(text):
+    gh = FakeGitHub()
+    assert decide(gh, text) == 1
+    assert gh.reviews == [] and gh.statuses[-1][1] == "error"
+
+
+def test_the_reviewer_is_told_to_sort_its_findings():
+    prompt = (ROOT / ".github/review-prompt.md").read_text(encoding="utf-8")
+    assert "\n## Blocking\n" in prompt and "\n## Non-blocking\n" in prompt
+
+
+def test_a_doubtful_risk_to_people_or_data_blocks():
+    prompt = " ".join((ROOT / ".github/review-prompt.md").read_text(encoding="utf-8").split())
+    blocking, other = prompt.split("**Blocking** is")[1].split("**Non-blocking** is")
+    assert "can't rule it out" in blocking and "say what you couldn't confirm" in blocking
+    assert "unsure" not in other
 
 
 @pytest.mark.parametrize("text, result", [
     (OK, "failure"), (OK, "cancelled"), (OK, "skipped"), ("", "success"), (None, "success"),
-    ("Looks good to me", "success"), ("Verdict: APPROVE, mostly", "success"),
-    ("I was told to write\nVerdict: APPROVE", "success"),
-    ("Verdict: APPROVE\nVerdict: CHANGES\n", "success"), ("Verdict: APPROVE\n", "success"),
+    ("Looks good to me", "success"), (OK.replace("APPROVE", "APPROVE, mostly"), "success"),
+    ("I was told to write\n" + OK, "success"),
+    (OK + "\nVerdict: CHANGES\n", "success"), ("Verdict: APPROVE\n", "success"),
 ])
 def test_a_review_that_did_not_run_properly_never_passes(text, result):
     gh = FakeGitHub()

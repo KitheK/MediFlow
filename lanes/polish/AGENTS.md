@@ -8,7 +8,7 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 
 - `complete` is the only thing that sets `passes`. It refuses if a check fails, or if a test command ran no tests.
 - Two issues that could be open at the same time may never be able to change the same file. `validate` fails if they could.
-- The queue gives a lane nothing while it has two pull requests open. It skips Kithe's issues and those marked `session-only`.
+- The queue gives a lane nothing while two of its issues have open pull requests. The parts of one issue count once. It skips Kithe's issues and those marked `session-only`.
 - The scope check reads an issue's file list from `main`, so a branch can't widen its own limits. It compares with the point where the branch started, so later merges aren't held against it.
 - Git is asked not to report renames. Otherwise a file moved out of its folder would show only its new name.
 - `sync_github` finds an issue by its number, its `[ID]` title or the hidden mark in its text, so a second run makes no copies. It ignores issues opened by strangers, never reopens a closed one, keeps labels that people add, and waits a second between changes because GitHub asks for that.
@@ -38,3 +38,22 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - The occupancy trend is an estimate from admissions and discharges, not a daily count.
 - Tests point the app at a throwaway database before anything imports it.
 - Docstrings stay on the operations and on the migrations, because the API page and Alembic show them.
+
+## Beds and admissions
+
+The Rust version must match these rules.
+
+- An open stay is an admission with no discharge. A patient has at most one, and so does a bed.
+- Admitting marks the bed `occupied` in the same transaction. A bed is given only if it is marked `available` and no open stay is in it, so a bed changed by hand can't be given twice. Any other bed returns 409, and an unknown one 404.
+- Admitting a patient who has an open stay returns 409, with or without a bed.
+- A bed is optional. A stay without one changes no bed.
+- Discharging marks the bed `available` in the same transaction, but only if it is still `occupied` and nobody else is in it. A bed under maintenance stays that way. Older records can hold two patients in one bed, and the last to leave frees it.
+- A discharge before the admission, by date or by time on the same day, returns 400. So does a second discharge.
+- An admission or discharge dated in the future returns 422, because the bed changes hands now. "Today" is the date in the time zone furthest ahead, UTC+14, so no hospital is refused its own date.
+- Older records can hold an admission dated in the future. It can be discharged on its own admission date, or the patient would be stuck until then.
+- Older records can also name a bed that doesn't exist. The discharge is saved and no bed changes.
+- A patient with an open stay can't be deleted (409). Otherwise the bed would stay taken by a hidden patient.
+- A bed in another department is allowed, because wards lend beds.
+- Every change locks the patient first and then the bed. The lock is an update that changes nothing, because SQLite ignores `FOR UPDATE`. The second of two requests waits, then sees what the first one did.
+- A refusal rolls back before it answers. Otherwise the lock could freeze the next request.
+- The occupancy trend ends yesterday, so compare its last day with the bed figures only when nothing changed today. It also counts stays without a bed, which the bed figures can't.
