@@ -89,9 +89,19 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## Contracts
 
-- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter.
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter. Our own rules are in `rules.mjs`.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
+- Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
+- `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
+- `public` needs a reason in words, because a patient with a sign-in card has nobody signed in yet. It is the only way to have no list, so a forgotten list can't pass as public.
+- An address can't sit behind a `$ref`. The Rust access rules and the access test can then read `x-callers` straight from the file.
+- The names of roles and services come from `common.yaml`, so the check and the contracts can't disagree.
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
+- The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
+- The check knows moments and dates by the ends of their names, `_at` and `_date`. FHIR calls some moments a date, such as `recordedDate`, so `_date` also accepts the shared `Time`. No program can spot a moment called `started`, so the README asks the reviewer to.
+- An example can't have a field its shape doesn't list, or a screen could be built on a field that never comes. Redocly checks this for simple shapes but misses `allOf` ones, such as pages, so our own rule covers those.
+- When an answer has a shape for each role, every shape must follow the rules.
+- A `GET` that sits beside a save must return the `version`. A screen can't save without it.
 - `contracts/events` isn't checked. Its shapes are decided in E7-1.
 
 ## The Rust workspace
