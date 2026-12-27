@@ -21,6 +21,9 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   signs the person out and clears the data it had loaded.
 - **Roles:** the app hides what a role can't open, but that is only for convenience. The server checks every
   request itself.
+- **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
+  `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
+  others. No menu links to them. They hold no records, so for now any signed-in person can open the patient ones.
 - **Shared packages:** `ui`, `tokens` and `api-client` are places for parts that the staff and patient apps will
   share. They are connected but still empty.
 
@@ -29,11 +32,13 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
 | [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
 | [packages](../../packages/) | The shared packages |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
-[#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
+[#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
+[#118](https://github.com/KitheK/MediFlow/pull/118) added the places for the new pages. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
 
 ## Try it
 
@@ -45,5 +50,5 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 
 ## Not built yet
 
-- The new pages, the patients' own web app and the phone app.
+- What goes in the 21 new pages, and the phone app.
 - The edit button on the Patients page does nothing.

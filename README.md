@@ -161,7 +161,7 @@ mediflow/
 └── README.md                    # Project documentation
 ```
 
-The web app has a folder of its own: `frontend/` today, and `apps/web/` once it has moved to Vite.
+The web app has a folder of its own, `apps/web/`. The packages it shares with other apps are in `packages/`.
 
 
 
