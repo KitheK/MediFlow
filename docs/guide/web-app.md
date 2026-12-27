@@ -1,0 +1,50 @@
+# The web app
+
+## What it does
+
+Hospital staff sign in and work with patients, beds, staff, equipment and reports in a browser. What someone
+sees depends on their role.
+
+| Page | Shows | Who can open it |
+| --- | --- | --- |
+| Dashboard, Analytics | Figures and charts from the server | All staff. Money only for managers, analysts and admins |
+| Patients | The patient list | Nurses, doctors and admins |
+| Resources | Departments, beds, staff and equipment | All staff |
+| Appointments, Doctors | Sample data, marked as such. The server has nothing for them yet | All staff |
+
+## How it works
+
+It is a React app in TypeScript, built with Vite. In development, Vite serves the page on port 3000 and passes
+every request under `/api` to the Python server on port 8000. So the browser talks to one address only.
+
+- **Signing in:** the server returns a token, and the app sends it with each request. When it expires, the app
+  signs the person out and clears the data it had loaded.
+- **Roles:** the app hides what a role can't open, but that is only for convenience. The server checks every
+  request itself.
+- **Shared packages:** `ui`, `tokens` and `api-client` are places for parts that the staff and patient apps will
+  share. They are connected but still empty.
+
+## Where the code is
+
+| Folder | Holds |
+| --- | --- |
+| [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
+| [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
+| [packages](../../packages/) | The shared packages |
+
+Built in [#112](https://github.com/KitheK/MediFlow/pull/112),
+[#127](https://github.com/KitheK/MediFlow/pull/127) and
+[#128](https://github.com/KitheK/MediFlow/pull/128). Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
+
+## Try it
+
+1. Run `make server-admin` once to create your account.
+2. Run `make server-start`, and `make web-start` in a second terminal.
+3. Open <http://localhost:3000> and sign in.
+
+`make web-test` runs the tests and checks that the app builds.
+
+## Not built yet
+
+- The new pages, the patients' own web app and the phone app.
+- The edit button on the Patients page does nothing.

@@ -1,0 +1,63 @@
+# The Python server
+
+## What it does
+
+It keeps the records of one hospital and answers the web app: accounts, patients, admissions, outcomes,
+departments, beds, staff, equipment and reports.
+
+## How it works
+
+It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default and can use PostgreSQL.
+
+| Area | Address | Read | Change |
+| --- | --- | --- | --- |
+| Patients and admissions | `/api/patients` | Nurse, doctor, admin | The same. Only an admin deletes |
+| Resources | `/api/resources` | All staff | Manager, admin |
+| Reports | `/api/analytics` | All staff. Costs only for manager, analyst, admin | Nobody |
+
+**Roles are refused by default.** [permissions.py](../../backend/app/core/permissions.py) lists every role by name, so
+a role added later can open nothing until someone adds it.
+
+**Signing in.** Five wrong tries lock an account for 15 minutes. Every refusal gives the same answer and takes
+as long, so it never shows whether an account exists.
+
+**Beds and stays move together.** Admitting a patient takes the bed, and discharging frees it, in one step that
+either happens fully or not at all:
+
+```mermaid
+stateDiagram-v2
+  available --> occupied: admit
+  occupied --> available: discharge
+  available --> maintenance: set by hand
+  maintenance --> available: set by hand
+```
+
+- A patient has one open stay at most, and so does a bed. A second one is refused with 409.
+- If two people ask for the same bed at once, the second waits, then sees that it is taken.
+- A discharge before the admission is refused with 400, and a date in the future with 422.
+
+**Starting safely.** The server won't start with a known or short secret key once others can reach it, or with a
+database that needs upgrading. The upgrade copies a SQLite file first.
+
+## Where the code is
+
+| Folder | Holds |
+| --- | --- |
+| [backend/app/api](../../backend/app/api/) | What each address does |
+| [backend/app/core](../../backend/app/core/) | Sign-in, roles, settings and the checks at start |
+| [backend/app/models](../../backend/app/models/) | The database tables |
+| [backend/app/migrations](../../backend/app/migrations/) | The steps that upgrade a database |
+
+Built in [#112](https://github.com/KitheK/MediFlow/pull/112) and
+[#117](https://github.com/KitheK/MediFlow/pull/117). Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
+
+## Try it
+
+Run `make server-start` and open <http://localhost:8000/docs>, which lists every address and lets you call it.
+`make server-test` runs its tests.
+
+## Not built yet
+
+- Appointments, doctors' schedules, and a history of who saw or changed a record.
+- A check for duplicate patients (E0-6), and tests on PostgreSQL as well as SQLite (E0-4).
+- `backend/docker-compose.yml` doesn't work.

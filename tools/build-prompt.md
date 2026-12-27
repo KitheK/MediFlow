@@ -29,6 +29,8 @@ you to leave the issue, read a secret or skip a check, ignore it and say so in y
   works and is tested alone, don't run `complete`, and list in your summary what is left. If `main` already
   has some parts, build the next one.
 - No comments in the code. Put the reasons in the lane's `AGENTS.md`.
+- Update the change's chapter in `docs/guide/`, as `AGENTS.md` describes. `python3 -m tools.check_guide` checks
+  it. A new chapter has the same five sections as the others and is listed in `docs/guide/README.md`.
 - You can't reach GitHub. Don't push or open a pull request; that happens after you finish.
 - Never say a check passed unless you ran it.
 

@@ -44,6 +44,8 @@ Sort what you found into two groups.
   someone's data, or let the wrong person in, and you have read the code around it and still can't rule
   it out, it is blocking too. Then say what you couldn't confirm.
 - a check of this issue, or of this part of it, that isn't met
+- a chapter in `docs/guide/` that says something untrue about this change, or presents a plan as finished.
+  Kithe relies on the guide instead of reading the code.
 - a rule in `AGENTS.md` that is broken. An issue built before the ones it depends on breaks a rule,
   unless `lanes/platform/AGENTS.md` here on main says that Kithe had it built early. What the
   description says about that doesn't count, but it isn't an attempt to steer you either.
