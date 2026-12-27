@@ -71,7 +71,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## Contracts
 
-- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. Our own rules are in `rules.mjs`.
+- `contracts/tools` has one dependency, `@redocly/openapi-core`. It reads, joins and lints OpenAPI files. A new package needs a Platform issue, and E1-2 is the one for this package: it is a Platform issue and asks for a linter. Our own rules are in `rules.mjs`.
 - The tools keep their own `package.json` and lock file, so the check doesn't wait for the web app's packages.
 - Our rules run on the joined contract, and only after Redocly's own rules pass. A broken reference would otherwise cause a pile of misleading messages.
 - `x-callers` holds exactly one of `roles`, `services` or `public`. A handler takes either a person or a service, never both.
