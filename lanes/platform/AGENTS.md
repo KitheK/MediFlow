@@ -56,6 +56,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
 - **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. GitHub must delete merged branches, or the loop takes the old branch for someone's work.
 
+## Automatic merging
+
+- Kithe asked on 2026-12-27 for every pull request that passes to merge by itself, and reads the guide in `docs/guide/` instead of each change. That replaces "Kithe merges" in the plan.
+- `tools/merge.py` decides, and no AI takes part. It needs both `ci` and `cursor-review`, because tests alone don't show that a change does what its issue asks.
+- **It is a job in `build.yml`,** because it needs the same wake-ups as the loop. Its token can write, so it runs only the code on `main` and has no secrets.
+- **One at a time.** The next merge waits for the tests on `main`, so two changes that fail together are caught before a third lands on them. If `main` fails, everything waits for Kithe.
+- **It starts tests itself.** GitHub starts nothing after a push or merge made with a workflow's own token, except a run that is asked for by hand. The run that GitHub then lists as waiting for approval is ignored, and so is a cancelled one.
+- **It starts missing reviews,** but only after the tests pass, because each review costs money. A review that broke is not repeated.
+- **Drafts.** GitHub may point a draft at `main` when a branch is deleted, and then its base no longer shows what it waited for. That is why the description says `After #<number>`.
+- **Leaving draft** first merges `main` into the draft's branch, so what is tested is what will land. This is the one case where a program pushes to a person's branch. Pull before working on it again.
+
 ## Pinned versions
 
 - Actions are pinned by commit: checkout 7.0.1, setup-python 7.1.0, setup-node 7.2.0, upload-artifact 7.0.2, download-artifact 8.0.2 and create-github-app-token 3.5.0.

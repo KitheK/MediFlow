@@ -89,7 +89,9 @@ class FakeGitHub:
             self.sent.append((method, path, payload))
             return {}
         if "ci.yml/runs?branch" in path:
-            return {"workflow_runs": [{"conclusion": self.answers["main"]}]}
+            return {"workflow_runs": [{"event": "pull_request", "conclusion": "failure"},
+                                      {"event": self.answers.get("event", "push"),
+                                       "conclusion": self.answers["main"]}]}
         if "created=" in path:
             return {"total_count": self.answers["today"]}
         if "build.yml/runs" in path:
@@ -149,6 +151,12 @@ def test_waking_starts_one_run_for_each_choice():
     wake(gh)
     assert started(gh) == ["E0-2", "E5-1", "E1-1"]
     assert all(p["ref"] == "main" for _, _, p in gh.sent)
+
+
+def test_main_counts_as_tested_after_an_automatic_merge_too():
+    gh = FakeGitHub(event="workflow_dispatch")
+    wake(gh)
+    assert started(gh)
 
 
 def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():

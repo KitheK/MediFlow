@@ -1,0 +1,214 @@
+import re
+from pathlib import Path
+
+import pytest
+from conftest import CO_AUTHOR
+
+from tools import merge
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIN = "f" * 40
+
+
+def pull(number, **fields):
+    row = {"number": number, "draft": False, "body": "", "labels": [], "user": {"type": "User"},
+           "base": {"ref": "main"}, "state": "open", "merged_at": None, "mergeable": True,
+           "head": {"ref": f"issue/E1-1-p{number}", "sha": f"{number:040d}",
+                    "repo": {"full_name": "o/r"}}}
+    return row | fields
+
+
+def draft(number, parent, base=None, **fields):
+    return pull(number, draft=True, body=f"Part 2.\n\nAfter #{parent}\n",
+                base={"ref": base or f"issue/E1-1-p{parent}"}, **fields)
+
+
+def merged(number, base="main"):
+    return pull(number, state="closed", merged_at="2026-12-27T01:00:00Z", base={"ref": base})
+
+
+class FakeGitHub:
+    repo = "o/r"
+
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=()):
+        self.pulls = {p["number"]: p for p in pulls}
+        self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
+        self.sent = []
+
+    def list(self, path):
+        if path == "pulls?state=open":
+            return [p for p in self.pulls.values() if p["state"] == "open"]
+        branch = re.fullmatch(r"pulls\?state=all&head=o:(.+)", path).group(1)
+        return [p for p in self.pulls.values() if p["head"]["ref"] == branch]
+
+    def ready(self, number):
+        self.sent.append(("READY", number, None))
+        self.pulls[number]["draft"] = False
+
+    def run(self, method, path, payload=None):
+        if method != "GET":
+            if any(word in path for word in self.refuse):
+                raise SystemExit("409 Merge conflict")
+            self.sent.append((method, path, payload))
+            if path.endswith("/merge"):
+                self.pulls[int(path.split("/")[1])] |= {
+                    "state": "closed", "merged_at": "2026-12-27T02:00:00Z"}
+            return {}
+        if path == "commits/main":
+            return {"sha": MAIN}
+        if "ci.yml/runs" in path:
+            state = self.main if MAIN in path else self.ci
+            rows = state if isinstance(state, list) else [state] if state else []
+            return {"workflow_runs": [
+                {"run_number": n, "conclusion": None if s == "running" else s}
+                for n, s in enumerate(rows)]}
+        if path.endswith("/status"):
+            return {"statuses": [{"context": "cursor-review", "state": self.review}]
+                    if self.review else []}
+        return self.pulls[int(path.split("/")[1])]
+
+    def paths(self):
+        return [path for _, path, _ in self.sent]
+
+
+def run(gh, **env):
+    return merge.step(gh, env)
+
+
+def dispatches(gh, workflow):
+    return [payload for _, path, payload in gh.sent
+            if path == f"actions/workflows/{workflow}/dispatches"]
+
+
+def test_a_green_pull_request_is_merged_and_main_is_tested_again():
+    gh = FakeGitHub(pull(5))
+    assert run(gh) == 0
+    method, path, sent = gh.sent[0]
+    assert (method, path) == ("PUT", "pulls/5/merge")
+    assert sent["sha"] == f"{5:040d}" and sent["merge_method"] == "merge"
+    assert sent["commit_message"].endswith(CO_AUTHOR)
+    assert dispatches(gh, "ci.yml") == [{"ref": "main"}]
+
+
+@pytest.mark.parametrize("answers", [
+    {"ci": "failure"}, {"ci": "running"}, {"ci": None}, {"ci": ["success", "failure"]},
+    {"ci": ["success", "running"]}, {"review": "failure"}, {"review": "pending"},
+    {"review": "error"}, {"review": None}, {"main": "failure"}, {"main": "running"}])
+def test_nothing_merges_until_everything_is_green(answers):
+    gh = FakeGitHub(pull(5), **answers)
+    run(gh)
+    assert "pulls/5/merge" not in gh.paths()
+
+
+@pytest.mark.parametrize("odd", ["cancelled", "action_required"])
+def test_a_run_that_never_judged_the_code_is_ignored(odd):
+    gh = FakeGitHub(pull(5), ci=["success", odd])
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
+
+
+@pytest.mark.parametrize("fields", [
+    {"draft": True}, {"labels": [{"name": "hold"}]}, {"labels": [{"name": "needs-you"}]},
+    {"base": {"ref": "other"}}, {"mergeable": None},
+    {"head": {"ref": "issue/E1-1", "sha": "1" * 40, "repo": {"full_name": "stranger/r"}}},
+    {"head": {"ref": "issue/E1-1", "sha": "1" * 40, "repo": None}}])
+def test_some_pull_requests_are_never_merged(fields):
+    gh = FakeGitHub(pull(5, **fields))
+    run(gh)
+    assert gh.sent == []
+
+
+def test_only_one_merges_at_a_time_so_main_is_tested_after_each():
+    gh = FakeGitHub(pull(6), pull(5))
+    run(gh)
+    assert [p for p in gh.paths() if p.endswith("/merge")] == ["pulls/5/merge"]
+
+
+def test_main_is_tested_if_its_newest_commit_never_was():
+    gh = FakeGitHub(pull(5), main=None)
+    run(gh)
+    assert gh.sent == [("POST", "actions/workflows/ci.yml/dispatches", {"ref": "main"})]
+
+
+def test_the_off_switch_stops_everything():
+    gh = FakeGitHub(pull(5), draft(6, 4), merged(4))
+    assert run(gh, AUTO_MERGE="false") == 0 and gh.sent == []
+
+
+def test_a_refused_merge_goes_to_kithe_and_the_next_one_still_merges():
+    gh = FakeGitHub(pull(5), pull(6), refuse=["pulls/5/merge"])
+    run(gh)
+    assert ("POST", "issues/5/labels", {"labels": ["needs-you"]}) in gh.sent
+    assert "409" in next(p for _, path, p in gh.sent if path == "issues/5/comments")["body"]
+    assert "pulls/6/merge" in gh.paths()
+
+
+def test_a_conflict_goes_to_kithe_unless_the_loop_repairs_it():
+    gh = FakeGitHub(pull(5, mergeable=False), pull(6, mergeable=False, user={"type": "Bot"}))
+    run(gh)
+    assert "issues/5/labels" in gh.paths() and "issues/6/labels" not in gh.paths()
+
+
+def test_a_review_is_started_once_the_tests_pass():
+    gh = FakeGitHub(pull(5), review=None)
+    run(gh)
+    assert dispatches(gh, "review.yml") == [{"ref": "main", "inputs": {"pr": "5"}}]
+    for answers in ({"review": "pending"}, {"review": "error"}, {"review": None, "ci": "failure"}):
+        waiting = FakeGitHub(pull(5), **answers)
+        run(waiting)
+        assert dispatches(waiting, "review.yml") == []
+
+
+def test_a_draft_comes_out_when_the_part_before_it_is_merged():
+    gh = FakeGitHub(merged(4), draft(5, 4))
+    run(gh)
+    method, path, sent = gh.sent[0]
+    assert (method, path) == ("POST", "merges")
+    assert sent["base"] == "issue/E1-1-p5" and sent["head"] == "main"
+    assert sent["commit_message"].endswith(CO_AUTHOR)
+    assert gh.sent[1:] == [
+        ("POST", "actions/workflows/ci.yml/dispatches", {"ref": "issue/E1-1-p5"}),
+        ("READY", 5, None), ("PATCH", "pulls/5", {"base": "main"})]
+
+
+def test_a_merge_releases_the_next_part_in_the_same_run():
+    gh = FakeGitHub(pull(4), draft(5, 4))
+    run(gh)
+    assert gh.paths().index("pulls/4/merge") < gh.sent.index(("READY", 5, None))
+
+
+def test_a_draft_that_github_already_pointed_at_main_still_comes_out():
+    gh = FakeGitHub(merged(4), draft(5, 4, base="main"))
+    run(gh)
+    assert ("READY", 5, None) in gh.sent and "pulls/5" not in gh.paths()
+
+
+def test_the_base_alone_says_what_a_draft_waits_for():
+    gh = FakeGitHub(merged(4), draft(5, 4) | {"body": None})
+    run(gh)
+    assert ("READY", 5, None) in gh.sent
+
+
+@pytest.mark.parametrize("others, waiting", [
+    ([pull(4, draft=True)], draft(5, 4)),
+    ([merged(4, base="issue/E1-1-p3")], draft(5, 4)),
+    ([pull(4, state="closed")], draft(5, 4)),
+    ([merged(4), pull(3, draft=True)], draft(5, 4) | {"body": "After #4\nAfter #3"}),
+    ([], pull(5, draft=True)),
+    ([], pull(5, draft=True, base={"ref": "elsewhere"})),
+    ([merged(4)], draft(5, 4, labels=[{"name": "hold"}])),
+    ([merged(4)], draft(5, 4) | {"head": {"ref": "x", "sha": "1", "repo": None}})])
+def test_other_drafts_stay_drafts(others, waiting):
+    gh = FakeGitHub(*others, waiting)
+    run(gh)
+    assert ("READY", 5, None) not in gh.sent and "merges" not in gh.paths()
+
+
+def test_a_draft_that_conflicts_with_main_goes_to_kithe():
+    gh = FakeGitHub(merged(4), draft(5, 4), refuse=["merges"])
+    run(gh)
+    assert "issues/5/labels" in gh.paths() and ("READY", 5, None) not in gh.sent
+
+
+def test_the_hold_label_exists():
+    assert '"name": "hold"' in (ROOT / ".github/labels.json").read_text(encoding="utf-8")
