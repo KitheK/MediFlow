@@ -35,10 +35,9 @@ flowchart TD
 - An approval counts for one exact commit. A newer commit needs a new one.
 - Pull requests from strangers are never merged by themselves.
 
-**A red "Size" on a waiting draft** has two possible causes. Either the part itself is too large, or the draft has
-brought in newer `main` and the branch it points at hasn't. The draft is measured against that branch, so the work from
-`main` is then counted as its own. #132 showed 947 lines that way, and was 380. Once released, a draft is measured
-against `main`, and only a part that is itself too large stays red.
+**"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
+include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
+Once released, a draft is measured against `main`. If "Size" is still red then, the part itself is too large.
 
 **When it asks for you:** a conflict, a merge that GitHub refuses, or three failed attempts by the builder. If the
 tests on `main` fail, everything waits until you merge a fix.
