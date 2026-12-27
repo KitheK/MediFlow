@@ -79,7 +79,8 @@ Do this only after step 5 has worked, because it blocks every pull request that 
    default branch.
 2. Tick **Require a pull request before merging** and leave the required approvals at 0. The status
    does the job, and GitHub may not count an approval from a workflow.
-3. Tick **Require status checks to pass** and add `ci` and `cursor-review`.
+3. Tick **Require status checks to pass** and add `ci` and `cursor-review`. For
+   both, choose **GitHub Actions** as the source, so no other program can set them.
 
 Don't add the rule **Restrict updates**, which an earlier version of the plan asked for. It would stop
 the automatic merge too.

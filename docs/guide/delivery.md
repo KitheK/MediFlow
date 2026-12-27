@@ -35,6 +35,15 @@ flowchart TD
 - An approval counts for one exact commit. A newer commit needs a new one.
 - Pull requests from strangers are never merged by themselves.
 
+**Set on GitHub, not in the code.** These settings were read back from GitHub on 28 December 2026. No test watches them,
+so check them there if it matters.
+
+| Setting | What it was | Where to see it |
+| --- | --- | --- |
+| Rule for `main` | A pull request that passed `ci` and `cursor-review`, both set by GitHub Actions. Nobody may bypass it | [Rules](https://github.com/KitheK/MediFlow/rules), open to everyone |
+| Keys | The environments `cursor-review` and `builder` can be used from `main` only | Settings > Environments, for Kithe |
+| Loop | `LOOP_ENABLED` is `false`, with 3 issues at once and 20 runs a day | Settings > Secrets and variables > Actions, for Kithe |
+
 **"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
 include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
 Once released, a draft is measured against `main`. If "Size" is still red then, the part itself is too large.
@@ -63,7 +72,4 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written but off. It would get Rust and the test database before Claude starts,
-  so a failed download costs no model time. It needs the builder app, its keys and three limits, which
-  only Kithe can set.
-- GitHub doesn't enforce any of this yet, because `main` has no protection rule. The setup guide shows how to add it.
+- Building issues without a person is written, but it is off and hasn't been tried yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
