@@ -109,9 +109,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## The Rust workspace
 
+- Until a module is built, `/<module>` answers 501. A stub claims only that one address, so a module can add an address under another module's name without stopping core from starting. Two modules that claim the same address and method do stop it.
+
 ### What isn't built refuses
 
-- `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
+
+### Who is asking
+
+- `access::protect` runs `access::identify` once for each request. It leaves an `Actor` or a `Service` on the request, and a handler that takes one gets it, or answers 401. E2-3 fills in `identify`, and nothing else has to change.
+- A module's test can put an `Actor` on a request with `.extension(actor)`, so it needs no token.
 
 ### The database
 
