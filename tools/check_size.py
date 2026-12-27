@@ -35,6 +35,10 @@ def count(repo: Path, base: str, head: str) -> tuple[int, int]:
     return code, other
 
 
+def fits(code: int, other: int) -> bool:
+    return code <= CODE_LIMIT and code + other <= TOTAL_LIMIT
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description="Check that a branch is small enough to review in one sitting.")
@@ -45,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     code, other = count(args.repo, args.base, args.head)
     print(f"code: {code} of {CODE_LIMIT} lines")
     print(f"with tests and documents: {code + other} of {TOTAL_LIMIT} lines")
-    if code <= CODE_LIMIT and code + other <= TOTAL_LIMIT:
+    if fits(code, other):
         return 0
     print("::error::This pull request is too large. Split it into parts that each work alone, "
           "as AGENTS.md describes.")

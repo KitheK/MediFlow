@@ -1,24 +1,21 @@
-WEB := frontend
-
-ifneq ($(wildcard $(WEB)/package.json),)
+ifneq ($(wildcard apps/web/package.json),)
 .PHONY: web-install web-start web-build web-test
 
-WEB_READY := $(WEB)/node_modules/.package-lock.json
+PNPM ?= corepack pnpm
 
-$(WEB_READY): $(WEB)/package-lock.json
-	cd $(WEB) && npm ci
-	touch $@
-
-web-install: $(WEB_READY)
+web-install:
+	$(PNPM) install --frozen-lockfile
 
 web-start: web-install
-	cd $(WEB) && npm start
+	$(PNPM) --filter web start
 
 web-build: web-install
-	cd $(WEB) && npm run build
+	$(PNPM) --recursive typecheck
+	$(PNPM) lint
+	$(PNPM) --filter web build
 
 test: web-test
 web-test: web-install
-	cd $(WEB) && CI=true npm test -- --watchAll=false
-	cd $(WEB) && npm run build
+	$(PNPM) --recursive test
+	$(MAKE) web-build
 endif
