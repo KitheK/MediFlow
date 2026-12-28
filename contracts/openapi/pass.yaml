@@ -111,7 +111,8 @@ paths:
         appointment, and that the appointment is today at that hospital. Nothing opens yet. The answer holds
         only the name and date of birth, for staff to check against the person in front of them, and the
         scan ends after two minutes if it is not confirmed. Every refusal gives the same answer, whatever
-        the reason. The reason is recorded.
+        the reason. The reason is recorded. A code of the wrong shape is the same 403 as every other
+        refusal, never a 422, so the answer does not show that the format was wrong.
       x-callers:
         roles: [nurse, doctor]
       requestBody:
@@ -184,7 +185,8 @@ paths:
         For a patient who has an appointment today at the staff member's own hospital and cannot show
         the pass: no phone, a flat battery, or unable to use it. A reason from the list is required, and
         the answer is the same signed 15-minute permission for that one appointment. The patient always
-        sees it afterwards, marked as opened without their pass. Opening a record of another hospital is
+        sees it afterwards, marked as opened without their pass. The appointment must belong to that patient.
+        Any other pair of patient and appointment, like every other refusal, is the same 403 scan_refused. Opening a record of another hospital is
         not done here but by emergency access in the access rules.
       x-callers:
         roles: [nurse, doctor]
@@ -350,6 +352,7 @@ components:
           description: Signed by pass. Core checks the signature, the time and the staff member before it shows anything.
     Receipt:
       type: object
+      description: Reason is always present when how is without_scan, and the patient sees it.
       required: [id, appointment_id, how, display_name, hospital_id, opened_at, sections, hidden_count]
       properties:
         id:

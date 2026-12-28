@@ -31,7 +31,7 @@ and works without a signal. The clinic code works the other way and is refused a
 
 | Rule | Says |
 | --- | --- |
-| R1 | A code is accepted only within one step of now, once for each pass and step. Used codes are kept in PostgreSQL, never Redis |
+| R1 | A code is accepted only within one step of now, once for each pass and step. Used codes are kept in PostgreSQL, never Redis. A clinic code is accepted only for two minutes |
 | R2 | The proof needs the secret, which is shown once to the phone and stored encrypted by `pass` |
 | R3 | A permission is for one appointment, one staff member and 15 minutes. It is signed, and `core` checks it |
 | R4 | A scan answers 403 with the same message for every reason, and records the real reason |
@@ -66,7 +66,8 @@ and works without a signal. The clinic code works the other way and is refused a
 - **Handing a permission to a colleague.** `core` checks that the signed staff member is the one asking (R3).
 - **Two appointments on one day.** The patient picks which pass to show, and a pass works for one appointment only (R3).
 - **A patient with a wrong clock on their phone.** The phone's code is checked against the server's time, so a wrong
-  clock gives a refusal and the patient is told to fix the time, not a wider window (R1).
+  clock gives a refusal and the patient is told to fix the time, not a wider window (R1). E9-6 and E10-3 later make a wrong clock still give a
+  valid code, from the time learned from the server, without widening the server's window. Nothing here blocks them.
 - **Hiding something that matters.** Allergies, medicines and safety notes always appear and the view counts the
   sections it left out (R11).
 - **Another patient reading receipts.** Receipts are read only at `/my/receipts` for the signed-in patient (R10).
@@ -93,9 +94,9 @@ from the list, and `core` receives the same signed 15-minute permission for that
 - **Misuse, curiosity:** a staff member opens a record they have no business with. They need a real appointment at
   their hospital today (R6), a reason (R9), the patient sees it (R9), and counts are rate limited (R8).
 - **Misuse, skipping the scan out of habit:** the patient's receipt marks every such opening, so a staff member
-  who often skips the scan stands out in the history.
+  who often skips the scan stands out in the history (R9).
 - **Misuse, a staff member opening a patient who is present but didn't agree:** the receipt names the staff member,
-  and the reason is a fixed list rather than free text, so nothing medical goes in it (R12).
+  and the reason is a fixed list rather than free text, so nothing medical goes in it, and no code or permission is in it (R9, R12).
 
 ## Not decided here
 

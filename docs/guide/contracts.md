@@ -100,6 +100,7 @@ pass code and the signed permission are built in later issues.
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
+| [contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) | The Care Pass contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
 [#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
@@ -121,7 +122,8 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
-- The other contracts. Each area writes its own first. Care Pass is written, but Kithe has yet to approve it.
+- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt. Kithe has yet to approve it.
+- The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
