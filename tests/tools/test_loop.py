@@ -71,11 +71,17 @@ def test_the_third_denial_stops_the_fixer():
     assert "E0-1" not in choose(denied) and "E1-1" in choose(denied)
 
 
+def branch(name, tip="c"):
+    return {"name": name, "commit": {"sha": tip * 40}}
+
+
 class FakeGitHub:
+    repo = "o/r"
+
     def __init__(self, **answers):
         self.answers = {
             "pulls?state=open&base=main": [], "issues?state=open&labels=needs-you": [],
-            "branches": [], "in_progress": [], "queued": [], "today": 0, "main": "success", "status": [],
+            "branches": [], "pulls?state=closed": [], "in_progress": [], "queued": [], "today": 0, "main": "success", "status": [],
             "ci": [], "pull": {"mergeable": True}, "commits": [{"parents": [1]}]} | answers
         self.sent = []
 
@@ -159,31 +165,39 @@ def test_waking_starts_one_run_for_each_choice():
 
 def test_waking_starts_a_fix_for_a_denied_pull_request():
     gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED, "branches": [
-        {"name": "issue/E0-1"}]})
+        branch("issue/E0-1")]})
     wake(gh)
     assert started(gh)[0] == "E0-1" and "E0-2" not in started(gh)
 
 
 def test_an_issue_that_someone_already_has_a_branch_for_is_left_alone():
-    gh = FakeGitHub(branches=[{"name": "issue/E0-2"}, {"name": "main"}])
+    gh = FakeGitHub(branches=[branch("issue/E0-2"), branch("main")])
     wake(gh)
     assert started(gh) == ["E5-1", "E1-1", "E0-3"]
 
 
+@pytest.mark.parametrize("closed, tip, free", [
+    (row("E0-2"), "a", True), (row("E0-2"), "c", False), (row("E0-2", repo="stranger/r"), "a", False)])
+def test_a_branch_that_stays_after_its_pull_request_closed_blocks_nothing(closed, tip, free):
+    gh = FakeGitHub(**{"pulls?state=closed": [closed], "branches": [branch("issue/E0-2", tip)]})
+    wake(gh)
+    assert ("E0-2" in started(gh)) is free
+
+
 def test_a_branch_someone_already_has_is_safe_when_asked_by_hand_too():
-    gh = FakeGitHub(branches=[{"name": "issue/E1-1"}])
+    gh = FakeGitHub(branches=[branch("issue/E1-1")])
     assert wake(gh, WANTED="[E1-1] Title of E1-1") == 1
     assert started(gh) == []
 
 
 def test_a_run_that_starts_after_someone_made_a_branch_stops():
-    gh = FakeGitHub(branches=[{"name": "issue/E1-1"}])
+    gh = FakeGitHub(branches=[branch("issue/E1-1")])
     assert loop.start(gh, "o/r", data(), "E1-1", "b" * 40) == {"task": ""}
 
 
 def test_a_denied_pull_request_is_fixed_although_its_branch_exists():
     gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED, "branches": [
-        {"name": "issue/E0-1"}]})
+        branch("issue/E0-1")]})
     assert loop.start(gh, "o/r", data(), "E0-1", "b" * 40)["task"] == "fix"
 
 

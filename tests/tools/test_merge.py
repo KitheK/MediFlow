@@ -30,20 +30,15 @@ def merged(number, base="main"):
 class FakeGitHub:
     repo, pause = "o/r", 0
 
-    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None,
-                 moved=()):
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None):
         self.pulls = {p["number"]: p for p in pulls}
         self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
         self.scope, self.stalled, self.judged = scope, stalled, judged
-        self.moved = moved
         self.sent = []
 
     def list(self, path):
         if path == "pulls?state=open":
             return [p for p in self.pulls.values() if p["state"] == "open"]
-        if found := re.fullmatch(r"pulls\?state=open&base=(.+)", path):
-            return [p for p in self.pulls.values()
-                    if p["state"] == "open" and p["base"]["ref"] == found.group(1)]
         branch = re.fullmatch(r"pulls\?state=all&head=o:(.+)", path).group(1)
         return [p for p in self.pulls.values() if p["head"]["ref"] == branch]
 
@@ -59,13 +54,7 @@ class FakeGitHub:
             if path.endswith(("/merge", "/merge-async")) and not self.stalled:
                 self.pulls[int(path.split("/")[1])] |= {
                     "state": "closed", "merged": True, "merged_at": "2026-12-27T02:00:00Z"}
-            if method == "PATCH":
-                self.pulls[int(path.split("/")[1])]["base"] = {"ref": payload["base"]}
             return {}
-        if path.startswith("git/ref/heads/"):
-            branch = path.removeprefix("git/ref/heads/")
-            sha = next(p["head"]["sha"] for p in self.pulls.values() if p["head"]["ref"] == branch)
-            return {"object": {"sha": "a" * 40 if branch in self.moved else sha}}
         if path == "commits/main":
             return {"sha": MAIN}
         if "ci.yml/runs" in path:
@@ -229,8 +218,7 @@ def test_a_draft_comes_out_when_the_part_before_it_is_merged():
     assert sent["commit_message"].endswith(CO_AUTHOR)
     assert gh.sent[1:] == [
         ("POST", "actions/workflows/ci.yml/dispatches", {"ref": "issue/E1-1-p5"}),
-        ("READY", 5, None), ("PATCH", "pulls/5", {"base": "main"}),
-        ("DELETE", "git/refs/heads/issue/E1-1-p4", None)]
+        ("READY", 5, None), ("PATCH", "pulls/5", {"base": "main"})]
 
 
 def test_a_merge_releases_the_next_part_in_the_same_run():
@@ -288,50 +276,11 @@ def test_a_change_outside_its_issue_is_not_merged(scope, merges):
     assert ("pulls/5/merge" in gh.paths()) is merges
 
 
-def deleted(gh):
-    return [path.removeprefix("git/refs/heads/") for method, path, _ in gh.sent if method == "DELETE"]
-
-
-def test_a_merged_branch_is_deleted_so_the_loop_can_build_the_next_part():
-    gh = FakeGitHub(pull(5), pull(6))
-    run(gh)
-    assert deleted(gh) == ["issue/E1-1-p5"]
-
-
-def test_a_branch_is_deleted_only_after_the_draft_on_it_points_at_main():
+def test_no_branch_is_ever_deleted():
     gh = FakeGitHub(pull(5), draft(6, 5))
     run(gh)
-    assert deleted(gh) == ["issue/E1-1-p5"]
-    assert gh.paths().index("pulls/6") < gh.paths().index("git/refs/heads/issue/E1-1-p5")
-
-
-def test_a_branch_that_a_waiting_draft_still_needs_is_deleted_when_that_draft_is_released():
-    waiting = draft(6, 5) | {"body": "After #5\nAfter #7\n"}
-    gh = FakeGitHub(pull(5), waiting, pull(7, labels=[{"name": "hold"}]))
-    run(gh)
-    assert deleted(gh) == []
-    gh.pulls[7] |= {"state": "closed", "merged_at": "2026-12-27T03:00:00Z"}
-    run(gh)
-    assert deleted(gh) == ["issue/E1-1-p5"]
-
-
-def test_a_branch_with_newer_work_is_kept():
-    gh = FakeGitHub(pull(5), moved=["issue/E1-1-p5"])
-    run(gh)
-    assert "pulls/5/merge" in gh.paths() and deleted(gh) == []
-
-
-def test_a_branch_that_cannot_be_deleted_stops_nothing(capsys):
-    gh = FakeGitHub(pull(5), merged(4), draft(6, 4), refuse=["git/refs"])
-    assert run(gh) == 0
-    assert ("READY", 6, None) in gh.sent and "issues/5/labels" not in gh.paths()
-    assert "issue/E1-1-p5 could not be deleted" in capsys.readouterr().out
-
-
-def test_nothing_is_deleted_when_a_merge_is_refused():
-    gh = FakeGitHub(pull(5), refuse=["pulls/5/merge"])
-    run(gh)
-    assert deleted(gh) == []
+    assert "pulls/5/merge" in gh.paths() and ("READY", 6, None) in gh.sent
+    assert not [path for method, path, _ in gh.sent if method == "DELETE"]
 
 
 def test_the_hold_label_exists():

@@ -97,8 +97,18 @@ def read_pulls(gh, repo: str) -> list[dict]:
     return out
 
 
+def closed_tips(gh) -> set[str]:
+    return {p["head"]["sha"] for p in gh.list("pulls?state=closed")
+            if (p["head"]["repo"] or {}).get("full_name") == gh.repo}
+
+
+def unfinished(gh) -> list[dict]:
+    done = closed_tips(gh)
+    return [b for b in gh.list("branches") if b["commit"]["sha"] not in done]
+
+
 def taken_by_people(gh, pulls: list[dict]) -> set[str]:
-    named = {m.group() for b in gh.list("branches") if (m := ID_IN_BRANCH.search(b["name"]))}
+    named = {m.group() for b in unfinished(gh) if (m := ID_IN_BRANCH.search(b["name"]))}
     return named - {p["issue"] for p in pulls}
 
 

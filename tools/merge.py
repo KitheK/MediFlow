@@ -82,20 +82,6 @@ def may_leave_draft(gh, pull: dict) -> bool:
     return bool(before) and all(p["merged_at"] and p["base"]["ref"] == "main" for p in before)
 
 
-def clean_up(gh, branch: str) -> None:
-    owner = gh.repo.split("/")[0]
-    try:
-        newest = gh.list(f"pulls?state=all&head={owner}:{branch}")[:1]
-        done = newest and newest[0]["merged_at"] and newest[0]["base"]["ref"] == "main"
-        if not done or gh.list(f"pulls?state=open&base={branch}"):
-            return
-        if gh.run("GET", f"git/ref/heads/{branch}")["object"]["sha"] == newest[0]["head"]["sha"]:
-            gh.run("DELETE", f"git/refs/heads/{branch}")
-            print(f"{branch} is deleted")
-    except SystemExit as error:
-        print(f"{branch} could not be deleted: {error}")
-
-
 def release(gh, pull: dict) -> None:
     number, branch = pull["number"], pull["head"]["ref"]
     try:
@@ -141,7 +127,7 @@ def merge(gh, pull: dict) -> None:
         raise SystemExit("GitHub accepted the merge of this stack but did not finish it in time.")
 
 
-def merge_one(gh, green: list[dict]) -> str | None:
+def merge_one(gh, green: list[dict]) -> int | None:
     for pull in green:
         number, sha = pull["number"], pull["head"]["sha"]
         verdict = review(gh, sha)
@@ -163,7 +149,7 @@ def merge_one(gh, green: list[dict]) -> str | None:
             continue
         print(f"#{number} is merged")
         start_tests(gh, "main")
-        return pull["head"]["ref"]
+        return number
     return None
 
 
@@ -176,7 +162,8 @@ def step(gh, env) -> int:
     drafts = [p for p in pulls if p["draft"]]
     green = [p for p in pulls if not p["draft"] and p["base"]["ref"] == "main"
              and tests(gh, p["head"]["sha"]) == "success"]
-    finished = {merge_one(gh, green)} if green and main_is_green(gh) else set()
+    if green and main_is_green(gh):
+        merge_one(gh, green)
     for pull in green:
         if review(gh, pull["head"]["sha"]) == "none":
             print(f"#{pull['number']} passed its tests, so its review starts")
@@ -184,10 +171,7 @@ def step(gh, env) -> int:
                    {"ref": "main", "inputs": {"pr": str(pull["number"])}})
     for pull in drafts:
         if may_leave_draft(gh, pull):
-            finished.add(pull["base"]["ref"])
             release(gh, pull)
-    for branch in sorted(finished - {None, "main"}):
-        clean_up(gh, branch)
     return 0
 
 

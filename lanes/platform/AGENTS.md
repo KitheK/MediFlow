@@ -47,7 +47,8 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it. Only the newest `ci` result counts: GitHub sometimes starts two runs for one push and cancels one, and the cancelled one reports a failure.
 - **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
 - **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
-- **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch named `issue/<ID>` with no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
+- **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch with the issue's ID and no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
+- **Branches are never deleted,** because Kithe wants to keep them. A branch counts as finished when its newest commit is the last one of a closed pull request in this repository, merged or not. If it got new work since, someone is on it.
 - **`build-now`** starts one issue even when the loop is off. So does running the workflow by hand with an issue's ID. The issue must still be ready, the tests on `main` must have passed, and the daily limit still counts.
 - **One run per lane.** A run stops if an older one is still working in its lane, because that one's pull request isn't open yet and wouldn't be counted. It also stops if `MAX_LANES` older runs are working. `build-now` doesn't share the queue of the other wakes, because GitHub keeps only the newest waiting run and could drop it.
 - **Waking.** The end of any review or CI run wakes the loop, which covers a denial and a merge. The timer every 30 minutes is a safety net, because GitHub may delay it.
@@ -56,7 +57,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - **Claude's token.** Commands need the network to install packages, so the token is kept from them instead. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` removes it from their environment and hides Claude's own process, so `/proc` doesn't show it either. Claude's reading tools may not open `/proc`. Work that contains the token is thrown away.
 - Rust and the test database are fetched before Claude starts, so a failed download costs no model time. The Python and web packages are installed by `make` when they are needed.
 - Claude runs as a program, not through its GitHub action. The action stops when a bot starts it, and the loop is always started by one.
-- **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. GitHub must delete merged branches, or the loop takes the old branch for someone's work.
+- **Large issues.** The publisher refuses work over the size limit. The builder then builds the first part and leaves `passes` false, so its pull request says `Part of` and the issue stays open. Once that part is merged, the loop takes the issue again and builds the next one. It goes on a new branch, such as `issue/E1-1-part2`.
 
 ## Automatic merging
 
@@ -80,7 +81,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ## What the loop may publish
 
-- **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the new branch is deleted, or the loop would take it for someone's work and skip the issue. A push or a delete goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
+- **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the branch stays and the issue gets `needs-you`, because the loop would take that branch for someone's work and skip the issue. A push goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 
