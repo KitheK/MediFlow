@@ -521,7 +521,7 @@
       "replaces": null,
       "status": "todo",
       "passes": false,
-      "notes": "",
+      "notes": "Left to build: traces. Export spans with OpenTelemetry only when OTEL_EXPORTER_OTLP_ENDPOINT is set, keep them to the method and the route pattern, and test that an exported span carries no name.",
       "router": [
         "platform"
       ],
