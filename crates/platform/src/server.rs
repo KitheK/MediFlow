@@ -1,17 +1,46 @@
-use std::net::SocketAddr;
+use std::{future::Future, net::SocketAddr};
 
 use anyhow::Context;
-use axum::Router;
+use axum::{Router, http::Request};
 use tokio::{net::TcpListener, signal};
+use tower_http::trace::TraceLayer;
+
+use crate::{
+    health,
+    limits::{Limits, limit},
+};
 
 pub async fn serve(listen: SocketAddr, router: Router) -> anyhow::Result<()> {
+    serve_with(listen, router, Limits::default()).await
+}
+
+pub async fn serve_with(listen: SocketAddr, router: Router, limits: Limits) -> anyhow::Result<()> {
     let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("could not listen on {listen}"))?;
     tracing::info!(%listen, "listening");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(asked_to_stop())
+    serve_until(listener, router, limits, asked_to_stop()).await
+}
+
+pub async fn serve_until(
+    listener: TcpListener,
+    router: Router,
+    limits: Limits,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> anyhow::Result<()> {
+    let app = limit(router.merge(health::live()), limits).layer(
+        TraceLayer::new_for_http().make_span_with(|request: &Request<_>| {
+            tracing::info_span!(
+                "request",
+                method = %request.method(),
+                path = request.uri().path(),
+            )
+        }),
+    );
+    axum::serve(listener, app)
+        .with_graceful_shutdown(stop)
         .await?;
+    tracing::info!("stopped");
     Ok(())
 }
 

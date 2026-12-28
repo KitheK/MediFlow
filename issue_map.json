@@ -514,8 +514,8 @@
         "A test proves names and record contents never reach the logs"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "platform"

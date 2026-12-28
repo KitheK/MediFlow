@@ -14,7 +14,7 @@ The code is split into crates, which are Rust's packages.
 
 | Crate | Purpose | State |
 | --- | --- | --- |
-| `platform` | Settings, logs, database, events, starting and stopping | Works |
+| `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
 | `cache` | Short-lived answers and request limits in Redis | A stand-in that doesn't use Redis yet. It reads the database every time and refuses every request it is asked to allow |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | A stand-in. It refuses every code and can't make one |
@@ -83,6 +83,17 @@ didn't answer.
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
 | `REDIS_URL` | Optional, and not used yet |
 | `LISTEN` | Address and port. Without it, port 8080. It is the only setting `gateway` reads |
+| `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
+| `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
+| `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+
+**Limits, stopping and checks.** Every service wraps its addresses in the same rules:
+
+- A request with a body over the size limit is refused with 413, and one that takes longer than the time limit with 408. Neither reaches the handler's answer, and both are refused cleanly.
+- When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
+- `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
+- Errors use `ApiError`: 400, 404, 409 or 500 with a body such as `{"error":"conflict"}`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
+- Logs are JSON, one line per request with its method, address without the part after `?`, status and time. A name, a body, a header or a query never appears in them. A test sends a made-up patient through a failing request and checks that none of it was written.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:

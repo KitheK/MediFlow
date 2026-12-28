@@ -1,8 +1,10 @@
-use std::{env, net::SocketAddr};
+use std::{env, net::SocketAddr, str::FromStr, time::Duration};
 
 use anyhow::{Context, bail};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use ed25519_dalek::VerifyingKey;
+
+use crate::Limits;
 
 const REGIONS: [&str; 3] = ["north", "south", "national"];
 
@@ -12,6 +14,8 @@ pub struct Settings {
     pub database_url: String,
     pub redis_url: Option<String>,
     pub pass_key: VerifyingKey,
+    pub db_connections: u32,
+    pub limits: Limits,
 }
 
 impl Settings {
@@ -20,6 +24,7 @@ impl Settings {
     }
 
     fn read(get: impl Fn(&str) -> Option<String>) -> anyhow::Result<Settings> {
+        let defaults = Limits::default();
         let needed = |name| get(name).with_context(|| format!("{name} is not set"));
         Ok(Settings {
             listen: address(get("LISTEN"))?,
@@ -28,6 +33,19 @@ impl Settings {
             redis_url: get("REDIS_URL"),
             pass_key: public_key(&needed("PASS_PUBLIC_KEY")?)
                 .context("PASS_PUBLIC_KEY is not a base64 Ed25519 public key")?,
+            db_connections: number(get("DB_CONNECTIONS"), "DB_CONNECTIONS", 10)?,
+            limits: Limits {
+                max_body_bytes: number(
+                    get("MAX_BODY_BYTES"),
+                    "MAX_BODY_BYTES",
+                    defaults.max_body_bytes,
+                )?,
+                request_timeout: Duration::from_secs(number(
+                    get("REQUEST_TIMEOUT_SECONDS"),
+                    "REQUEST_TIMEOUT_SECONDS",
+                    defaults.request_timeout.as_secs(),
+                )?),
+            },
         })
     }
 }
@@ -46,6 +64,20 @@ fn address(value: Option<String>) -> anyhow::Result<SocketAddr> {
         .unwrap_or("0.0.0.0:8080")
         .parse()
         .context("LISTEN is not an address and port")
+}
+
+fn number<T: FromStr + PartialOrd + Default>(
+    value: Option<String>,
+    name: &str,
+    default: T,
+) -> anyhow::Result<T> {
+    match value {
+        None => Ok(default),
+        Some(text) => match text.parse::<T>() {
+            Ok(number) if number > T::default() => Ok(number),
+            _ => bail!("{name} is not a positive whole number"),
+        },
+    }
 }
 
 fn region(value: &str) -> anyhow::Result<&'static str> {
@@ -86,6 +118,23 @@ mod tests {
         assert_eq!(settings.region, "north");
         assert_eq!(settings.listen.port(), 8080);
         assert!(settings.redis_url.is_none());
+        assert_eq!(settings.limits, Limits::default());
+        assert_eq!(settings.db_connections, 10);
+    }
+
+    #[test]
+    fn limits_can_be_changed_but_not_to_nothing() {
+        let settings = read("MAX_BODY_BYTES", Some("2048")).unwrap();
+        assert_eq!(settings.limits.max_body_bytes, 2048);
+        for name in [
+            "MAX_BODY_BYTES",
+            "REQUEST_TIMEOUT_SECONDS",
+            "DB_CONNECTIONS",
+        ] {
+            for value in ["0", "-1", "lots"] {
+                assert!(read(name, Some(value)).is_err());
+            }
+        }
     }
 
     #[test]
