@@ -262,7 +262,6 @@ async def get_patient_admissions(
         )
     
     admissions = db.query(Admission).filter(
-        Admission.patient_id == patient_id,
         Admission.is_deleted == 0
     ).order_by(Admission.admission_date.desc()).all()
     
