@@ -718,7 +718,7 @@ Freeze the polished app as the reference. Save requests and expected answers for
 
 - **Needs first:** E0-4, E0-5, E0-6, E0-7, E0-8
 - **Labels:** size:M, whole-area
-- **Files:** `backend/**`, `legacy/python-api/**`, `tests/parity/cases/**`, `make/server.mk`, `tests/tools/test_make.py`, `README.md`
+- **Files:** `backend/**`, `legacy/python-api/**`, `tests/parity/cases/**`, `make/server.mk`, `README.md`
 
 **Done when**
 
