@@ -155,6 +155,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - What the modules do. The issue that builds each one is in the table above.
+- Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
 - Sign-in and the rules for who may do what (E2-2, E2-3).
