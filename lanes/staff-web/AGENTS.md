@@ -26,6 +26,7 @@ The shared look, every staff page, and the web app that runs today.
 - `border` marks a control's edge and `line` a divider. Neither is for text.
 - `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
 - `ui/icons` is the one icon table, taken from the approved icons page. Icons come from `lucide-react` only, named by meaning, and a test fails if two meanings share a picture. An icon with a `label` is an image with a spoken name. Without one it is hidden, so use that only beside a word.
+- `ui/data` sorts only in the table, on a column's `sortValue`, and shows the sort in `aria-sort` and in a polite status message. A status is an icon plus its word, and each kind has its own icon. Its colours must be pairs from `textPairs`, and a test checks the contrast.
 - `apps/web/public` holds the app mark drawn as PNG and ICO files, because `index.html` and the manifest name them. A test fails if a named file is missing.
 - The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
 - `ui/forms` styles its parts with one `forms.css` that uses the token variables, because inline styles can't show a focus outline. A test reads that file to check the 44 pixel height and the outline, since the test browser applies no styles.

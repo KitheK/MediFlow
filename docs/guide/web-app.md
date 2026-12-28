@@ -44,14 +44,18 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
+- **Tables, status labels, headings and empty states:** `ui/data` holds `DataTable`, `StatusLabel`, `Heading` and
+  `EmptyState`. A table has a caption, column headers, and one column that heads each row, so a screen reader reads
+  each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
+  with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
+  the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
+  alone, and its colours pass the contrast test. Pages don't use them yet.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
   for tests. No page uses them yet.
-- **Other shared packages:** the rest of `ui` (tables) is a place for parts that the staff and patient apps will
-  share. It is connected but still empty.
 
 ## Where the code is
 
@@ -63,6 +67,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
 | [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
+| [packages/ui/src/data](../../packages/ui/src/data/) | Tables, status labels, headings and the empty state |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
