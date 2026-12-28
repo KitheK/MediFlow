@@ -19,6 +19,9 @@ const COUNT_REQUEST: &str = "local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
 return n";
 
+const KEEP_IF_UNCHANGED: &str = "if (redis.call('GET', KEYS[2]) or '') == ARGV[1] then
+redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end";
+
 pub enum Key {
     Departments(Uuid),
     Dashboard(Uuid),
@@ -38,6 +41,10 @@ impl Key {
             Key::Dashboard(_) => DASHBOARD_SECONDS,
         }
     }
+}
+
+fn last_change(name: &str) -> String {
+    format!("{name}:changed")
 }
 
 struct Link {
@@ -147,9 +154,18 @@ impl Cache {
     }
 
     async fn try_delete(&self, link: &Link, name: &str) -> bool {
-        let deleted: Option<i64> = self
+        let deleted: Option<(i64,)> = self
             .ask(true, async |mut c| {
-                redis::cmd("DEL").arg(name).query_async(&mut c).await
+                redis::pipe()
+                    .atomic()
+                    .cmd("SET")
+                    .arg(last_change(name))
+                    .arg(Uuid::now_v7().to_string())
+                    .ignore()
+                    .cmd("DEL")
+                    .arg(name)
+                    .query_async(&mut c)
+                    .await
             })
             .await;
         if deleted.is_some() {
@@ -182,29 +198,34 @@ impl Cache {
         if self.owes_delete(&name) && !self.delete(&name).await {
             return load.await;
         }
-        let kept: Option<Option<String>> = self
+        let kept: Option<(Option<String>, Option<String>)> = self
             .ask(false, async |mut c| {
-                redis::cmd("GET").arg(&name).query_async(&mut c).await
+                redis::cmd("MGET")
+                    .arg(&name)
+                    .arg(last_change(&name))
+                    .query_async(&mut c)
+                    .await
             })
             .await;
-        if let Some(Some(text)) = &kept
+        if let Some((Some(text), _)) = &kept
             && let Ok(value) = serde_json::from_str(text)
         {
             return Ok(value);
         }
         let value = load.await?;
-        if kept.is_some()
+        if let Some((_, change)) = kept
             && let Ok(text) = serde_json::to_string(&value)
         {
             let seconds = key.seconds();
             let _: Option<()> = self
                 .ask(false, async |mut c| {
-                    redis::cmd("SET")
-                        .arg(&name)
+                    Script::new(KEEP_IF_UNCHANGED)
+                        .key(&name)
+                        .key(last_change(&name))
+                        .arg(change.unwrap_or_default())
                         .arg(text)
-                        .arg("EX")
                         .arg(seconds)
-                        .query_async(&mut c)
+                        .invoke_async(&mut c)
                         .await
                 })
                 .await;
