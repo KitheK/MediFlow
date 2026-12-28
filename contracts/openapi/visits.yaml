@@ -70,7 +70,6 @@ paths:
         roles:
           - nurse
           - doctor
-          - manager
           - admin
       requestBody:
         required: true
@@ -80,12 +79,14 @@ paths:
               type: object
               required:
                 - version
+                - how_to_prepare
               additionalProperties: false
               properties:
                 version:
                   $ref: ../common.yaml#/components/schemas/Version
                 how_to_prepare:
                   type: string
+                  minLength: 1
                   maxLength: 300
       responses:
         '200':
@@ -117,7 +118,6 @@ paths:
         roles:
           - nurse
           - doctor
-          - manager
           - admin
       requestBody:
         required: true

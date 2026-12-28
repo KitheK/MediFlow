@@ -131,7 +131,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
-- The other contracts. Each area writes its own first.
+- The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
