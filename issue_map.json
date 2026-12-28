@@ -164,6 +164,7 @@
         "backend/requirements.txt",
         "backend/requirements-dev.txt",
         "backend/tests/conftest.py",
+        "backend/tests/test_upgrade_database.py",
         "make/server.mk"
       ],
       "what": "Add the missing PostgreSQL driver and gunicorn, and make the server tests run on both databases.",
@@ -237,7 +238,8 @@
         "backend/app/schemas/patient.py",
         "backend/app/models/patient.py",
         "backend/app/migrations/versions/0003_patient_version.py",
-        "backend/tests/test_patient_identity.py"
+        "backend/tests/test_patient_identity.py",
+        "backend/tests/test_admissions.py"
       ],
       "what": "Warn on the same name and birth date, refuse a birth date in the future, and add a version number so an outdated save is refused. Add a search that sends the name in the request body.",
       "acceptance": [
@@ -2170,8 +2172,8 @@
         "The browser tab shows the app mark, with no missing files"
       ],
       "replaces": 6,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #6.",
       "router": [
         "ui-icons"

@@ -107,6 +107,8 @@ The check refuses a contract that breaks one of these:
   and 403. FHIR addresses may answer in `application/fhir+json` instead.
 - **Privacy:** no name, birth date, phone number, email or free search in the address. Send them in the
   body of a `POST`.
+- **Purpose:** no operation name or address about doses, alerts, advice or recommendations. MediFlow
+  offers none of them. A medicine's dose may still be a field in a record.
 - **Examples:** every answer with a body has at least one example under `examples`, and it must fit its
   shape, with no field the shape doesn't list. The fake server has nothing else to send. Use made-up
   people only.

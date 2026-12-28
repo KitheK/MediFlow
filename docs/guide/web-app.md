@@ -31,8 +31,13 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
+- **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
+  `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
+  beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
+- **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
+  home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
-  share. They are connected but still empty.
+  share. `api-client` is still empty.
 
 ## Where the code is
 
