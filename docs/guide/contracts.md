@@ -88,7 +88,9 @@ come, as later parts of the same issue.
 [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
 of a hospital:
 
-- departments: list and add. The bed counts are worked out from the beds and can't be typed in
+- departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
+  `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
+  the counts out from them comes later
 - staff: list, add and change. Anyone on staff may list them, and the list has no salaries
 - `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
   changing a staff member answers with the same salary shape, so only managers and admins ever receive one

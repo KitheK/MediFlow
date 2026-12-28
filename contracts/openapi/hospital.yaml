@@ -226,8 +226,8 @@ components:
         hospital_id: '019b5a00-0000-7000-8000-000000000001'
         name: Cardiology
         department_type: cardiology
-        total_beds: 20
-        available_beds: 6
+        total_beds: 0
+        available_beds: 0
     Ex2:
       value:
         items:
@@ -356,6 +356,7 @@ components:
           $ref: ../common.yaml#/components/schemas/Id
         employee_code:
           type: string
+          minLength: 1
           maxLength: 50
         first_name:
           type: string
