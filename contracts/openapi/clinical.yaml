@@ -55,6 +55,7 @@ paths:
                         request_id: null
                         value: null
                         unit: null
+                        normal_range: null
                         created_at: '2026-12-26T09:45:00Z'
                         changed_at: '2026-12-26T09:45:00Z'
                     next: null
@@ -102,6 +103,28 @@ paths:
       - $ref: '#/components/parameters/PatientId'
       - $ref: '#/components/parameters/Kind'
       - $ref: '#/components/parameters/EntryId'
+    get:
+      operationId: get_clinical_entry
+      summary: Read one clinical entry
+      description: Read it before a change, to get the current `version`.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalEntry'
+              examples:
+                found:
+                  $ref: '#/components/examples/ResolvedCondition'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
     patch:
       operationId: change_clinical_entry
       summary: Correct, resolve or withdraw a clinical entry
@@ -176,8 +199,8 @@ components:
       required: [system, value]
       additionalProperties: false
       description: >-
-        A code from the small sample list kept in the repository. The full SNOMED CT files are licensed and never
-        stored here.
+        A code from the small sample list that E3-5 keeps under `crates/findings`. The full SNOMED CT files are
+        licensed and never stored here.
       properties:
         system:
           type: string
@@ -200,6 +223,9 @@ components:
           maxLength: 100
     ClinicalFields:
       type: object
+      description: >-
+        One field set serves every kind. The server answers 422 for a field that does not suit the kind, such as a
+        dose on an allergy.
       properties:
         severity:
           type: [string, 'null']
@@ -225,7 +251,12 @@ components:
         unit:
           type: [string, 'null']
           maxLength: 20
+        normal_range:
+          type: [string, 'null']
+          maxLength: 50
+          description: For a test result, the range the laboratory calls normal, such as `4.0-10.0`.
     NewClinicalEntry:
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/ClinicalFields'
         - type: object
@@ -247,6 +278,7 @@ components:
             status:
               $ref: '#/components/schemas/Status'
     ClinicalEntryChange:
+      unevaluatedProperties: false
       allOf:
         - $ref: '#/components/schemas/ClinicalFields'
         - type: object
@@ -330,6 +362,7 @@ components:
         request_id: null
         value: null
         unit: null
+        normal_range: null
         created_at: '2026-12-26T09:45:00Z'
         changed_at: '2026-12-26T09:45:00Z'
     ResolvedCondition:
@@ -354,5 +387,6 @@ components:
         request_id: null
         value: null
         unit: null
+        normal_range: null
         created_at: '2026-12-26T09:50:00Z'
         changed_at: '2026-12-27T10:00:00Z'

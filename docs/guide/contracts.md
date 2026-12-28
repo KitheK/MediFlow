@@ -86,17 +86,18 @@ come, as later parts of the same issue.
 ### The clinical contract
 
 [contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) covers allergies, medicines, safety notes,
-conditions, procedures, vaccinations, requested tests and test results. One set of three operations serves all eight
+conditions, procedures, vaccinations, requested tests and test results. One set of four operations serves all eight
 kinds, named in the address:
 
 - list the entries of one kind for a patient, newest first
+- read one entry, to get its current `version` before a change
 - add an entry
 - change an entry. Entries are never deleted. A wrong one is set to `entered_in_error` and still shows in the list
 
 Every entry has a code, a plain name, the date it is about, the staff account that wrote it, and a source (staff,
 patient, laboratory, import or other). The code, author and source can't be changed afterwards. The server sets the
 author, so a caller can't claim to be someone else. A medicine may carry a dose written by the prescriber, which
-MediFlow only keeps and never checks. Only nurses, doctors and admins may use these operations. No server answers
+MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. No server answers
 them yet.
 
 ## Where the code is
