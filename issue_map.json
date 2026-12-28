@@ -141,9 +141,9 @@
         "LOOP_ENABLED=false stops new runs, and true starts them"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
-      "notes": "",
+      "status": "done",
+      "passes": true,
+      "notes": "Recorded on 2026-12-28 with Kithe's yes. E0-8 went through #146 and #149 with Cursor as the only approval. The switch was tried off, on and off again: off starts nothing, and on woke the loop, which had nothing ready to start. So its first start of an issue by itself is still to be seen. The rule for main was read back from GitHub: it needs ci and cursor-review and nobody may bypass it. No merge was tried with the builder app's key.",
       "router": [],
       "priority": 99
     },
