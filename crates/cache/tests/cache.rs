@@ -323,3 +323,25 @@ async fn a_change_missed_by_redis_reaches_the_other_copy_soon_after() {
         2
     );
 }
+
+#[tokio::test]
+async fn a_list_loaded_before_a_change_is_not_kept_after_it() {
+    let (_container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let before = cache
+        .get_or(Key::Departments(hospital), async {
+            cache.forget(Key::Departments(hospital)).await;
+            Ok("before the change".to_owned())
+        })
+        .await
+        .unwrap();
+    assert_eq!(before, "before the change");
+    let after = cache
+        .get_or(Key::Departments(hospital), async {
+            Ok("after the change".to_owned())
+        })
+        .await
+        .unwrap();
+    assert_eq!(after, "after the change");
+}
