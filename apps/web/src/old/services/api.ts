@@ -96,8 +96,10 @@ export const doctorsApi = {
 };
 
 export const patientsApi = {
-  getPatients: async (params?: { skip?: number; limit?: number; search?: string }) => {
-    const response = await api.get('/api/patients/', { params });
+  getPatients: async ({ search, ...params }: { skip?: number; limit?: number; search?: string } = {}) => {
+    const response = search
+      ? await api.post('/api/patients/search', { name: search }, { params })
+      : await api.get('/api/patients/', { params });
     return response.data;
   },
 

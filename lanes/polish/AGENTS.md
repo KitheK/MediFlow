@@ -69,6 +69,15 @@ The Rust version must match these rules.
 - A refusal rolls back before it answers. Otherwise the lock could freeze the next request.
 - The occupancy trend ends yesterday, so compare its last day with the bed figures only when nothing changed today. It also counts stays without a bed, which the bed figures can't.
 
+## Patient identity
+
+The Rust version must match these rules.
+
+- Two patients with the same name and birth date (trimmed, ignoring case, not deleted) are refused with 409 until the form is sent again with `confirm_duplicate`. The refusal names no one, because the same name may belong to someone the caller may not see. It is a warning and not a ban, because two real people can share both.
+- A birth date uses the same "today" as admissions (UTC+14).
+- `version` starts at 1 and rises by one on each save. A save must send the version it read, and a different one returns 409 with nothing changed. The patient row is locked first, so two saves at once can't both win.
+- Search is a `POST` with the name in the body. A name in a web address reaches the access log, so the `search` parameter was removed from the list.
+
 ## The builder app and merging
 
 - E0-3 no longer says that the builder app can't merge at all. It needs write access to push its branches, and that access may let it merge. The rule for `main` is what protects it: both checks must pass, and nobody may bypass it.
