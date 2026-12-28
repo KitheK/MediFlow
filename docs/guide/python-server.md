@@ -44,9 +44,8 @@ stateDiagram-v2
 - Every patient has a `version`. A save (`PUT`) must send the version it read. An outdated one returns 409 and
   changes nothing; a good one raises the version by one.
 - `POST /api/patients/search` finds patients by name or patient number, sent in the body. `GET /api/patients/` refuses
-  a `search` address parameter with 400, because web addresses end up in the server log. The old staff web page
-  (`apps/web/src/old`) still sends that parameter, so its search shows an error until the staff-web lane moves it
-  to the new endpoint.
+  a `search` address parameter with 400, because web addresses end up in the server log. The patients page in
+  the web app searches the new way.
 
 **Starting safely.** The server won't start with a known or short secret key once others can reach it, or with a
 database that needs upgrading. The upgrade copies a SQLite file first.
