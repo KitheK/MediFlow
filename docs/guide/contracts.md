@@ -78,12 +78,16 @@ staff. The two operations that use a code are public, give one answer for every 
   sends `confirm_duplicate`
 - search, which is a `POST` so that names and birth dates travel in the body and never in an address
 - opening one patient
-- the first three are open only to nurses, doctors and admins, as in the Python app
+- changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody
+  saved first. An archived patient answers 409 `patient_archived`
+- archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
+  brings an archived patient back yet
+- the change history, which names the fields that changed and who did it, never the old or new values
+- the operations above are open to nurses, doctors and admins. In the Python app, only an admin may delete a patient
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
-come, as later parts of the same issue.
+Contacts and the patient's own `/my` addresses are still to come, as later parts of the same issue.
 
 ### The visits contract
 
