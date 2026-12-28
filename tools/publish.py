@@ -75,15 +75,15 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
     bundle = str((folder / "work.bundle").resolve())
     git(repo, "fetch", "--quiet", "--no-tags", bundle, "+packed:refs/loop/work")
     main = "origin/main"
-    if git(repo, "merge-base", parent, "refs/loop/work").strip() != parent:
+    base = git(repo, "merge-base", main, "refs/loop/work").strip()
+    took_main = task != "build" and base != git(repo, "merge-base", main, parent).strip()
+    if not took_main and git(repo, "merge-base", parent, "refs/loop/work").strip() != parent:
         print("::error::not published: the work was not built on the commit it was given")
         return 1
-    parents = [parent]
-    if task == "merge":
-        parents.append(git(repo, "merge-base", main, "refs/loop/work").strip())
-        if parents[1] == git(repo, "merge-base", main, parent).strip():
-            print("::error::not published: main was not brought in")
-            return 1
+    if task == "merge" and not took_main:
+        print("::error::not published: main was not brought in")
+        return 1
+    parents = [parent, base] if took_main else [parent]
     message = (f"{SUBJECTS[task].format(**issue)}\n\n"
                f"Co-Authored-By: Claude <noreply@anthropic.com>\nCo-authored-by: {CO_AUTHOR}\n")
     tree = git(repo, "rev-parse", "refs/loop/work^{tree}").strip()

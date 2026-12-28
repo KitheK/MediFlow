@@ -246,6 +246,28 @@ def test_a_repaired_conflict_keeps_both_parents(work):
         first, work.git("rev-parse", "main")]
 
 
+@pytest.mark.parametrize("how", ["merge", "rebase"])
+def test_a_fix_may_bring_in_main_and_still_adds_to_the_pull_request(work, how):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.write("app/E0-2/other.py", "y = 1\n")
+    work.commit("Something else")
+    work.git("push", "-q", "origin", "main")
+    work.git("fetch", "-q", "origin")
+    work.git("checkout", "-q", "--detach", first)
+    work.git(how, "-q", "main")
+    work.write("app/E0-1/new.py", "x = 2\n")
+    pack(work)
+    assert send(work, "fix", first)[1] == 0
+    fixed = remote(work)[0]
+    assert work.git("log", "-1", "--format=%P", fixed).split() == [
+        first, work.git("rev-parse", "main")]
+    assert work.git("show", f"{fixed}:app/E0-1/new.py") == "x = 2"
+    assert work.git("show", f"{fixed}:app/E0-2/other.py") == "y = 1"
+
+
 def test_a_fix_that_left_the_pull_request_s_branch_is_refused(work):
     work.write("app/E0-1/old.py", "x = 1\n")
     pack(work)
