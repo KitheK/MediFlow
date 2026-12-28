@@ -183,7 +183,8 @@ When that issue has been merged, set `LOOP_ENABLED` to `true`.
 `needs-you` means three denials, two failed runs in a row, or a question. Read the comment or the run
 log. If the answer changes the issue, change it in `issue_map.json`, because the builder doesn't read
 comments. Then remove the label and the loop picks it up again. After three denials, finish the pull
-request yourself or close it, which starts the issue afresh on a new branch.
+request yourself or close it, which starts the issue afresh on a new branch. To stop an issue for good, give
+it `needs-you` as well.
 
 To stop everything, set `LOOP_ENABLED` to `false`. Runs that have started will finish. Cancel them
 under **Actions** if they shouldn't.
