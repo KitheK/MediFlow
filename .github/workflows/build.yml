@@ -158,6 +158,54 @@ jobs:
           CLAUDE_VERSION: 2.1.352
         run: npm install --global "@anthropic-ai/claude-code@$CLAUDE_VERSION"
 
+      - name: Get what the builder's shell needs
+        run: |
+          set -euo pipefail
+          sudo apt-get update --quiet=2
+          sudo apt-get install --yes --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      - name: Check the builder's shell
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN is not set. See docs/github-setup.md"
+            exit 1
+          fi
+          if [[ "$CLAUDE_CODE_OAUTH_TOKEN" =~ [[:space:]] ]]; then
+            echo "::error::CLAUDE_CODE_OAUTH_TOKEN has a space or line break. See docs/github-setup.md"
+            exit 1
+          fi
+          cat > .loop/check-shell.sh <<'SH'
+          {
+            echo shell
+            if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then echo token; fi
+            if docker info > /dev/null 2>&1; then echo docker; fi
+            if curl -fsS --max-time 20 https://pypi.org/simple/pip/ > /dev/null; then echo network; fi
+          } > .loop/shell.txt
+          SH
+          timeout 5m claude -p "Run this command once and do nothing else: bash .loop/check-shell.sh" \
+            --model haiku --setting-sources user --allowedTools "Bash(bash .loop/check-shell.sh)" \
+            --disallowedTools "WebFetch,WebSearch,Read(//proc/**)"
+          cat .loop/shell.txt || true
+          if ! grep -qx shell .loop/shell.txt; then
+            echo "::error::The builder's shell did not start, so it could not run any test."
+            exit 1
+          fi
+          if grep -qx token .loop/shell.txt; then
+            echo "::error::The builder's commands can read the Claude token."
+            exit 1
+          fi
+          for need in docker network; do
+            grep -qx "$need" .loop/shell.txt || echo "::warning::The builder's shell has no $need."
+          done
+
       - name: Work
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -166,10 +214,6 @@ jobs:
           MODEL: ${{ vars.CLAUDE_MODEL }}
         run: |
           set -euo pipefail
-          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            echo "::error::CLAUDE_CODE_OAUTH_TOKEN is not set. See docs/github-setup.md"
-            exit 1
-          fi
           model=()
           if [ -n "$MODEL" ]; then model=(--model "$MODEL"); fi
           { cat "$RUNNER_TEMP/prompt.md"; echo "The issue is $ISSUE and the task is: $TASK."; } |

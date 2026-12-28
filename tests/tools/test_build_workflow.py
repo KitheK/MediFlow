@@ -45,10 +45,29 @@ def test_what_the_builder_needs_is_installed_before_claude_starts():
         assert agent.index("git switch") < agent.index(command) < agent.index("claude -p")
 
 
+def test_the_builder_stops_before_the_work_if_its_shell_does_not_start():
+    agent = job("agent")
+    packages = agent.index("apt-get install --yes --no-install-recommends bubblewrap socat")
+    allowed = agent.index("sysctl --write kernel.apparmor_restrict_unprivileged_userns=0")
+    check = agent.index("- name: Check the builder's shell")
+    assert max(packages, allowed) < check < agent.index("- name: Work")
+    step = agent[check:agent.index("- name: Work")]
+    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in step
+    assert '--allowedTools "Bash(bash .loop/check-shell.sh)"' in step
+    assert "grep -qx shell .loop/shell.txt" in step and "grep -qx token .loop/shell.txt" in step
+
+
 def test_nothing_claude_runs_or_reads_can_see_its_token():
     agent = job("agent")
-    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in agent
-    assert re.search(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
+    assert agent.count('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"') == agent.count("claude -p")
+    hidden = re.findall(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
+    assert len(hidden) == agent.count("claude -p") == 2
+
+
+def test_a_missing_or_broken_token_is_named_before_claude_starts():
+    agent = job("agent")
+    for message in ("CLAUDE_CODE_OAUTH_TOKEN is not set", "CLAUDE_CODE_OAUTH_TOKEN has a space or line break"):
+        assert agent.index(message) < agent.index("claude -p")
 
 
 def test_the_job_that_pushes_runs_no_ai():

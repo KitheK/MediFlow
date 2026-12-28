@@ -33,6 +33,9 @@ large issue goes on a new one, such as `issue/E1-1-part2`. A fresh start after a
 merging is numbered the same way. A branch without a pull request, or with newer work than
 its closed one, means someone is working on that issue, so the loop leaves it alone.
 
+**An issue closes** when the pull request that finishes it is merged. If a fix is what finishes it, the pull request
+changes from "Part of" to "Closes" by itself.
+
 **What keeps it safe**
 
 - The rules that judge a pull request come from `main`, so a pull request can't change how it is judged.
@@ -78,4 +81,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written, but it is off and hasn't been tried yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
+- Building issues without a person is off, and its trial isn't finished. The first run opened #146, but its shell didn't
+  start, so it couldn't run any test. Now a run checks its shell first and stops if that fails. It also gets Rust and
+  the test database before Claude starts, so a failed download costs no model time.
