@@ -1,17 +1,21 @@
 $schema: https://json-schema.org/draft/2020-12/schema
 title: MediFlow events
 description: >-
-  Every event carries IDs and a version, and nothing else. A name, a birth date or a medical detail is never sent.
+  The data of an event holds IDs and, for some kinds, a version. A name, a birth date or a medical detail is never sent.
   Whoever needs one asks the region that holds it, and only mpi may ask for names and birth dates. An event of a
   kind that is not listed is refused.
 oneOf:
   - $ref: '#/$defs/PatientCreated'
   - $ref: '#/$defs/PatientChanged'
   - $ref: '#/$defs/PatientArchived'
+  - $ref: '#/$defs/AppointmentRequested'
   - $ref: '#/$defs/AppointmentBooked'
   - $ref: '#/$defs/AppointmentMoved'
+  - $ref: '#/$defs/AppointmentArrived'
+  - $ref: '#/$defs/AppointmentCompleted'
   - $ref: '#/$defs/AppointmentCancelled'
   - $ref: '#/$defs/StayAdmitted'
+  - $ref: '#/$defs/StayMoved'
   - $ref: '#/$defs/StayDischarged'
   - $ref: '#/$defs/RecordViewed'
   - $ref: '#/$defs/RecordChanged'
@@ -49,6 +53,10 @@ $defs:
     allOf:
       - $ref: '#/$defs/Envelope'
       - properties: {kind: {const: patient.archived}, data: {type: object, required: [patient_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentRequested:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.requested}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
   AppointmentBooked:
     allOf:
       - $ref: '#/$defs/Envelope'
@@ -57,6 +65,14 @@ $defs:
     allOf:
       - $ref: '#/$defs/Envelope'
       - properties: {kind: {const: appointment.moved}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentArrived:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.arrived}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentCompleted:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.completed}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
   AppointmentCancelled:
     allOf:
       - $ref: '#/$defs/Envelope'
@@ -65,6 +81,10 @@ $defs:
     allOf:
       - $ref: '#/$defs/Envelope'
       - properties: {kind: {const: stay.admitted}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  StayMoved:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: stay.moved}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
   StayDischarged:
     allOf:
       - $ref: '#/$defs/Envelope'

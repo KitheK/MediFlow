@@ -433,7 +433,7 @@ The loop can’t start until you have done these, in GitHub’s settings for Med
 - [ ] **Add a second rule for `main`:** “Restrict updates”. Let only the repository admin bypass it, and choose “For pull requests only”. This is what keeps merging in your hands.
 - [ ] **Start E0-8 by hand** and take it from label to merge, with Cursor as its only approval. Then set `LOOP_ENABLED=true`.
 
-You also approve the seven contract files (E2-1, E3-1, E3-2, E4-1, E5-1, E6-1 and E7-1). A mistake there spreads to every lane, so give them the most time.
+The seven contract files (E2-1, E3-1, E3-2, E4-1, E5-1, E6-1 and E7-1) no longer wait for your approval. On 2026-12-28 you chose to let them be built and merged before you read them. A merged contract is therefore not one you have approved. A mistake there spreads to every lane, so give them the most time in the guide. A change you ask for becomes its own pull request.
 
 ## Rules for every agent
 
@@ -947,7 +947,7 @@ People, roles, hospitals, patient accounts and sign-in codes, with a page on how
 
 - [ ] `make contracts-check`
 - [ ] The roles match the approved table: patient, nurse, doctor, manager, analyst, viewer, admin
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 
 ### E2-2 Set up sign-in, including passkeys by QR code
 
@@ -1047,7 +1047,7 @@ Patients, contacts, search and change history.
 
 - [ ] `make contracts-check`
 - [ ] Search sends names in the body, never in the address
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 - [ ] One internal operation returns the fields used for matching, and only mpi may call it
 
 ### E3-2 Write the clinical contract
@@ -1062,7 +1062,7 @@ Allergies, medicines, safety notes, conditions, procedures, vaccinations, reques
 
 - [ ] `make contracts-check`
 - [ ] Each entry has a code, a plain name, a date, an author and a source
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 
 ### E3-3 Store patients in Rust
 
@@ -1137,7 +1137,7 @@ Hospitals, departments, staff, equipment, beds, admissions, discharges and outco
 
 - [ ] `make contracts-check`
 - [ ] Salaries appear only in the manager and admin shapes
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 
 ### E4-2 Store departments, staff and equipment
 
@@ -1196,7 +1196,7 @@ Appointments, proposed treatments, answers and the waiting list.
 
 - [ ] `make contracts-check`
 - [ ] Each appointment names a procedure type, which decides what its Care Pass shows
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 - [ ] An appointment can be marked arrived, and carries a line on how to prepare
 
 ### E5-2 Store appointments
@@ -1264,7 +1264,7 @@ The three QR codes, the scan, the receipt, and how each could be misused.
 
 - [ ] `make contracts-check`
 - [ ] Each misuse names the rule that stops it
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 - [ ] It says when staff may open a record without a scan, and what the patient sees when they do
 
 ### E6-2 Make and check the changing code
@@ -1381,7 +1381,7 @@ History, reports, patient matching, FHIR and the events between services.
 
 - [ ] `make contracts-check`
 - [ ] No event carries a name or a medical detail, only IDs
-- [ ] Kithe has approved it
+- [ ] docs/guide/contracts.md explains it for Kithe, who reads it after the merge
 
 ### E7-2 Keep a history of who saw and changed what
 

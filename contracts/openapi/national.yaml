@@ -9,7 +9,7 @@ paths:
       summary: List the recent changes and views of one record
       description: Entries name the fields that were touched, never their values.
       x-callers:
-        roles: [nurse, doctor, manager, admin]
+        roles: [nurse, doctor, admin]
       parameters:
         - name: record_id
           in: path
@@ -55,6 +55,8 @@ paths:
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
           $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
   /my/history:
     get:
       operationId: list_my_history
@@ -222,7 +224,7 @@ components:
           $ref: ../common.yaml#/components/schemas/Id
         kind:
           type: string
-          enum: [patient.created, patient.changed, patient.archived, appointment.booked, appointment.moved, appointment.cancelled, stay.admitted, stay.discharged, record.viewed, record.changed, match.proposed, match.joined, match.undone]
+          enum: [patient.created, patient.changed, patient.archived, appointment.requested, appointment.booked, appointment.moved, appointment.arrived, appointment.completed, appointment.cancelled, stay.admitted, stay.moved, stay.discharged, record.viewed, record.changed, match.proposed, match.joined, match.undone]
         subject:
           $ref: ../common.yaml#/components/schemas/Id
         at:
