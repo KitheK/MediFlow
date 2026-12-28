@@ -161,6 +161,6 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `/health/ready` is `platform::ready(db)` and is not added by `serve`, because `serve` has no database. A service merges it into its router.
 - Graceful shutdown waits for requests in progress. The time limit bounds how long that can take, so a stuck request can't hold a restart for ever.
 - `serve_until` takes the stop signal as an argument so a test can stop the server without sending a signal to the test program.
-- The request log holds the method and the path and nothing else. Paths carry IDs, never names (see the contracts), and the query is left out because a search or a link could carry one anyway. `ApiError` never carries text: a database or other failure is logged by its class only and answers 500 `internal`.
+- The request log holds the method and the route's own pattern, such as `/patients/{patient_id}`. What was typed is never logged, because anybody can type a name into an address. An address with no route is logged as `no such address`. `ApiError` never carries text: a database or other failure is logged by its class only and answers 500 `internal`.
 - Logs go through `platform::subscriber(writer)` so a test can read what would be written.
 - The database pool has a limit of connections (`DB_CONNECTIONS`, 10) and waits 5 seconds for one before failing.

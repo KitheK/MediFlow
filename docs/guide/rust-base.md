@@ -94,7 +94,7 @@ didn't answer.
 - When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
 - `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
 - Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
-- Logs are JSON, one INFO line per request with its method, address without the part after `?`, status and time, for successful requests too. A name, a body, a header or a query never appears in them. A test sends a made-up patient through a failing request and checks that none of it was written.
+- Logs are JSON, one INFO line per request with its method, address, status and time, for successful requests too. The address is written as the program defines it, such as `/patients/{patient_id}`, and never as it was typed. An unknown one is written as `no such address`. So a name typed into an address, a body, a header or a query never appears. Tests send made-up names through each of these and check that none was written.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:

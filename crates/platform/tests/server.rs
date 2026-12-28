@@ -209,9 +209,15 @@ async fn names_and_record_contents_never_reach_the_logs() {
 #[tokio::test]
 async fn a_name_typed_into_an_address_never_reaches_the_logs() {
     let captured = captured();
-    let router = Router::new().route("/people/{person_id}", axum::routing::get(|| async { "fine" }));
+    let router = Router::new().route(
+        "/people/{person_id}",
+        axum::routing::get(|| async { "fine" }),
+    );
     let running = start(router, Limits::default()).await;
-    for (address, status) in [("people/Zainab%20Otieno", 200), ("lost/Zainab%20Otieno", 404)] {
+    for (address, status) in [
+        ("people/Zainab%20Otieno", 200),
+        ("lost/Zainab%20Otieno", 404),
+    ] {
         let response = reqwest::get(format!("{}/{address}", running.url))
             .await
             .unwrap();

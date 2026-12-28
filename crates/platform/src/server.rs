@@ -1,7 +1,7 @@
 use std::{future::Future, net::SocketAddr};
 
 use anyhow::Context;
-use axum::{Router, http::Request};
+use axum::{Router, extract::MatchedPath, http::Request};
 use tokio::{net::TcpListener, signal};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::Level;
@@ -33,11 +33,11 @@ pub async fn serve_until(
     let app = limit(router.merge(health::live()), limits).layer(
         TraceLayer::new_for_http()
             .make_span_with(|request: &Request<_>| {
-                tracing::info_span!(
-                    "request",
-                    method = %request.method(),
-                    path = request.uri().path(),
-                )
+                let path = request
+                    .extensions()
+                    .get::<MatchedPath>()
+                    .map_or("no such address", MatchedPath::as_str);
+                tracing::info_span!("request", method = %request.method(), path)
             })
             .on_response(DefaultOnResponse::new().level(Level::INFO)),
     );
