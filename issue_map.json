@@ -351,6 +351,7 @@
         "legacy/python-api/**",
         "tests/parity/cases/**",
         "make/server.mk",
+        "tests/tools/test_make.py",
         "README.md"
       ],
       "what": "Freeze the polished app as the reference. Save requests and expected answers for all its operations, for the Rust version to be tested against.",
