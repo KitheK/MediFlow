@@ -21,12 +21,17 @@ def test_the_makefile_only_includes_the_area_files():
         "include $(sort $(wildcard make/*.mk))"]
 
 
+def server_folder():
+    text = (ROOT / "make/server.mk").read_text(encoding="utf-8")
+    return re.escape(re.search(r"^SERVER := (\S+)$", text, re.M)[1])
+
+
 @needs_make
 def test_make_test_runs_every_area():
     commands = plan("test")
     for words in ("pytest tests/tools", "tools.check_docs", "--recursive test", "cargo test"):
         assert words in commands
-    assert re.search(r"cd backend && .*-m pytest", commands)
+    assert re.search(rf"cd {server_folder()} && .*-m pytest", commands)
 
 
 @needs_make
@@ -46,7 +51,7 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
     commands = plan("test", tmp_path)
     assert "cargo test" in commands
-    assert not re.search(r"--recursive test|cd backend", commands)
+    assert not re.search(rf"--recursive test|cd {server_folder()}", commands)
 
 
 @needs_make

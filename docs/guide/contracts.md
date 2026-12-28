@@ -62,11 +62,13 @@ testing rules.
 
 ### The identity contract
 
-[identity.yaml](../../contracts/openapi/identity.yaml) covers so far who is signed in,
-hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
+[identity.yaml](../../contracts/openapi/identity.yaml) covers who is signed in,
+hospitals, staff accounts, patient accounts, sign-in cards and staff setup codes. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
 admin may add or change one. The contract says that a manager sees only staff at their own hospital, and that changing a
 person's role or hospital ends their sessions. No server enforces this yet. Patients read their session at
-`/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
+`/my/session` and their account at `/my/account`. A nurse, doctor or admin makes a card for a patient, and an admin makes a setup code for
+staff. The two operations that use a code are public, give one answer for every refusal, and are rate limited.
+[How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
 
 ### The patients contract
 
@@ -76,12 +78,16 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
   sends `confirm_duplicate`
 - search, which is a `POST` so that names and birth dates travel in the body and never in an address
 - opening one patient
-- the first three are open only to nurses, doctors and admins, as in the Python app
+- changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody
+  saved first. An archived patient answers 409 `patient_archived`
+- archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
+  brings an archived patient back yet
+- the change history, which names the fields that changed and who did it, never the old or new values
+- the operations above are open to nurses, doctors and admins. In the Python app, only an admin may delete a patient
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
-come, as later parts of the same issue.
+Contacts and the patient's own `/my` addresses are still to come, as later parts of the same issue.
 
 ### The Care Pass contract
 
@@ -154,8 +160,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
-  says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
 - The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt. Kithe has yet to approve it.
 - The rest of the hospital contract, as listed above.
