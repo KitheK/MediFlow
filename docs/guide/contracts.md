@@ -97,6 +97,20 @@ has an exact shape, and the envelope and `data` accept no key that isn't listed,
 `version`, never a name, a birth date or a medical detail. The `kind` in the national contract is limited to the
 listed kinds, and a kind that isn't listed is refused.
 
+### The hospital contract
+
+[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
+of a hospital:
+
+- departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
+  `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
+  the counts out from them comes later
+- staff: list, add and change. Anyone on staff may list them, and the list has no salaries
+- `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
+  changing a staff member answers with the same salary shape, so only managers and admins ever receive one
+
+Equipment, beds, admissions, discharges and outcomes are still to come, as later parts of the same issue.
+
 ## Where the code is
 
 | Path | Holds |
@@ -104,6 +118,7 @@ listed kinds, and a kind that isn't listed is refused.
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
+| [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
 | [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
 | [contracts/events](../../contracts/events/) | The shape of each event |
 
@@ -127,6 +142,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
+- The rest of the hospital contract, as listed above.
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
