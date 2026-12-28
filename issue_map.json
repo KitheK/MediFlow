@@ -2172,8 +2172,8 @@
         "The browser tab shows the app mark, with no missing files"
       ],
       "replaces": 6,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #6.",
       "router": [
         "ui-icons"
