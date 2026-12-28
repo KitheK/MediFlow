@@ -15,3 +15,4 @@ Patients, allergies, medicines, conditions and tests.
 - Only nurse, doctor and admin may register, search or open a patient, as in the Python app. Managers, analysts and viewers are kept away from patient records.
 - The change history names the fields that changed and who did it, never the values, so reading it cannot leak a name or a medical detail. Nurses, doctors and admins read it, because the plan shows recent changes on the patient's page.
 - Archiving is its own operation and keeps the record. Nurses may do it too, as the plan's patients page says. An archived patient can't be changed, and a patient in a bed can't be archived, as in the Python app.
+- A contact is removed with its `version` in the query, so a stale screen can't remove a contact that somebody just changed. The query holds no name.
