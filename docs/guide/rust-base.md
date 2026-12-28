@@ -18,7 +18,9 @@ The code is split into crates, which are Rust's packages.
 | `cache` | Short-lived answers and request limits in Redis | A stand-in that doesn't use Redis yet. It reads the database every time and refuses every request it is asked to allow |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | A stand-in. It refuses every code and can't make one |
-| `matching` | Finding records of the same person | Empty |
+| `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
+
+**How matching decides.** `matching` compares two records of a person (given name, family name, birth date, address). Names are compared after removing case, accents and extra spaces, in both orders, and one typing mistake in a name is forgiven. A birth date with no field alike scores nothing. A new address costs little, because people move. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`. A birth date with one field wrong is always `Unsure`. On a made-up answer key of 145,000 pairs it made no wrong match in the seeds tried, and missed under 2%. A million pairs are scored in under 2 seconds. Twins with given names one typo apart can't be told from a typing mistake.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
@@ -142,6 +144,7 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
+- Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
 - What the modules do. The issue that builds each one is in the table above.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).

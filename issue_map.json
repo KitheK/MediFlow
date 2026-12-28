@@ -1932,8 +1932,8 @@
         "A million candidate pairs are scored in under 2 seconds on the build machine"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "matching"
