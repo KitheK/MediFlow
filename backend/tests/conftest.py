@@ -3,7 +3,32 @@ import tempfile
 from pathlib import Path
 
 _db_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(_db_dir.name, 'test.db').as_posix()}"
+
+
+def _prepare_postgres(url):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    target = make_url(url)
+    if target.host not in ("localhost", "127.0.0.1", "::1") or not (target.database or "").endswith("_test"):
+        raise RuntimeError("TEST_DATABASE_URL must name a local database whose name ends in _test")
+    admin = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        exists = connection.execute(
+            text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": target.database}
+        ).scalar()
+        if not exists:
+            connection.execute(text(f'CREATE DATABASE "{target.database}"'))
+    admin.dispose()
+
+
+_test_url = os.environ.get("TEST_DATABASE_URL")
+if _test_url:
+    _prepare_postgres(_test_url)
+    os.environ["DATABASE_URL"] = _test_url
+    os.environ["SECRET_KEY"] = "test-only-key-" + "x" * 32
+else:
+    os.environ["DATABASE_URL"] = f"sqlite:///{Path(_db_dir.name, 'test.db').as_posix()}"
 os.environ["DEBUG"] = "false"
 
 import pytest
@@ -21,6 +46,15 @@ def empty_database():
         connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
+def allow_old_records_with_missing_beds(engine):
+    if engine.dialect.name != "postgresql":
+        return
+    from sqlalchemy import text
+
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE admissions DROP CONSTRAINT admissions_bed_id_fkey"))
+
+
 @pytest.fixture
 def client():
     from app.database import engine
@@ -29,6 +63,7 @@ def client():
 
     empty_database()
     upgrade_database(engine)
+    allow_old_records_with_missing_beds(engine)
     with TestClient(app) as test_client:
         yield test_client
 

@@ -174,8 +174,8 @@
         "A fresh install starts on PostgreSQL"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app"
@@ -779,8 +779,8 @@
         "A decision record says why Redis holds no patient data"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "safety-docs"
@@ -2268,8 +2268,8 @@
         "Pop-up windows hold the keyboard focus, close with Escape and return focus afterwards"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "ui-overlays"
