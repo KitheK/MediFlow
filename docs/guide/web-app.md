@@ -36,12 +36,17 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
   alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. No page uses
   them yet. Their tests include an automatic accessibility check.
+- **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
+  Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
+  short messages. While a window is open the keyboard stays inside it, Escape closes it, and focus goes back to the
+  button that opened it. A success message is read out politely and an error message at once. No page uses them yet.
+  Their tests include an automatic accessibility check.
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
-- **Other shared packages:** `api-client` and the rest of `ui` (tables and pop-up windows) are places for
+- **Other shared packages:** `api-client` and the rest of `ui` (tables) are places for
   parts that the staff and patient apps will share. They are connected but still empty.
 
 ## Where the code is
@@ -53,6 +58,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
+| [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and

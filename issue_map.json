@@ -2268,8 +2268,8 @@
         "Pop-up windows hold the keyboard focus, close with Escape and return focus afterwards"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "ui-overlays"
