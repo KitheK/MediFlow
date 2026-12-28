@@ -287,8 +287,8 @@
         "While a report runs, another request answers in under 200 ms"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app"

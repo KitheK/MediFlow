@@ -36,6 +36,10 @@ stateDiagram-v2
 - If two people ask for the same bed at once, the second waits, then sees that it is taken.
 - A discharge before the admission is refused with 400, and a date in the future with 422.
 
+**Reports stay fast.** The occupancy trend and the department report each ask the database one grouped question,
+instead of several for each day or department. The report, resource and sign-in addresses run on worker threads, so a
+slow report doesn't hold up other requests. The patient addresses don't yet, so a slow one still can.
+
 **Patient identity.**
 
 - Registering a patient with the same name and birth date as one on file (ignoring case and leading and trailing spaces) returns 409
