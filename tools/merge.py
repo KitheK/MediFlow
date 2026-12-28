@@ -11,6 +11,7 @@ from tools.sync_github import GitHub
 
 CREDIT = f"Co-authored-by: {CO_AUTHOR}"
 AFTER = re.compile(r"^After #(\d+)\b", re.M)
+CLOSES = re.compile(r"Closes #(\d+)\b")
 HELD = {"hold", "needs-you"}
 NOT_A_RESULT = {"cancelled", "action_required"}
 LOOKS = 20
@@ -127,6 +128,16 @@ def merge(gh, pull: dict) -> None:
         raise SystemExit("GitHub accepted the merge of this stack but did not finish it in time.")
 
 
+def close_issue(gh, pull: dict) -> None:
+    finished = CLOSES.match(pull["body"] or "")
+    if not finished:
+        return
+    try:
+        gh.run("PATCH", f"issues/{finished[1]}", {"state": "closed", "state_reason": "completed"})
+    except SystemExit as error:
+        print(f"::warning::#{pull['number']} is merged, but issue {finished[1]} is still open: {error}")
+
+
 def merge_one(gh, green: list[dict]) -> int | None:
     for pull in green:
         number, sha = pull["number"], pull["head"]["sha"]
@@ -149,6 +160,7 @@ def merge_one(gh, green: list[dict]) -> int | None:
             continue
         print(f"#{number} is merged")
         start_tests(gh, "main")
+        close_issue(gh, pull)
         return number
     return None
 

@@ -276,6 +276,37 @@ def test_a_change_outside_its_issue_is_not_merged(scope, merges):
     assert ("pulls/5/merge" in gh.paths()) is merges
 
 
+CLOSED = {"state": "closed", "state_reason": "completed"}
+
+
+def test_a_merge_closes_the_issue_it_finishes():
+    gh = FakeGitHub(pull(5, body="Closes #23\n\nMore about it. Closes #99"))
+    run(gh)
+    assert [row for row in gh.sent if "issues/" in row[1]] == [("PATCH", "issues/23", CLOSED)]
+
+
+@pytest.mark.parametrize("body", [None, "", "Part of #23", "Part of #23\n\nCloses #99", "See: Closes #23"])
+def test_a_merge_that_finishes_nothing_closes_nothing(body):
+    gh = FakeGitHub(pull(5, body=body))
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
+    assert not any("issues/" in path for path in gh.paths())
+
+
+def test_a_refused_merge_closes_nothing():
+    gh = FakeGitHub(pull(5, body="Closes #23"), refuse=["merge"])
+    run(gh)
+    assert "issues/23" not in gh.paths()
+
+
+def test_an_issue_that_will_not_close_does_not_stop_the_run(capsys):
+    gh = FakeGitHub(pull(5, body="Closes #23"), merged(1), draft(6, 5), refuse=["issues/23"])
+    assert run(gh) == 0
+    assert dispatches(gh, "ci.yml")[0] == {"ref": "main"}
+    assert ("READY", 6, None) in gh.sent
+    assert "::warning::#5 is merged, but issue 23 is still open" in capsys.readouterr().out
+
+
 def test_no_branch_is_ever_deleted():
     gh = FakeGitHub(pull(5), draft(6, 5))
     run(gh)

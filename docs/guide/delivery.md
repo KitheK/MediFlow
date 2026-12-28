@@ -34,7 +34,8 @@ merging is numbered the same way. A branch without a pull request, or with newer
 its closed one, means someone is working on that issue, so the loop leaves it alone.
 
 **An issue closes** when the pull request that finishes it is merged. If a fix is what finishes it, the pull request
-changes from "Part of" to "Closes" by itself.
+changes from "Part of" to "Closes" by itself. The merge job then closes the issue named at the start of the pull
+request's text.
 
 **What keeps it safe**
 
