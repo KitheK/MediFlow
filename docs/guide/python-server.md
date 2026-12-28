@@ -7,7 +7,7 @@ departments, beds, staff, equipment and reports.
 
 ## How it works
 
-It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. PostgreSQL is not supported yet, because nothing tests the server on it.
+It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. Set `DATABASE_URL` to a `postgresql+psycopg://` address to use PostgreSQL, whose driver and `gunicorn` are installed with the other packages.
 
 | Area | Address | Read | Change |
 | --- | --- | --- | --- |
@@ -54,10 +54,10 @@ together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
 ## Try it
 
 Run `make server-start` and open <http://localhost:8000/docs>, which lists every address and lets you call it.
-`make server-test` runs its tests.
+`make server-test` runs all its tests twice, on SQLite and then on PostgreSQL (it starts the test database with `make db`). `make server-test-sqlite` and `make server-test-postgres` run one each.
 
 ## Not built yet
 
 - Appointments, doctors' schedules, and a history of who saw or changed a record.
-- A check for duplicate patients (E0-6), and tests on PostgreSQL as well as SQLite (E0-4).
+- A check for duplicate patients (E0-6).
 - `backend/docker-compose.yml` doesn't work.
