@@ -64,3 +64,8 @@ The Rust version must match these rules.
 - Every change locks the patient first and then the bed. The lock is an update that changes nothing, because SQLite ignores `FOR UPDATE`. The second of two requests waits, then sees what the first one did.
 - A refusal rolls back before it answers. Otherwise the lock could freeze the next request.
 - The occupancy trend ends yesterday, so compare its last day with the bed figures only when nothing changed today. It also counts stays without a bed, which the bed figures can't.
+
+## The builder app and merging
+
+- E0-3 no longer says that the builder app can't merge at all. It needs write access to push its branches, and that access may let it merge. The rule for `main` is what protects it: both checks must pass, and nobody may bypass it.
+- `hold`, `AUTO_MERGE` and merging one at a time live in `tools/merge.py`, so they wouldn't stop someone who had the app's key. The key works only in runs from `main`, and only the job that publishes asks for it. No AI runs in that job.
