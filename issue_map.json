@@ -423,8 +423,8 @@
         "services/worker already calls every module's on_event, and services/core already hands each request an Actor or a Service"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "rust-workspace",
