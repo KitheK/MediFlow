@@ -1,0 +1,111 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: MediFlow events
+description: >-
+  The data of an event holds IDs and, for some kinds, a version. A name, a birth date or a medical detail is never sent.
+  Whoever needs one asks the region that holds it, and only mpi may ask for names and birth dates. An event of a
+  kind that is not listed is refused.
+oneOf:
+  - $ref: '#/$defs/PatientCreated'
+  - $ref: '#/$defs/PatientChanged'
+  - $ref: '#/$defs/PatientArchived'
+  - $ref: '#/$defs/AppointmentRequested'
+  - $ref: '#/$defs/AppointmentBooked'
+  - $ref: '#/$defs/AppointmentMoved'
+  - $ref: '#/$defs/AppointmentArrived'
+  - $ref: '#/$defs/AppointmentCompleted'
+  - $ref: '#/$defs/AppointmentCancelled'
+  - $ref: '#/$defs/StayAdmitted'
+  - $ref: '#/$defs/StayMoved'
+  - $ref: '#/$defs/StayDischarged'
+  - $ref: '#/$defs/RecordViewed'
+  - $ref: '#/$defs/RecordChanged'
+  - $ref: '#/$defs/MatchProposed'
+  - $ref: '#/$defs/MatchJoined'
+  - $ref: '#/$defs/MatchUndone'
+$defs:
+  Id:
+    type: string
+    pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+  Time:
+    type: string
+    pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+  Version: {type: integer, minimum: 1}
+  Envelope:
+    type: object
+    required: [id, kind, subject, at, region, data]
+    additionalProperties: false
+    properties:
+      kind: {type: string}
+      data: {type: object}
+      id: {$ref: '#/$defs/Id'}
+      subject: {$ref: '#/$defs/Id'}
+      at: {$ref: '#/$defs/Time'}
+      region: {enum: [north, south]}
+  PatientCreated:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: patient.created}, data: {type: object, required: [patient_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  PatientChanged:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: patient.changed}, data: {type: object, required: [patient_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  PatientArchived:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: patient.archived}, data: {type: object, required: [patient_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentRequested:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.requested}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentBooked:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.booked}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentMoved:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.moved}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentArrived:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.arrived}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentCompleted:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.completed}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  AppointmentCancelled:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: appointment.cancelled}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  StayAdmitted:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: stay.admitted}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  StayMoved:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: stay.moved}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  StayDischarged:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: stay.discharged}, data: {type: object, required: [patient_id, record_id, hospital_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, hospital_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  RecordViewed:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: record.viewed}, data: {type: object, required: [patient_id, record_id, actor_id], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, actor_id: {$ref: '#/$defs/Id'}}}}
+  RecordChanged:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: record.changed}, data: {type: object, required: [patient_id, record_id, actor_id, version], additionalProperties: false, properties: {patient_id: {$ref: '#/$defs/Id'}, record_id: {$ref: '#/$defs/Id'}, actor_id: {$ref: '#/$defs/Id'}, version: {$ref: '#/$defs/Version'}}}}
+  MatchProposed:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: match.proposed}, data: {type: object, required: [record_id], additionalProperties: false, properties: {record_id: {$ref: '#/$defs/Id'}}}}
+  MatchJoined:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: match.joined}, data: {type: object, required: [record_id], additionalProperties: false, properties: {record_id: {$ref: '#/$defs/Id'}}}}
+  MatchUndone:
+    allOf:
+      - $ref: '#/$defs/Envelope'
+      - properties: {kind: {const: match.undone}, data: {type: object, required: [record_id], additionalProperties: false, properties: {record_id: {$ref: '#/$defs/Id'}}}}

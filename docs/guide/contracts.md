@@ -111,6 +111,21 @@ Moving, declining, completing and cancelling, the patient's list of appointments
 operations, proposed treatments with their answers, and the waiting list are still to come, as later parts of the
 same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
 
+### The national contract and the events
+
+[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers so far the history:
+
+- nurses, doctors and admins list the recent changes and views of one record, and patients list who looked at
+  their own. Managers can't, because they are kept away from patient records. An entry names the fields that were touched, never what they held
+- the worker can ask for a check that no old entry was changed or removed
+- the worker delivers each event through `POST /internal/events`
+
+[contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
+has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
+it is about, the time and the region. `data` holds IDs and, for some kinds, a `version`. Neither ever holds a name, a
+birth date or a medical detail. The `kind` in the national contract is limited to the
+listed kinds, and a kind that isn't listed is refused.
+
 ### The hospital contract
 
 [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
@@ -133,6 +148,8 @@ Equipment, beds, admissions, discharges and outcomes are still to come, as later
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
 | [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
+| [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
+| [contracts/events](../../contracts/events/) | The shape of each event |
 | [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) | The visits contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
@@ -157,4 +174,5 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
-- A check for the events that services send each other.
+- A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
+- The rest of the national contract: reports, patient matching and FHIR.
