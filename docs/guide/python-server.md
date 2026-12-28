@@ -36,6 +36,16 @@ stateDiagram-v2
 - If two people ask for the same bed at once, the second waits, then sees that it is taken.
 - A discharge before the admission is refused with 400, and a date in the future with 422.
 
+**Patient identity.**
+
+- Registering a patient with the same name and birth date as one on file (ignoring case and spaces) returns 409
+  without saying who. Send the form again with `confirm_duplicate` set to true to register anyway.
+- A birth date after today is refused with 422.
+- Every patient has a `version`. A save (`PUT`) must send the version it read. An outdated one returns 409 and
+  changes nothing; a good one raises the version by one.
+- `POST /api/patients/search` finds patients by name or patient number, sent in the body. The old `search`
+  address parameter is gone, because web addresses end up in the server log.
+
 **Starting safely.** The server won't start with a known or short secret key once others can reach it, or with a
 database that needs upgrading. The upgrade copies a SQLite file first.
 
@@ -59,5 +69,5 @@ Run `make server-start` and open <http://localhost:8000/docs>, which lists every
 ## Not built yet
 
 - Appointments, doctors' schedules, and a history of who saw or changed a record.
-- A check for duplicate patients (E0-6), and tests on PostgreSQL as well as SQLite (E0-4).
+- Tests on PostgreSQL as well as SQLite (E0-4).
 - `backend/docker-compose.yml` doesn't work.

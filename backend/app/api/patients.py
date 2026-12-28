@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, datetime, timedelta
@@ -11,7 +12,7 @@ from app.models.patient import Patient, Admission, Discharge
 from app.models.resource import Bed, BedStatus
 from app.models.outcome import PatientOutcome, Readmission, SatisfactionScore
 from app.schemas.patient import (
-    PatientCreate, PatientUpdate, PatientResponse,
+    PatientCreate, PatientSearch, PatientUpdate, PatientResponse,
     AdmissionCreate, AdmissionResponse,
     DischargeCreate, DischargeResponse, is_in_the_future
 )
@@ -98,7 +99,19 @@ async def create_patient(
             detail="Patient ID already exists"
         )
     
-    db_patient = Patient(**patient_data.dict())
+    twin = db.query(Patient).filter(
+        Patient.is_deleted == 0,
+        Patient.date_of_birth == patient_data.date_of_birth,
+        func.lower(func.trim(Patient.first_name)) == patient_data.first_name.strip().lower(),
+        func.lower(func.trim(Patient.last_name)) == patient_data.last_name.strip().lower(),
+    ).first()
+    if twin and not patient_data.confirm_duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A patient with the same name and birth date is already registered. Send confirm_duplicate to register anyway"
+        )
+
+    db_patient = Patient(**patient_data.dict(exclude={"confirm_duplicate"}))
     db.add(db_patient)
     db.commit()
     db.refresh(db_patient)
@@ -109,22 +122,28 @@ async def create_patient(
 async def get_patients(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Get all patients with optional search"""
-    query = db.query(Patient).filter(Patient.is_deleted == 0)
-    
-    if search:
-        query = query.filter(
-            (Patient.first_name.ilike(f"%{search}%")) |
-            (Patient.last_name.ilike(f"%{search}%")) |
-            (Patient.patient_id.ilike(f"%{search}%"))
-        )
-    
-    patients = query.offset(skip).limit(limit).all()
-    return patients
+    """Get all patients"""
+    return db.query(Patient).filter(Patient.is_deleted == 0).offset(skip).limit(limit).all()
+
+@router.post("/search", response_model=List[PatientResponse])
+async def search_patients(
+    search: PatientSearch,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """Find patients by name or patient number, sent in the body so it stays out of logs"""
+    pattern = f"%{search.name.strip()}%"
+    return db.query(Patient).filter(
+        Patient.is_deleted == 0,
+        (Patient.first_name.ilike(pattern)) |
+        (Patient.last_name.ilike(pattern)) |
+        (Patient.patient_id.ilike(pattern))
+    ).offset(skip).limit(limit).all()
 
 @router.get("/{patient_id}", response_model=PatientResponse)
 async def get_patient(
@@ -153,25 +172,33 @@ async def update_patient(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Update patient information"""
-    patient = db.query(Patient).filter(
-        Patient.id == patient_id,
-        Patient.is_deleted == 0
-    ).first()
-    
-    if not patient:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Patient not found"
-        )
-    
-    update_data = patient_data.dict(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(patient, field, value)
-    
-    db.commit()
+    """Update patient information. Send the version you read; an outdated one returns 409"""
+    with one_step(db):
+        hold(db, Patient, patient_id)
+        patient = db.query(Patient).filter(
+            Patient.id == patient_id,
+            Patient.is_deleted == 0
+        ).first()
+
+        if not patient:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Patient not found"
+            )
+
+        if patient.version != patient_data.version:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This record changed since you read it. Read it again before saving"
+            )
+
+        update_data = patient_data.dict(exclude_unset=True, exclude={"version"})
+        for field, value in update_data.items():
+            setattr(patient, field, value)
+        patient.version = patient.version + 1
+
     db.refresh(patient)
-    
+
     return patient
 
 @router.delete(
