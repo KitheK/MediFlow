@@ -210,8 +210,8 @@
         "A discharge dated before the admission is refused"
       ],
       "replaces": 21,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #21.",
       "router": [
         "python-app"
