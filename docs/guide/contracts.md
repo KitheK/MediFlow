@@ -83,6 +83,19 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
 Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
 come, as later parts of the same issue.
 
+### The national contract and the events
+
+[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers so far the history:
+
+- staff list the recent changes and views of one record, and a patient lists who looked at their own. An entry
+  names the fields that were touched, never what they held
+- the worker can ask for a check that no old entry was changed or removed
+- the worker delivers each event through `POST /internal/events`
+
+[contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
+has an exact shape that allows only IDs and a `version`, so an event cannot hold a name, a birth date or a medical
+detail, and a kind that isn't listed is refused.
+
 ## Where the code is
 
 | Path | Holds |
@@ -90,6 +103,8 @@ come, as later parts of the same issue.
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
+| [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
+| [contracts/events](../../contracts/events/) | The shape of each event |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
 [#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
@@ -114,4 +129,5 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
-- A check for the events that services send each other.
+- A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
+- The rest of the national contract: reports, patient matching and FHIR. Kithe's approval of the whole comes after.

@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: National
+  version: 1.0.0
+paths:
+  /history/records/{record_id}:
+    get:
+      operationId: list_record_history
+      summary: List the recent changes and views of one record
+      description: Entries name the fields that were touched, never their values.
+      x-callers:
+        roles: [nurse, doctor, manager, admin]
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of history entries, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryEntry'
+              examples:
+                entries:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000501
+                        at: '2026-12-27T09:30:00Z'
+                        actor_id: 019b5a00-0000-7000-8000-000000000201
+                        action: changed
+                        part: patients
+                        record_id: 019b5a00-0000-7000-8000-000000000101
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        fields: [phone]
+                        emergency: false
+                    next: null
+                none:
+                  value:
+                    items: []
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/history:
+    get:
+      operationId: list_my_history
+      summary: List who looked at or changed the signed-in patient's own record
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of history entries, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryEntry'
+              examples:
+                entries:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000502
+                        at: '2026-12-27T10:00:00Z'
+                        actor_id: 019b5a00-0000-7000-8000-000000000202
+                        action: viewed
+                        part: allergies
+                        record_id: 019b5a00-0000-7000-8000-000000000301
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        fields: []
+                        emergency: false
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /internal/history/check:
+    post:
+      operationId: check_history_chain
+      summary: Check that no old history entry was changed or removed
+      x-callers:
+        services: [worker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_day, to_day]
+              additionalProperties: false
+              properties:
+                from_day:
+                  type: string
+                  format: date
+                to_day:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Whether the chain holds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [intact, entries_checked, first_broken_entry_id]
+                properties:
+                  intact:
+                    type: boolean
+                  entries_checked:
+                    type: integer
+                    minimum: 0
+                  first_broken_entry_id:
+                    oneOf:
+                      - $ref: ../common.yaml#/components/schemas/Id
+                      - type: 'null'
+              examples:
+                intact:
+                  value:
+                    intact: true
+                    entries_checked: 1200
+                    first_broken_entry_id: null
+                broken:
+                  value:
+                    intact: false
+                    entries_checked: 640
+                    first_broken_entry_id: 019b5a00-0000-7000-8000-000000000503
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /internal/events:
+    post:
+      operationId: receive_event
+      summary: Take in one event from a region
+      description: >-
+        The worker sends each saved event here once, in order. The same event sent twice changes nothing.
+      x-callers:
+        services: [worker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+      responses:
+        '204':
+          description: The event is taken in, or was already
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+components:
+  schemas:
+    Region:
+      type: string
+      enum: [north, south]
+    HistoryEntry:
+      type: object
+      required: [id, at, actor_id, action, part, record_id, patient_id, fields, emergency]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        at:
+          $ref: ../common.yaml#/components/schemas/Time
+        actor_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        action:
+          type: string
+          enum: [viewed, created, changed, archived, refused]
+        part:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        record_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        patient_id:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        fields:
+          type: array
+          description: The names of the fields touched, never what they held.
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]*$
+        emergency:
+          type: boolean
+    Event:
+      type: object
+      required: [id, kind, subject, at, region, data]
+      additionalProperties: false
+      description: The envelope of every event. The shape of data for each kind is in contracts/events.
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        kind:
+          type: string
+          pattern: ^[a-z]+(\.[a-z_]+)+$
+        subject:
+          $ref: ../common.yaml#/components/schemas/Id
+        at:
+          $ref: ../common.yaml#/components/schemas/Time
+        region:
+          $ref: '#/components/schemas/Region'
+        data:
+          type: object
+          description: Only IDs and the version. Never a name, a birth date or a medical detail.
+          additionalProperties: false
+          properties:
+            patient_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            record_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            hospital_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            actor_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            version:
+              $ref: ../common.yaml#/components/schemas/Version
