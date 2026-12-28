@@ -13,3 +13,5 @@ Patients, allergies, medicines, conditions and tests.
 - `get_patient_matching_fields` takes patient IDs, because events carry only IDs. It leaves out unknown IDs instead of answering 404 for the whole batch, and it holds no insurance or medical detail.
 - Search is a `POST`, so no name or birth date reaches an address or a log.
 - Only nurse, doctor and admin may register, search or open a patient, as in the Python app. Managers, analysts and viewers are kept away from patient records.
+- The change history names the fields that changed and who did it, never the values, so reading it cannot leak a name or a medical detail. Nurses, doctors and admins read it, because the plan shows recent changes on the patient's page.
+- Archiving is its own operation and keeps the record. Nurses may do it too, as the plan's patients page says. An archived patient can't be changed, and a patient in a bed can't be archived, as in the Python app.
