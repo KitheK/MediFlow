@@ -8,7 +8,7 @@ paths:
       operationId: register_patient
       summary: Register a patient
       x-callers:
-        roles: [nurse, doctor, manager, admin]
+        roles: [nurse, doctor, admin]
       requestBody:
         required: true
         content:
@@ -48,7 +48,7 @@ paths:
       summary: Find patients by what is known about them
       description: Names and birth dates travel in the body so they never reach a log or a browser history.
       x-callers:
-        roles: [nurse, doctor, manager, admin]
+        roles: [nurse, doctor, admin]
       parameters:
         - $ref: ../common.yaml#/components/parameters/Limit
         - $ref: ../common.yaml#/components/parameters/After
@@ -102,7 +102,7 @@ paths:
       operationId: get_patient
       summary: Open one patient
       x-callers:
-        roles: [nurse, doctor, manager, admin]
+        roles: [nurse, doctor, admin]
       responses:
         '200':
           description: The patient

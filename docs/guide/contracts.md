@@ -66,6 +66,7 @@ testing rules.
   sends `confirm_duplicate`
 - search, which is a `POST` so that names and birth dates travel in the body and never in an address
 - opening one patient
+- the first three are open only to nurses, doctors and admins, as in the Python app
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
