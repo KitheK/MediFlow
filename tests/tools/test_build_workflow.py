@@ -41,8 +41,20 @@ def test_the_builder_is_told_every_path_it_may_not_publish():
 
 def test_what_the_builder_needs_is_installed_before_claude_starts():
     agent = job("agent")
-    for command in ("rustup toolchain install", "docker pull --quiet postgres:18"):
-        assert agent.index("git switch") < agent.index(command) < agent.index("claude -p")
+    assert agent.index("git switch") < agent.index("rustup toolchain install") < agent.index("claude -p")
+
+
+def test_the_test_database_is_started_by_main_s_code_because_the_shell_has_no_docker():
+    agent = job("agent")
+    assert agent.index("run: make db\n") < agent.index("git switch")
+    assert agent.count('DB_READY: "1"') == agent.count("claude -p")
+    assert "DB_READY" not in agent[:agent.index("git switch")]
+
+
+def test_a_fix_finishes_the_issue_too():
+    prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
+    fix = prompt.split("- **fix:**")[1].split("- **merge:**")[0]
+    assert "python3 tools/issue_map.py complete <ID>" in fix
 
 
 def test_the_builder_stops_before_the_work_if_its_shell_does_not_start():
@@ -54,6 +66,7 @@ def test_the_builder_stops_before_the_work_if_its_shell_does_not_start():
     step = agent[check:agent.index("- name: Work")]
     assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in step
     assert '--allowedTools "Bash(bash .loop/check-shell.sh)"' in step
+    assert step.index("rm -f .loop/shell.txt") < step.index("claude -p")
     assert "grep -qx shell .loop/shell.txt" in step and "grep -qx token .loop/shell.txt" in step
 
 
