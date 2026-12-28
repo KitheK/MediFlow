@@ -1,6 +1,6 @@
 # What is kept, for how long, and how data is removed
 
-Every patient is made up, so none of this protects a real person today. It is written down as the design a real system would need to meet, and each row says what MediFlow does now.
+Every patient is made up, so none of this protects a real person today. It is the design a real system would need to meet, not what MediFlow does now. The periods are proposals, and Kithe has not confirmed them yet.
 
 | What | Where | Kept for | Removed by |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Every patient is made up, so none of this protects a real person today. It is wr
 
 1. A request names the patient by ID and is approved by an admin. The request is recorded.
 2. The patient's record, accounts, pass secrets and matching entries are deleted from the region and from `mpi`.
-3. In the history, the patient's ID stays but every field that names them or holds a medical detail is blanked. The history says that an erasure happened, when, and who approved it. Sealed days are not rewritten: they hold IDs and field names, never values.
+3. The history is not changed. It must hold only IDs and the names of fields, never what was in them, so nothing in it names the patient or describes their health. The one exception is the reason staff type when they open a record in an emergency. How to remove a detail typed there is not decided yet. One new entry says that an erasure happened, when, and who approved it. E7-2 has to keep to this when it builds the history.
 4. Backups holding the patient expire within 35 days. A restore from one of them must run the erasures recorded since it was taken before the system opens.
 5. The patient is told when it is done.
 

@@ -6,7 +6,7 @@ It records what could harm a patient, which control stops each harm, and which f
 
 ## How it works
 
-Each hazard in the log names a control and the test that guards it. A guard that is not built yet says which issue builds it. The flaw register gives each flaw from the plan review a status: fixed, planned or accepted. Decision records explain the big choices.
+Each hazard in the log names a control and the test that guards it. Most of those tests are not built yet, and they say "planned" with the issue that builds them. The flaw register gives each flaw from the plan review of 26 December 2026 a status: fixed, planned or accepted. It also says what is not known: a second check of the plan found 18 groups of faults, and only the three worst were written down. Decision records explain the big choices.
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ There is no code. The pages are:
 
 ## Try it
 
-Run `make docs-check` to see that every link works. Then pick a hazard and open the test it names.
+Run `make docs-check` to see that every link works. Then run `make contracts-check`, which holds three guards that exist today: H10, H13 and H19.
 
 ## Not built yet
 

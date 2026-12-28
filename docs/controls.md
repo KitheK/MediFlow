@@ -15,7 +15,8 @@ Each control stops one or more hazards in the [hazard log](safety/hazard-log.md)
 | Backups and restore drill | H15 | backup container | E1-9 |
 | Offline sign-in window of 8 hours, marked in the history | H16 | gateway | E1-6 |
 | Two regions | H17 | Kubernetes, core | E1-8, E11-5 |
-| Made-up patients and the not-for page | H18, H19 | README, [scope](safety/not-for.md) | E0-8 |
+| Made-up patients and the not-for page | H18 | README, [scope](safety/not-for.md) | E0-8 |
+| No operation for doses, alerts or advice | H19 | contract check, [scope](safety/not-for.md) | E1-2 |
 | Reviews by a different AI, and the checks `ci` and `cursor-review` | all | GitHub | E0-3 |
 
 When something fails, follow the [incident runbook](runbooks/incident.md).
