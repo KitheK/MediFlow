@@ -58,12 +58,28 @@ picks the first example of the first successful answer. A screen can ask for ano
 It remembers nothing, and it checks neither who is asking nor what they send. It is for building screens, not for
 testing rules.
 
+### The patients contract
+
+[contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) is the first real contract. It covers:
+
+- registering a patient, with a 409 `possible_duplicate` when the same name and birth date exist, until the request
+  sends `confirm_duplicate`
+- search, which is a `POST` so that names and birth dates travel in the body and never in an address
+- opening one patient
+- the first three are open only to nurses, doctors and admins, as in the Python app
+- one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
+  returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
+
+Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
+come, as later parts of the same issue.
+
 ## Where the code is
 
 | Path | Holds |
 | --- | --- |
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
+| [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
 [#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
@@ -82,6 +98,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The contracts themselves. Each area writes its own first.
+- The other contracts. Only the first part of the patients contract is written so far. Each remaining area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A check for the events that services send each other.
