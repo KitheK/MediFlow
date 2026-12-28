@@ -157,7 +157,7 @@ paths:
                 outdated_version:
                   value:
                     code: outdated_version
-                    message: This record changed since you read it. Read it again before saving.
+                    message: Somebody else changed this. Open it again, then make your change.
                 patient_archived:
                   value:
                     code: patient_archived
@@ -210,7 +210,7 @@ paths:
                 outdated_version:
                   value:
                     code: outdated_version
-                    message: This record changed since you read it. Read it again before saving.
+                    message: Somebody else changed this. Open it again, then make your change.
                 patient_archived:
                   value:
                     code: patient_archived
