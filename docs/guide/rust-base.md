@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address answers "not built" or "not found".
+**The five services start, but they do nothing useful yet.** Every address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -14,7 +14,7 @@ The code is split into crates, which are Rust's packages.
 
 | Crate | Purpose | State |
 | --- | --- | --- |
-| `platform` | Settings, logs, database, events, starting and stopping | Works |
+| `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
 | `cache` | Short-lived answers and request limits in Redis | A stand-in that doesn't use Redis yet. It reads the database every time and refuses every request it is asked to allow |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | A stand-in. It refuses every code and can't make one |
@@ -26,11 +26,11 @@ The code is split into crates, which are Rust's packages.
 
 | Service | What it will do | What it does now |
 | --- | --- | --- |
-| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything |
+| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
 | `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
-| `pass` | Issues and checks Care Passes | Answers 501 to everything |
-| `mpi` | Finds records of the same person across regions | Answers 501 to everything |
+| `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
+| `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
 Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
 
@@ -46,7 +46,7 @@ without upsetting the database.
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
 elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
 far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core` answers 404, "not found".
+every event. Any other address in `core`, except `/health/live`, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -82,7 +82,19 @@ didn't answer.
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
 | `REDIS_URL` | Optional, and not used yet |
-| `LISTEN` | Address and port. Without it, port 8080. It is the only setting `gateway` reads |
+| `LISTEN` | Address and port. Without it, port 8080. `gateway` reads only this and the two limit settings below |
+| `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
+| `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
+| `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+
+**Limits, stopping and checks.** Every service wraps its addresses in the same rules:
+
+- `serve` reads `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` itself, so changing them changes the limits of every service.
+- A request with a body over the size limit is refused with 413, and one that takes longer than the time limit with 408. Neither reaches the handler's answer, and both are refused cleanly.
+- When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
+- `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
+- Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
+- Logs are JSON, one INFO line per request with its method, address, status and time, for successful requests too. The address is written as the program defines it, such as `/patients/{patient_id}`, and never as it was typed. An unknown one is written as `no such address`. So a name typed into an address, a body, a header or a query never appears. Tests send made-up names through each of these and check that none was written.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:
@@ -143,6 +155,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - What the modules do. The issue that builds each one is in the table above.
+- Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
 - Sign-in and the rules for who may do what (E2-2, E2-3).

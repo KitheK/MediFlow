@@ -44,6 +44,8 @@ The check also refuses a contract that goes its own way:
 - an ID, a time, a list or an error that doesn't use the shared shape
 - a save that doesn't send the `version`, or doesn't say what happens when it is outdated
 - a name, birth date, phone number, email or free search in an address, because addresses end up in logs
+- an operation whose name or address is about doses, alerts, advice or recommendations, because MediFlow must never
+  offer them
 - an answer without an example, or an example with a field its shape doesn't list
 
 It recognises IDs, times and personal details by the name of the field, such as `patient_id` or `changed_at`. It
@@ -58,9 +60,17 @@ picks the first example of the first successful answer. A screen can ask for ano
 It remembers nothing, and it checks neither who is asking nor what they send. It is for building screens, not for
 testing rules.
 
+### The identity contract
+
+[identity.yaml](../../contracts/openapi/identity.yaml) covers so far who is signed in,
+hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
+admin may add or change one. The contract says that a manager sees only staff at their own hospital, and that changing a
+person's role or hospital ends their sessions. No server enforces this yet. Patients read their session at
+`/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
+
 ### The patients contract
 
-[contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) is the first real contract. It covers:
+[contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) covers:
 
 - registering a patient, with a 409 `possible_duplicate` when the same name and birth date exist, until the request
   sends `confirm_duplicate`
@@ -94,10 +104,14 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
    browser. The example ward comes back. Stop the server with Ctrl+C.
 4. Delete the two lines that start with `x-callers` and `roles`, and run the check again. It refuses
    the contract, because nothing says who may call the operation.
-5. Delete the file, and the folder if it is empty.
+5. Delete `wards.yaml`.
 
 ## Not built yet
 
-- The other contracts. Only the first part of the patients contract is written so far. Each remaining area writes its own first.
+- The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
+  says that a new staff account needs a setup code, but has no operation that makes one.
+- The rest of the patients contract, as listed above.
+- The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
+- A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.

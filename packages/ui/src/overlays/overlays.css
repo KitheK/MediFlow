@@ -1,0 +1,61 @@
+.mf-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.5);
+}
+
+.mf-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow: auto;
+  padding: var(--space-5);
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-ink-900);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+}
+
+.mf-dialog-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-heading);
+  color: var(--color-ink-900);
+}
+
+.mf-dialog-description {
+  margin: 0 0 var(--space-4);
+  color: var(--color-ink-600);
+}
+
+.mf-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mf-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.mf-toast {
+  min-height: 44px;
+  background: var(--color-paper);
+  color: var(--color-ink-900);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  border: 2px solid var(--color-border);
+}
+
+.mf-dialog:focus-visible,
+.mf-dialog button:focus-visible,
+.mf-dialog input:focus-visible {
+  outline: 3px solid var(--color-teal-900);
+  outline-offset: 2px;
+}

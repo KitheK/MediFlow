@@ -7,8 +7,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc"
+    "prepare": "node scripts/generate.mjs",
+    "generate": "node scripts/generate.mjs",
+    "test": "node scripts/generate.mjs && vitest run",
+    "typecheck": "node scripts/generate.mjs && tsc"
   },
   "dependencies": {
     "msw": "^3.0.13",

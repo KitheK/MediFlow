@@ -3,6 +3,7 @@ import { follow, operations, step } from './document.mjs'
 const JSON_TYPE = 'application/json'
 const FHIR_TYPE = 'application/fhir+json'
 const PERSONAL = /^(q|query|search|name|address)$|_name$|birth|dob|phone|email|diagnos/
+const NOT_FOR = /(^|_)(dos(e|es|age|ing)|alerts?|advi[cs]e|recommend(s|ed|ation|ations)?)(_|$)/
 const BIRTH_DATE = /^(dob|birth_date|date_of_birth)$/
 const isSuccess = ({ status }) => /^2\d\d$/.test(status)
 const isError = ({ status }) => /^[45]\d\d$/.test(status)
@@ -117,6 +118,13 @@ function* formats(contract, name, value) {
   }
 }
 
+function* purpose({ path, operation }) {
+  const words = [operation.operationId ?? '', path].map((name) => snake(name).replace(/[^a-z0-9]+/g, '_'))
+  if (words.some((name) => NOT_FOR.test(name))) {
+    yield 'MediFlow is not for dose advice, alerts or advice to patients, so no operation may offer them'
+  }
+}
+
 function* callers({ operation }, allowed) {
   const listed = operation['x-callers']
   const kinds = Object.keys(listed ?? {})
@@ -228,7 +236,7 @@ function* shapes(contract, node, where) {
 
 export function* breaches(contract, allowed) {
   for (const entry of operations(contract)) {
-    for (const rule of [callers, parameters, responses, examples, versions, pages]) {
+    for (const rule of [purpose, callers, parameters, responses, examples, versions, pages]) {
       for (const problem of rule(entry, rule === callers ? allowed : contract)) {
         yield `${entry.method} ${entry.path}: ${problem}`
       }

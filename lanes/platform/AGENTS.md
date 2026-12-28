@@ -111,6 +111,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
 - The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
 - The check knows moments and dates by the ends of their names, `_at` and `_date`. FHIR calls some moments a date, such as `recordedDate`, so `_date` also accepts the shared `Time`. No program can spot a moment called `started`, so the README asks the reviewer to.
+- The check refuses operations named after doses, alerts, advice or recommendations. It is the guard for the hazard that MediFlow is used to decide care. It reads names only, so the reviewer still looks for one under another name.
 - An example can't have a field its shape doesn't list, or a screen could be built on a field that never comes. Redocly checks this for simple shapes but misses `allOf` ones, such as pages, so our own rule covers those.
 - When an answer has a shape for each role, every shape must follow the rules.
 - A `GET` that sits beside a save must return the `version`. A screen can't save without it.
@@ -153,3 +154,14 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `aws-sdk-s3` is large, but only it can create storage that refuses changes, which E7-3 must test.
 - `matching` is optimised even in tests, because its issue has a time limit.
 - Build output goes in `build/cargo`, which Git already ignores.
+
+### The server base
+
+- `serve` wraps every router the same way: request body limit (413), request timeout (408), a request log, and `/health/live`. Defaults are 1 MiB and 30 seconds, and `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` change them: `serve` reads them with the same parser as `Settings` (`limits_from_env`), because it can't take `Settings` without changing every service. `ApiError` answers with the contract's `code` and `message` (409 is `outdated_version`). The request log is at INFO so a successful request is written too. Tests that read logs share one global subscriber, because a per-test one loses events when tests run in parallel. `serve` keeps its signature so no service has to change.
+- The body limit is `RequestBodyLimitLayer`, with Axum's own limit turned off, so a streamed body with no length is cut off at the same size as one with a length.
+- `/health/ready` is `platform::ready(db)` and is not added by `serve`, because `serve` has no database. A service merges it into its router.
+- Graceful shutdown waits for requests in progress. The time limit bounds how long that can take, so a stuck request can't hold a restart for ever.
+- `serve_until` takes the stop signal as an argument so a test can stop the server without sending a signal to the test program.
+- The request log holds the method and the route's own pattern, such as `/patients/{patient_id}`. What was typed is never logged, because anybody can type a name into an address. An address with no route is logged as `no such address`. `ApiError` never carries text: a database or other failure is logged by its class only and answers 500 `internal`.
+- Logs go through `platform::subscriber(writer)` so a test can read what would be written.
+- The database pool has a limit of connections (`DB_CONNECTIONS`, 10) and waits 5 seconds for one before failing.
