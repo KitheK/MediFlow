@@ -46,7 +46,7 @@ without upsetting the database.
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
 elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
 far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core` answers 404, "not found".
+every event. Any other address in `core`, except `/health/live`, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
