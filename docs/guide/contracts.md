@@ -84,7 +84,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 [identity.yaml](../../contracts/openapi/identity.yaml) is the first real contract. So far it covers who is signed in,
 hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
-admin may add or change one. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
+admin may add or change one. A manager sees only staff at their own hospital, and changing a person's role or hospital ends their sessions. Patients read their session at `/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
 
 ## Not built yet
 

@@ -7,8 +7,9 @@ paths:
     get:
       operationId: get_session
       summary: Show who is signed in
+      description: Staff only. A patient uses `/my/session`.
       x-callers:
-        roles: [patient, nurse, doctor, manager, analyst, viewer, admin]
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
       responses:
         '200':
           description: The signed-in person, as the server sees them
@@ -22,6 +23,30 @@ paths:
                     person_id: 019b5a00-0000-7000-8000-000000000101
                     role: nurse
                     hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    expires_at: '2026-12-26T18:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/session:
+    get:
+      operationId: get_my_session
+      summary: Show which patient is signed in
+      x-callers:
+        roles: [patient]
+      responses:
+        '200':
+          description: The signed-in patient, as the server sees them
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              examples:
+                patient:
+                  value:
+                    person_id: 019b5a00-0000-7000-8000-000000000201
+                    role: patient
+                    hospital_id: null
                     expires_at: '2026-12-26T18:00:00Z'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
@@ -123,6 +148,9 @@ paths:
     get:
       operationId: list_people
       summary: List the staff accounts
+      description: >-
+        A manager sees only staff at their own hospital. A manager who names another `hospital_id`
+        gets 403, and one who leaves it out gets their own hospital. An admin works across all hospitals.
       x-callers:
         roles: [manager, admin]
       parameters:
@@ -132,7 +160,7 @@ paths:
           in: query
           required: false
           schema:
-            $ref: ../common.yaml#/components/schemas/Role
+            $ref: '#/components/schemas/StaffRole'
         - name: hospital_id
           in: query
           required: false
@@ -209,6 +237,9 @@ paths:
     get:
       operationId: get_person
       summary: Open one staff account
+      description: >-
+        A manager may open only staff at their own hospital; any other account answers 403.
+        An admin may open any account.
       x-callers:
         roles: [manager, admin]
       responses:
@@ -231,7 +262,9 @@ paths:
       operationId: change_person
       summary: Change the role, hospital or status of a staff account
       description: >-
-        Setting the status to `archived` ends every session of that person at once.
+        Setting the status to `archived`, or changing the role or hospital, ends every session of that
+        person at once, so the old role or hospital never keeps its access. An admin works across all
+        hospitals and may change any staff account.
       x-callers:
         roles: [admin]
       requestBody:

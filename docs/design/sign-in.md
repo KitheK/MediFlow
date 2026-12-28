@@ -12,13 +12,14 @@ Keycloak does the signing in. MediFlow decides what a signed-in person may do.
 | patient | A person looking at their own record, through `/my` addresses only | No |
 | nurse | Ward staff | Yes |
 | doctor | Treating staff | Yes |
-| manager | Runs a hospital | Yes |
+| manager | Runs a hospital, and sees only staff at that hospital | Yes |
 | analyst | Reads reports | Yes |
 | viewer | Reads dashboards | Yes |
-| admin | Looks after accounts and hospitals | Yes |
+| admin | Looks after accounts and hospitals, across all hospitals | Yes, but not limited to it |
 
 The seven names are `Role` in `contracts/common.yaml`, and the contract uses that shape. Staff accounts can hold the
 six roles other than patient. A patient account is only made by linking a patient record.
+A patient reads their own session at `/my/session`; staff use `/session`.
 
 ## Kinds of sign-in
 
@@ -27,7 +28,8 @@ six roles other than patient. A patient account is only made by linking a patien
 The person uses a fingerprint, face or screen lock. No password and no email.
 
 - **Misuse:** a stolen, unlocked device signs in as its owner.
-- **Answer:** sessions are short, and archiving a person ends all their sessions at once.
+- **Answer:** sessions are short, and archiving a person, or changing their role or hospital, ends all their
+  sessions at once. A demoted or moved person never keeps the old access until a session runs out.
 
 ### 2. Passkey by QR code on a computer
 
@@ -40,7 +42,7 @@ The computer's browser shows a QR code. The person's own phone scans it and appr
 ### 3. Sign-in card
 
 Staff print a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
-`redeem_sign_in_code`, then sets up a passkey. The same card gets a patient back in after losing a phone.
+`redeem_sign_in_code`, then sets up a passkey. A new card gets a patient back in after losing a phone.
 
 - **Misuse, guessing:** an attacker tries codes, or tries dates of birth for a code they found. Five wrong tries lock
   the code. A wrong code and a wrong date of birth give the same answer, so neither can be found alone.
