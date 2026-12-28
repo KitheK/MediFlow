@@ -36,7 +36,10 @@ def mask(value):
     if isinstance(value, list):
         return [mask(item) for item in value]
     if isinstance(value, dict):
-        return {key: MASKED_FIELDS.get(key, mask(item)) for key, item in value.items()}
+        return {
+            key: MASKED_FIELDS[key] if key in MASKED_FIELDS and item is not None else mask(item)
+            for key, item in value.items()
+        }
     return value
 
 
@@ -62,7 +65,16 @@ def all_operations(app):
     return {f"{method} {template}" for method, template in operations(app)}
 
 
-def run_case(client, login, app, case, outcomes):
+def recorded_outcomes(app):
+    outcomes = {}
+    for path in case_files():
+        for step in json.loads(path.read_text(encoding="utf-8"))["steps"]:
+            kind = "success" if step["status"] < 400 else "refusal"
+            outcomes.setdefault(operation_of(app, step["method"], step["path"]), set()).add(kind)
+    return outcomes
+
+
+def run_case(client, login, app, case):
     saved = {}
     tokens = {role: login(role) for role in case.get("roles", [])}
     for step in case["steps"]:
@@ -85,10 +97,7 @@ def run_case(client, login, app, case, outcomes):
             assert body == step["body"], step
         for name, field in step.get("save", {}).items():
             saved[name] = response.json()[field]
-        operation = operation_of(app, step["method"], path)
-        assert operation or not path.startswith("/api"), step
-        kind = "success" if response.status_code < 400 else "refusal"
-        outcomes.setdefault(operation, set()).add(kind)
+        assert operation_of(app, step["method"], path) or not path.startswith("/api"), step
 
 
 def write_case(path, case):

@@ -70,8 +70,8 @@ together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
 
 The server now lives in `legacy/python-api/` and gets no new features. The Rust version is tested against it:
 [tests/parity/cases](../../tests/parity/cases/) holds recorded requests and the answers the server gave, one file
-for each area. Each step names the role that sends it, the request, and the status and body that came back. Ids and
-times in answers are replaced by `<id>` and `<time>`, and a step can save an id from its answer for later steps.
+for each area. Each step names the role that sends it, the request, and the status and body that came back. Ids,
+times, sign-in tokens, last-sign-in days and trend dates in answers are masked, for example as `<id>` or `<time>`, and a step can save an id from its answer for later steps.
 `make parity-legacy` replays every case and fails if an answer changed, or if an operation under `/api` lacks a
 recorded success or a recorded refusal. `make parity-legacy-record` writes the answers again after a deliberate change.
 

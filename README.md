@@ -27,7 +27,7 @@ For how each part works, read the [guide](docs/guide/README.md).
 ## What does not work
 
 - Appointments, doctors' schedules and a history of who saw or changed a record: the server has none.
-- Docker: `a Docker setup for the Python server no longer exists; the Dockerfile and compose file were broken and are gone.
+- Docker: a Docker setup for the Python server no longer exists; the Dockerfile and compose file were broken and are gone.
 - Redis, background jobs, real-time updates, offline use, insurance checks, document uploads, billing and
   exports: none exist.
 - Refreshing a token or signing out on the server: only signing in exists.

@@ -26,7 +26,7 @@ def test_make_test_runs_every_area():
     commands = plan("test")
     for words in ("pytest tests/tools", "tools.check_docs", "--recursive test", "cargo test"):
         assert words in commands
-    assert re.search(r"cd backend && .*-m pytest", commands)
+    assert re.search(r"cd legacy/python-api && .*-m pytest", commands)
 
 
 @needs_make
@@ -46,7 +46,7 @@ def test_a_new_area_joins_by_adding_one_file(tmp_path):
     (tmp_path / "make/rust.mk").write_text("test: rust-test\nrust-test:\n\tcargo test\n")
     commands = plan("test", tmp_path)
     assert "cargo test" in commands
-    assert not re.search(r"--recursive test|cd backend", commands)
+    assert not re.search(r"--recursive test|cd legacy/python-api", commands)
 
 
 @needs_make
