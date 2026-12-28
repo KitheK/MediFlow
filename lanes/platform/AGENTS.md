@@ -174,5 +174,6 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - The web image uses the unprivileged nginx on port 8080 and an unknown address falls back to `index.html`, because the app routes in the browser.
 - The list of contents is built from the lock file (`cargo tree --locked`) or the built files, and copied into the image, so no extra tool is needed to read it.
 - Each recipe has its own `.dockerignore` next to it, so the build context stays the whole repository without the other side's files.
-- The test starts only the web image on a read-only disk. A Rust service needs a database to stay up, so E1-4 tests that.
+- The test starts the web image and the gateway on a read-only disk. The gateway needs no database. The other Rust services need one to stay up, so E1-4 tests them.
+- Cargo writes to `build/cargo` (see `.cargo/config.toml`), so the recipe copies from there. Both stages use Debian bookworm, so the C code built in the first stage finds the glibc of the second.
 - The test fails, not skips, when Docker isn't running: a green result must mean images were built.
