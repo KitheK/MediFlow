@@ -103,8 +103,8 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
         print(f"::error::could not push {branch}: {pushed.stderr}")
         return 1
     summary = words(folder / "summary.md") or "The agent left no summary."
+    finished = passed(by_id(map_at(repo, new))[issue["id"]])
     if task == "build":
-        finished = passed(by_id(map_at(repo, new))[issue["id"]])
         try:
             gh.run("POST", "pulls", {
                 "title": f"{issue['id']}: {issue['title']}", "head": branch, "base": "main",
@@ -120,6 +120,9 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
             raise
     else:
         gh.run("POST", f"issues/{number}/comments", {"body": summary})
+        body = gh.run("GET", f"pulls/{number}")["body"] or ""
+        if finished and body.startswith("Part of #"):
+            gh.run("PATCH", f"pulls/{number}", {"body": body.replace("Part of", "Closes", 1)})
     return 0
 
 

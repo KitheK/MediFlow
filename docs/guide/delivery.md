@@ -78,4 +78,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person is written, but it is off and hasn't been tried yet. It would get Rust and the test database before Claude starts, so a failed download costs no model time.
+- Building issues without a person is off, and its trial isn't finished. The first run opened #146, but its shell didn't
+  start, so it couldn't run any test. Now a run checks its shell first and stops if that fails. It also gets Rust and
+  the test database before Claude starts, so a failed download costs no model time.

@@ -45,9 +45,21 @@ def test_what_the_builder_needs_is_installed_before_claude_starts():
         assert agent.index("git switch") < agent.index(command) < agent.index("claude -p")
 
 
+def test_the_builder_stops_before_the_work_if_its_shell_does_not_start():
+    agent = job("agent")
+    packages = agent.index("apt-get install --yes --no-install-recommends bubblewrap socat")
+    allowed = agent.index("sysctl --write kernel.apparmor_restrict_unprivileged_userns=0")
+    check = agent.index("- name: Check the builder's shell")
+    assert max(packages, allowed) < check < agent.index("- name: Work")
+    step = agent[check:agent.index("- name: Work")]
+    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in step
+    assert '--allowedTools "Bash(bash .loop/check-shell.sh)"' in step
+    assert "grep -qx shell .loop/shell.txt" in step and "grep -qx token .loop/shell.txt" in step
+
+
 def test_nothing_claude_runs_or_reads_can_see_its_token():
     agent = job("agent")
-    assert 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"' in agent
+    assert agent.count('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"') == agent.count("claude -p")
     assert re.search(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
 
 

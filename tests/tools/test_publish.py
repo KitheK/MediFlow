@@ -21,7 +21,7 @@ class FakeGitHub:
     def run(self, method, path, payload=None):
         if method == "GET":
             assert path == "pulls/12"
-            return {"head": {"ref": self.branch}}
+            return {"head": {"ref": self.branch}, "body": "Part of #9\n\nIt works."}
         self.sent.append((method, path, payload))
         return {"number": 50, "html_url": "https://pr"}
 
@@ -207,6 +207,25 @@ def test_a_fix_goes_on_top_of_the_pull_request_and_opens_no_second_one(work):
     second = work.git("ls-remote", "origin", "refs/heads/issue/E0-1").split()[0]
     assert code == 0 and work.git("rev-parse", f"{second}^") == first
     assert not [x for x in gh.sent if x[1] == "pulls"]
+
+
+@pytest.mark.parametrize("finished", [True, False])
+def test_a_fix_that_finishes_the_issue_makes_its_pull_request_close_it(work, finished):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.git("checkout", "-q", first)
+    work.write("app/E0-1/new.py", "x = 2\n")
+    if finished:
+        done = copy.deepcopy(work.data)
+        done["issues"][0] |= {"passes": True, "status": "done"}
+        work.write_map(done)
+    pack(work)
+    gh, code = send(work, "fix", first)
+    changed = [payload for method, path, payload in gh.sent if method == "PATCH"]
+    assert code == 0
+    assert changed == ([{"body": "Closes #9\n\nIt works."}] if finished else [])
 
 
 def test_a_repaired_conflict_keeps_both_parents(work):
