@@ -777,8 +777,8 @@
         "A decision record says why Redis holds no patient data"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "safety-docs"
