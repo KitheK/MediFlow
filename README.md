@@ -1,376 +1,100 @@
-# Mediflow Medical Platform
+# MediFlow
 
-A comprehensive, production-ready medical workflow management system with a modern React frontend and FastAPI backend. Built for healthcare professionals to manage patients, resources, appointments, and analytics with enterprise-grade security and performance.
+MediFlow is a hospital management app: a Python server and a web app for staff. It is also the starting point of a
+larger plan to rebuild it in Rust as a national health platform.
 
-## 🚀 Quick Start
+> **Not ready for real patient data.** Every patient in this repository is made up. The app has not been reviewed
+> for privacy or security, and it keeps no history of who saw or changed a record. It makes no claim to meet HIPAA,
+> GDPR or any other law. Do not put real people's records in it.
 
-### Prerequisites
-- Python 3.13+
-- Node.js 22 or 24. Newer versions leave out `corepack`, which the web app will need
-- `make`. On Windows, `winget install ezwinports.make` adds it. Run the `make` commands in Git Bash
+## What works today
 
-The database is a SQLite file that is created for you. See [Installation & Running](#installation--running).
+- **Accounts and roles.** Staff sign in with a password and get a token that expires. Five wrong tries lock an
+  account for 15 minutes. Roles decide what each person may open.
+- **Patients.** Create, list, edit and delete patient records. Admit and discharge them, and record outcomes,
+  readmissions and satisfaction scores.
+- **Beds and stays.** Admitting a patient takes a bed and discharging frees it, together or not at all.
+- **Resources.** Departments, beds, staff and equipment.
+- **Reports.** A dashboard, occupancy and readmission trends, department performance, patient outcomes and resource
+  use. Costs are shown only to managers, analysts and admins.
+- **Web app.** React and TypeScript pages for the above. Appointments and Doctors show sample data, marked as such.
 
-## 🛠️ Technology Stack
+For how each part works, read the [guide](docs/guide/README.md).
 
-### Backend (FastAPI/Python)
-- **FastAPI** - Modern Python web framework with automatic API docs
-- **SQLAlchemy** - Database ORM with relationship management
-- **SQLite/PostgreSQL** - Database storage with migration support
-- **JWT Authentication** - Secure token-based authentication
-- **bcrypt** - Password hashing and security
-- **Pydantic** - Data validation and serialization
-- **uvicorn** - ASGI server for production deployment
-- **Docker** - Containerization and deployment
+## What does not work
 
-### Frontend (React.js)
-- **React 18+** - Modern UI framework with hooks
-- **React Query (@tanstack/react-query)** - Server state management
-- **Recharts** - Advanced data visualization and analytics
-- **Tailwind CSS** - Utility-first styling
-- **Axios** - HTTP client for API communication
-- **React Router** - Client-side routing
-- **Jest & Testing Library** - Comprehensive testing suite
-- **Webpack** - Module bundling and optimization
+- Appointments, doctors' schedules and a history of who saw or changed a record: the server has none.
+- Docker: `backend/docker-compose.yml` points at folders that don't exist.
+- Redis, background jobs, real-time updates, offline use, insurance checks, document uploads, billing and
+  exports: none exist.
+- Refreshing a token or signing out on the server: only signing in exists.
 
-### Database & Security
-- **SQLAlchemy Models** - Relational data modeling
-- **JWT Tokens** - Secure API authentication
-- **Password Hashing** - bcrypt security implementation
-- **CORS Support** - Cross-origin resource sharing
-- **Input Validation** - Pydantic schema validation
+## Plans
 
-## 📊 Core Features
+These are plans, not features. The Rust platform is described in
+[the national platform plan](docs/superpowers/plans/2026-12-26-national-platform.md), and its issues are built one at
+a time. A phone app, a patient app, PostgreSQL tests, a duplicate-patient check and everything else in that plan are
+not built yet. [docs/guide](docs/guide/README.md) says what exists after each change.
 
-### Patient Management System
-- **Comprehensive Patient Profiles** - Demographics, medical history, insurance
-- **Medical Records** - EHR-compliant record keeping with audit trails
-- **Patient Search & Filtering** - Advanced search capabilities
-- **Document Management** - Upload and manage patient documents
-- **Insurance Verification** - Real-time coverage checking
+## Run it
 
-### Resource Management
-- **Medical Equipment Tracking** - Availability, maintenance, allocation
-- **Staff Scheduling** - Doctor availability and appointment management
-- **Inventory Management** - Medical supplies and medication tracking
-- **Room Management** - Facility scheduling and utilization
+You need Python 3.13+, Node.js 22 or 24, and `make`. On Windows, `winget install ezwinports.make` adds it, and
+you run the `make` commands in Git Bash.
 
-### Analytics & Reporting
-- **Real-time Dashboard** - Live metrics and KPIs
-- **Patient Analytics** - Demographics, visit patterns, outcomes
-- **Resource Utilization** - Equipment usage, staff efficiency
-- **Financial Reports** - Revenue tracking, billing analytics
-- **Custom Reports** - Exportable data analysis
+| Task | Command |
+| --- | --- |
+| List all commands | `make` |
+| Create your admin account (once) | `make server-admin` |
+| Start the server (http://localhost:8000/docs lists its addresses) | `make server-start` |
+| Start the web app, in a second terminal | `make web-start` |
+| Bring the database up to date after getting new code, with the server stopped | `make server-upgrade` |
+| Build the web app | `make web-build` |
+| Test the server | `make server-test` |
+| Test the web app | `make web-test` |
+| Run every test and check | `make test` |
+| Check the links in the documents | `make docs-check` |
 
-### Authentication & Security
-- **JWT-based Authentication** - Secure token management
-- **Role-based Access Control** - Fine-grained permissions
-- **Password Security** - bcrypt hashing with salt
-- **Session Management** - Secure user sessions
-- **API Rate Limiting** - Protection against abuse
-  
-### Installation & Running
+Sign in at the address the web app prints, normally http://localhost:3000.
 
-The commands below are for Windows. On macOS or Linux, write `venv/bin/python` instead of `venv\Scripts\python`.
+The database is a SQLite file created for you. The upgrade keeps your accounts and records, and copies a SQLite file
+first. For PostgreSQL, back up with `pg_dump` yourself.
 
-**1. Set up the server** (once):
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\python -m pip install -r requirements-dev.txt
-```
+## Settings
 
-**2. Create your admin account** (once). It asks for a username, email, name and password:
-```bash
-venv\Scripts\python -m app.create_admin
-```
+All are optional for local use. Put them in `backend/.env`:
 
-**3. Start the server** and leave it running:
-```bash
-venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
-```
-
-**4. Start the web app** in a second terminal, from the top folder of the project:
-```bash
-make web-start
-```
-
-Sign in at the address it prints, normally `http://localhost:3000`. If another program is using port 3000,
-the web app picks or offers a different one; nothing else needs to change.
-
-**After getting new code**, stop the server and bring the database up to date before starting it again:
-```bash
-cd backend
-venv\Scripts\python -m pip install -r requirements-dev.txt
-venv\Scripts\python -m app.upgrade_database
-```
-It keeps your accounts and records, and saves a copy of the old database beside it first
-(`mediflow.before-<version>.db`). That copy is only made for SQLite: back up PostgreSQL yourself first, with `pg_dump`.
-Running it again when nothing is new changes nothing. The server won't start
-until this is done, and says so.
-
-- API documentation: `http://localhost:8000/docs`
-- Appointments and Doctors show sample data only. The server has no endpoints for them yet.
-- Docker is not working yet: `backend/docker-compose.yml` points at folders and a frontend Dockerfile that don't exist.
-
-## 📁 Complete Project Structure
-
-```
-mediflow/
-├── backend/                       # FastAPI Backend
-│   ├── app/                       # Main application package
-│   │   ├── api/                   # API route handlers
-│   │   │   ├── analytics.py       # Analytics endpoints
-│   │   │   ├── auth.py           # Authentication endpoints
-│   │   │   ├── patients.py       # Patient management endpoints
-│   │   │   ├── resources.py      # Resource management endpoints
-│   │   │   └── __init__.py
-│   │   ├── core/                 # Core configuration and security
-│   │   │   ├── config.py         # Application configuration
-│   │   │   ├── security.py       # Security utilities (JWT, password hashing)
-│   │   │   └── __init__.py
-│   │   ├── models/               # SQLAlchemy database models
-│   │   │   ├── base.py           # Base model class
-│   │   │   ├── patient.py        # Patient model
-│   │   │   ├── outcome.py        # Medical outcome model
-│   │   │   ├── resource.py       # Resource model
-│   │   │   ├── analytics.py      # Analytics data model
-│   │   │   ├── user.py           # User accounts and roles
-│   │   │   └── __init__.py
-│   │   ├── schemas/              # Pydantic schemas for validation
-│   │   │   ├── patient.py        # Patient schemas
-│   │   │   ├── outcome.py        # Outcome schemas
-│   │   │   ├── resource.py       # Resource schemas
-│   │   │   ├── user.py           # User schemas
-│   │   │   ├── analytics.py      # Analytics schemas
-│   │   │   └── __init__.py
-│   │   ├── database.py           # Database configuration and connection
-│   │   ├── main.py               # FastAPI application entry point
-│   │   ├── create_admin.py       # Creates the first admin account
-│   │   ├── upgrade_database.py   # Creates the database or brings it up to date
-│   │   ├── migrations/           # One file for each change to the database
-│   │   └── __init__.py
-│   ├── venv/                     # Python virtual environment
-│   ├── docker-compose.yml        # Docker Compose configuration
-│   ├── Dockerfile               # Docker image definition
-│   ├── init.sql                 # Database initialization script
-│   ├── mediflow.db              # SQLite database file (created with your admin account)
-│   ├── tests/                   # Server tests
-│   ├── requirements.txt         # Python dependencies
-│   └── requirements-dev.txt     # The same, plus test tools
-└── README.md                    # Project documentation
-```
-
-The web app has a folder of its own, `apps/web/`. The packages it shares with other apps are in `packages/`.
-
-
-
-## 🔧 API Endpoints
-
-### Authentication
-- `POST /api/auth/login` - User login with JWT token
-- `POST /api/auth/register` - New user registration
-- `POST /api/auth/refresh` - Refresh access token
-- `POST /api/auth/logout` - Secure logout
-
-### Patient Management
-- `GET /api/patients` - List all patients with pagination
-- `POST /api/patients` - Create new patient record
-- `GET /api/patients/{id}` - Get detailed patient information
-- `PUT /api/patients/{id}` - Update patient details
-- `DELETE /api/patients/{id}` - Archive patient record
-- `GET /api/patients/{id}/history` - Patient medical history
-
-### Resource Management
-- `GET /api/resources` - List medical resources
-- `POST /api/resources` - Add new resource
-- `PUT /api/resources/{id}` - Update resource availability
-- `GET /api/resources/availability` - Check resource availability
-- `POST /api/resources/{id}/allocate` - Allocate resource
-
-### Analytics & Reporting
-- `GET /api/analytics/overview` - System overview statistics
-- `GET /api/analytics/patient-stats` - Patient demographic analytics
-- `GET /api/analytics/resource-usage` - Resource utilization metrics
-- `GET /api/analytics/financial` - Revenue and billing reports
-
-## 🚀 Deployment
-
-### Docker Deployment (Production)
-```bash
-# Build and start all services
-docker-compose -f docker-compose.prod.yml up --build -d
-
-# View logs
-docker-compose logs -f
-
-# Scale backend services
-docker-compose up --scale backend=3
-```
-
-### Manual Production Deployment
-
-**Backend:**
-```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Set production environment
-export ENVIRONMENT=production
-export DATABASE_URL=postgresql://user:pass@localhost/mediflow
-export SECRET_KEY=<your own key, see Configuration>
-
-# Create or upgrade the database
-python -m app.upgrade_database
-
-# Start with gunicorn
-gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
-```
-
-**Frontend:**
-```bash
-# Build for production
-make web-build
-```
-Then serve the `build` folder it makes, inside the web app's folder, with nginx or another static server.
-
-## 🧪 Testing & Development
-
-### Backend Testing
-```bash
-cd backend
-venv\Scripts\python -m pytest
-```
-
-### Frontend Testing
-```bash
-make web-test
-```
-
-### Checks on Pull Requests
-Each part of the project belongs to a lane, and each lane has its own checks. A pull request runs the checks of
-every lane it touches, all at once, plus shared tests when lanes meet. [The lanes folder](lanes/) holds them.
-Cursor then reviews the change: see [Setting up the Cursor review](docs/github-setup.md).
-
-### Development Scripts
-```bash
-# Build the web app for production (also runs the type checker and linter)
-make web-build
-
-# Run every test and check
-make test
-```
-
-## ⚙️ Configuration
-
-### Environment Variables
-All optional for local use. Put them in `backend/.env`:
 ```env
 ENVIRONMENT=local
 DATABASE_URL=sqlite:///./mediflow.db
 SECRET_KEY=<paste your own key here>
 ACCESS_TOKEN_EXPIRE_MINUTES=30
+ALLOWED_ORIGINS=["http://localhost:3000"]
 ```
-`SECRET_KEY` signs the login tokens, and the built-in default is public in this repository. Before anyone else can
-reach the server, set `ENVIRONMENT=production` and make your own key:
+
+`SECRET_KEY` signs the login tokens, and its default is public in this repository. The server won't start with a
+known or short key (under 32 characters) if `ENVIRONMENT` isn't `local`, the database isn't SQLite, or
+`ALLOWED_ORIGINS` lists an address other than this computer. It can't tell when you share a local setup some other
+way, such as `--host 0.0.0.0`, so set your own key first:
+
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-The server won't start with an example key, or one shorter than 32 characters, if `ENVIRONMENT` isn't `local`, the database isn't SQLite, or
-`ALLOWED_ORIGINS` lists an address other than this computer. It can't tell when you share a purely local setup
-some other way, such as `--host 0.0.0.0`, so set the key yourself first.
 
-If the web app and server are hosted at different addresses, build the web app with `REACT_APP_API_URL` set to
-the server's address, and add the web app's address to `ALLOWED_ORIGINS`.
+If the web app and server are at different addresses, build the web app with `REACT_APP_API_URL` set to the
+server's address, and add the web app's address to `ALLOWED_ORIGINS`.
 
-### Frontend Configuration
-The React app automatically connects to the backend API and includes:
-- Responsive design for all screen sizes
-- Progressive Web App (PWA) capabilities
-- Optimized bundle splitting
-- Service worker for offline functionality
+## Where things are
 
-## 📈 Performance & Monitoring
+| Folder | Holds |
+| --- | --- |
+| `backend/` | The Python server (FastAPI, SQLAlchemy) |
+| `apps/web/` | The web app (React, Vite) |
+| `packages/` | Parts the web and future apps will share |
+| `lanes/` | The decisions and checks of each part of the project |
+| `docs/` | The guide and the plans |
+| `make/`, `tools/` | The commands and the tools behind the checks |
 
-### Backend Performance
-- **Async/Await**: FastAPI's asynchronous request handling
-- **Database Connection Pooling**: Efficient database connections
-- **Caching**: Redis integration for frequent queries
-- **Background Tasks**: Celery for heavy operations
+## Contributing
 
-### Frontend Performance
-- **Code Splitting**: Automatic bundle optimization
-- **Lazy Loading**: Component-level code splitting
-- **Memoization**: React.memo and useMemo optimizations
-- **Service Worker**: Caching and offline functionality
-
-## 🔒 Security Features
-
-### Data Protection
-- **HIPAA Compliance** - Healthcare data protection standards
-- **Encryption at Rest** - Database encryption for sensitive data
-- **SSL/TLS** - Secure data transmission
-- **Input Sanitization** - Protection against injection attacks
-
-### Access Control
-- **JWT Authentication** - Stateless token-based auth
-- **Role-based Permissions** - Granular access control
-- **Session Management** - Secure user sessions
-- **Audit Logging** - Complete activity tracking
-
-## 📋 Future Roadmap
-
-### High Priority
-- [ ] **PostgreSQL Migration** - Production database upgrade
-- [ ] **Enhanced API Documentation** - Comprehensive Swagger docs
-- [ ] **Unit Test Coverage** - 90%+ test coverage
-- [ ] **Real-time Updates** - WebSocket integration
-- [ ] **Advanced Analytics** - Machine learning insights
-
-### Medium Priority
-- [ ] **Mobile App** - React Native companion app
-- [ ] **Microservices Architecture** - Service decomposition
-- [ ] **Advanced Search** - Elasticsearch integration
-- [ ] **Backup & Recovery** - Automated backup system
-- [ ] **Multi-tenant Support** - Multiple facility management
-
-### Security & Compliance
-- [ ] **Two-factor Authentication** - Enhanced security
-- [ ] **Data Encryption** - End-to-end encryption
-- [ ] **Compliance Auditing** - HIPAA audit trails
-- [ ] **Penetration Testing** - Regular security assessments
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/new-feature`
-3. Make your changes with proper tests
-4. Run tests: `make test`
-5. Commit changes: `git commit -am 'Add new feature'`
-6. Push to branch: `git push origin feature/new-feature`
-7. Submit a pull request
-
-### Development Guidelines
-- Follow PEP 8 for Python code
-- Use ESLint and Prettier for JavaScript
-- Write tests for new features
-- Update documentation for API changes
-- Use conventional commit messages
-
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🆘 Support & Troubleshooting
-
-### Common Issues
-- **Docker Build Failures**: Check Docker version and available memory
-- **API Connection Issues**: Verify backend is running on port 8000
-- **Database Errors**: Check database initialization and permissions
-- **Frontend Build Issues**: Clear node_modules and reinstall
-
----
-
-**Built with ❤️ for healthcare professionals**
-
-*Simple, clean, and easy to run - perfect for medical practice management!*
+Work is done one issue at a time, and each pull request runs the checks of the parts it touches. Read
+[AGENTS.md](AGENTS.md) for the rules and [Setting up the Cursor review](docs/github-setup.md) for the review.
