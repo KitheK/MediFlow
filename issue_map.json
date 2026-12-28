@@ -252,8 +252,8 @@
         "Searching for a name leaves no name in the server log"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app",
