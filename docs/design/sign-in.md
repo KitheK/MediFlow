@@ -2,7 +2,7 @@
 
 Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). Its
 first part holds the session, hospitals and staff. The patient accounts and sign-in cards named below
-(`issue_sign_in_code`, `redeem_sign_in_code`, `/my/account`) are written in the next part.
+(`issue_sign_in_code`, `redeem_sign_in_code`, `/my/account`), and the staff setup codes, are written in the next part.
 Keycloak does the signing in. MediFlow decides what a signed-in person may do.
 
 ## Roles
@@ -56,7 +56,25 @@ Staff print a card for a patient with `issue_sign_in_code`. The patient scans it
 - **Misuse, enumeration:** the redeem address is public, so it is rate limited and its answers never say whether a
   patient exists.
 
-### 4. Services
+### 4. Staff setup code
+
+A new staff account can't sign in until it has a passkey, and nobody can make that passkey by knowing only a name or
+an account ID. An admin asks for a setup code and gives it to the person face to face. The person enters it and makes
+their passkey there and then. An admin does the same for somebody who has lost their phone.
+
+The code is long and random, works once and lasts 24 hours. It is shown once, and only a scrambled copy is stored.
+Five wrong tries lock it, and a new code cancels the old one. The very first admin is made on the server itself, by
+the Keycloak setup in E2-2, and never through the web.
+
+- **Misuse, claiming an account early:** someone signs in to a new account before its owner does. Without the code
+  there is no way in, and every refusal gives the same answer, so it doesn't show which accounts are waiting.
+- **Misuse, interception:** someone reads the code over a shoulder or in a message. Hand it over in person and never
+  by email. If it was used first by somebody else, the owner's code fails. An admin then issues a new one, which ends
+  the passkeys and sessions made with the old one.
+- **Misuse, by an admin:** an admin makes a code for a colleague's account and uses it. Issuing and using a code are
+  both recorded with the admin's name, and the colleague's own passkeys stop working, so they notice.
+
+### 5. Services
 
 `pass`, `mpi`, `worker` and `core` call each other with their own identity, never a person's. An operation listing
 services refuses people, and an operation listing roles refuses services.
@@ -64,7 +82,7 @@ services refuses people, and an operation listing roles refuses services.
 - **Misuse:** a person's token is used to reach an internal address. Services and roles are separate lists in the
   contract, so the access rules refuse it.
 
-### 5. Emergency access
+### 6. Emergency access
 
 A doctor or nurse may open a record at another hospital by giving a reason.
 
@@ -74,6 +92,7 @@ A doctor or nurse may open a record at another hospital by giving a reason.
 ## Rules that follow from this
 
 - Patient addresses start with `/my` and never take a patient number, so a patient can't ask for another patient.
-- Only `redeem_sign_in_code` is public. Everything else needs a sign-in and a role.
+- Only the two addresses that take a code, a patient's or a staff member's, are public. Everything else needs a
+  sign-in and a role.
 - Every change to an account is recorded, and a save with an outdated `version` returns 409.
 - Locking, rate limits and session lengths are set in the Keycloak and gateway issues, not in this contract.

@@ -201,8 +201,8 @@ paths:
       operationId: add_person
       summary: Add a staff account
       description: >-
-        Creates a person with no sign-in. The person sets up a passkey the first time they sign in.
-        A patient account is never made here.
+        Creates a person who can't sign in yet. They need a one-time setup code from an admin to make their
+        first passkey (docs/design/sign-in.md, section 4). A patient account is never made here.
       x-callers:
         roles: [admin]
       requestBody:
