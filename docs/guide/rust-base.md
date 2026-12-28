@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address answers "not built" or "not found".
+**The five services start, but they do nothing useful yet.** Every address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -26,11 +26,11 @@ The code is split into crates, which are Rust's packages.
 
 | Service | What it will do | What it does now |
 | --- | --- | --- |
-| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything |
+| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
 | `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
-| `pass` | Issues and checks Care Passes | Answers 501 to everything |
-| `mpi` | Finds records of the same person across regions | Answers 501 to everything |
+| `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
+| `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
 Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
 
@@ -82,7 +82,7 @@ didn't answer.
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
 | `REDIS_URL` | Optional, and not used yet |
-| `LISTEN` | Address and port. Without it, port 8080. It is the only setting `gateway` reads |
+| `LISTEN` | Address and port. Without it, port 8080. `gateway` reads only this and the two limit settings below |
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
 | `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
