@@ -1,7 +1,7 @@
 # Flaw register
 
 Every flaw found in the plan review of 26 December 2026, and how each stands. The review read and tested the Python app
-that MediFlow started from. [What is known about the plan itself](#flaws-in-the-plan) has its own table.
+that MediFlow started from. Kithe keeps it outside this repository, and the [plan](superpowers/plans/2026-12-26-national-platform.md) links to it. [What is known about the plan itself](#flaws-in-the-plan) has its own table.
 
 - **Fixed:** the change is merged. The last column names the issue that made it.
 - **Planned:** the named issue fixes it, and isn't done until its test passes.
