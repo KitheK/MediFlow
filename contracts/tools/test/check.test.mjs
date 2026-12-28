@@ -42,7 +42,20 @@ test('a folder with no contracts yet passes', async (t) => {
   assert.deepEqual(await lintContracts(root), [])
 })
 
+test('a list of medicines is not taken for advice', async (t) => {
+  assert.deepEqual(await problemsAfter(t, (c) => { list(c).operationId = 'list_medicines' }), [])
+})
+
 const broken = {
+  'an operation that works out a dose': [
+    (c) => { list(c).operationId = 'suggest_dose' }, /GET \/meals: .*not for/],
+  'an operation that raises an alert, in FHIR style': [
+    (c) => { list(c).operationId = 'raiseAlert' }, /GET \/meals: .*not for/],
+  'an address that gives advice': [
+    (c) => {
+      c.paths['/patient-advice'] = c.paths['/meals/today']
+      delete c.paths['/meals/today']
+    }, /GET \/patient-advice: .*not for/],
   'an operation without a list of callers': [
     (c) => delete list(c)['x-callers'], /GET \/meals: .*x-callers/],
   'an empty list of roles': [

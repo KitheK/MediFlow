@@ -44,6 +44,8 @@ The check also refuses a contract that goes its own way:
 - an ID, a time, a list or an error that doesn't use the shared shape
 - a save that doesn't send the `version`, or doesn't say what happens when it is outdated
 - a name, birth date, phone number, email or free search in an address, because addresses end up in logs
+- an operation whose name or address is about doses, alerts, advice or recommendations, because MediFlow must never
+  offer them
 - an answer without an example, or an example with a field its shape doesn't list
 
 It recognises IDs, times and personal details by the name of the field, such as `patient_id` or `changed_at`. It
