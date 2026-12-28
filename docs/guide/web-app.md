@@ -24,7 +24,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
   others. No menu links to them. They hold no records, so for now any signed-in person can open the patient ones.
-- **Shared packages:** `ui`, `tokens` and `api-client` are places for parts that the staff and patient apps will
+- **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
+  and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
+  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
+  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so no page calls an outside service. A test checks that every text and
+  background pair passes WCAG AA contrast.
+- **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
   share. They are connected but still empty.
 
 ## Where the code is

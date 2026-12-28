@@ -20,6 +20,11 @@ The shared look, every staff page, and the web app that runs today.
 - `ui` has no single entry point, so a page loads only the folders it names.
 - A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
 - `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
+- `tokens` keeps each value in `src/index.ts` and again in `src/tokens.css`. A test fails if they differ, so a future phone app reads the same numbers the web app shows.
+- The colours and text sizes come from the mock-ups Kithe approved. `reading` is the body size on patient pages and `body` the one on staff pages. The mock-ups show no error state, so `danger700` was chosen here.
+- `border` marks a control's edge and `line` a divider. Neither is for text.
+- `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
+- The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
 
 ## Dependencies
 
