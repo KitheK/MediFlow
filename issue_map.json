@@ -239,7 +239,9 @@
         "backend/app/models/patient.py",
         "backend/app/migrations/versions/0003_patient_version.py",
         "backend/tests/test_patient_identity.py",
-        "backend/tests/test_admissions.py"
+        "backend/tests/test_admissions.py",
+        "apps/web/src/old/services/api.ts",
+        "apps/web/src/old/services/api.test.ts"
       ],
       "what": "Warn on the same name and birth date, refuse a birth date in the future, and add a version number so an outdated save is refused. Add a search that sends the name in the request body.",
       "acceptance": [
@@ -254,7 +256,8 @@
       "passes": false,
       "notes": "",
       "router": [
-        "python-app"
+        "python-app",
+        "web-old"
       ],
       "priority": 65
     },
@@ -2701,6 +2704,7 @@
       "epic": "E8",
       "lane": "staff-web",
       "depends_on": [
+        "E0-6",
         "E8-9",
         "E8-10",
         "E8-11",
@@ -2724,6 +2728,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:staff-web",
         "size:S",
         "whole-area"
@@ -3124,6 +3129,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:mobile",
         "size:M",
         "whole-area"
