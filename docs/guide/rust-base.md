@@ -15,7 +15,7 @@ The code is split into crates, which are Rust's packages.
 | Crate | Purpose | State |
 | --- | --- | --- |
 | `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
-| `cache` | Short-lived answers and request limits in Redis | A stand-in that doesn't use Redis yet. It reads the database every time and refuses every request it is asked to allow |
+| `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | A stand-in. It refuses every code and can't make one |
 | `matching` | Finding records of the same person | Empty |
@@ -81,7 +81,7 @@ didn't answer.
 | `REGION` | `north`, `south` or `national` |
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
-| `REDIS_URL` | Optional, and not used yet |
+| `REDIS_URL` | Optional. Without it, the cache keeps nothing and each copy counts requests alone |
 | `LISTEN` | Address and port. Without it, port 8080. `gateway` reads only this and the two limit settings below |
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
 | `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
@@ -161,4 +161,4 @@ curl -i http://localhost:8080/nowhere
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
 - Sign-in and the rules for who may do what (E2-2, E2-3).
-- The real cache (E1-12), and everything about passes.
+- Everything about passes.

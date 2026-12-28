@@ -1,0 +1,301 @@
+openapi: 3.1.0
+info:
+  title: Visits
+  version: 1.0.0
+paths:
+  /my/appointments:
+    post:
+      operationId: request_appointment
+      summary: Ask for an appointment
+      description: >-
+        The patient is the one in the sign-in, never a field of the request. The new appointment is `requested` until
+        staff confirm it.
+      x-callers:
+        roles:
+          - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAppointment'
+      responses:
+        '201':
+          description: The new request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                requested:
+                  $ref: '#/components/examples/Requested'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/appointments/{appointment_id}:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    get:
+      operationId: get_my_appointment
+      summary: Open one of the patient's own appointments
+      x-callers:
+        roles:
+          - patient
+      responses:
+        '200':
+          description: The appointment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                confirmed:
+                  $ref: '#/components/examples/Confirmed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /appointments/{appointment_id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: confirm_appointment
+      summary: Confirm a request and say how to prepare
+      x-callers:
+        roles:
+          - nurse
+          - doctor
+          - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+                - how_to_prepare
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                how_to_prepare:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+      responses:
+        '200':
+          description: The confirmed appointment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                confirmed:
+                  $ref: '#/components/examples/Confirmed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /appointments/{appointment_id}/arrived:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: mark_appointment_arrived
+      summary: Mark that the patient has arrived
+      x-callers:
+        roles:
+          - nurse
+          - doctor
+          - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The appointment, now arrived
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                arrived:
+                  $ref: '#/components/examples/Arrived'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+components:
+  parameters:
+    AppointmentId:
+      name: appointment_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+  responses:
+    StepRefused:
+      description: Somebody saved first, or the record is not in a state that allows this step
+      content:
+        application/json:
+          schema:
+            $ref: ../common.yaml#/components/schemas/Error
+          examples:
+            outdated_version:
+              value:
+                code: outdated_version
+                message: Somebody else changed this. Open it again, then make your change.
+            step_refused:
+              value:
+                code: step_refused
+                message: This step is not allowed from where it is now.
+  schemas:
+    ProcedureType:
+      type: string
+      enum:
+        - day_surgery
+        - mri_with_contrast
+        - blood_test
+        - vaccination
+        - other
+      description: Decides which sections a Care Pass shows. `other` shows the full general view.
+    NewAppointment:
+      type: object
+      required:
+        - hospital_id
+        - procedure_type
+        - starts_at
+      additionalProperties: false
+      properties:
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        procedure_type:
+          $ref: '#/components/schemas/ProcedureType'
+        starts_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    Appointment:
+      type: object
+      required:
+        - id
+        - version
+        - patient_id
+        - hospital_id
+        - procedure_type
+        - status
+        - starts_at
+        - proposed_starts_at
+        - how_to_prepare
+        - decline_reason
+        - created_at
+        - changed_at
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        procedure_type:
+          $ref: '#/components/schemas/ProcedureType'
+        status:
+          type: string
+          enum:
+            - requested
+            - confirmed
+            - moved
+            - arrived
+            - completed
+            - cancelled
+        starts_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        proposed_starts_at:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Time
+            - type: 'null'
+          description: A requested move that staff have not confirmed. `starts_at` stands until they do.
+        how_to_prepare:
+          type:
+            - string
+            - 'null'
+          maxLength: 300
+          description: One line on how to prepare. Null until staff confirm the appointment.
+        decline_reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 300
+        created_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+  examples:
+    Requested:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 1
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: requested
+        starts_at: '2026-12-30T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: null
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T10:00:00Z'
+    Confirmed:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 2
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: confirmed
+        starts_at: '2026-12-30T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T11:00:00Z'
+    Arrived:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 5
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: arrived
+        starts_at: '2026-12-31T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-31T08:55:00Z'
