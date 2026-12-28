@@ -86,6 +86,7 @@ didn't answer.
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
 | `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
 
@@ -95,6 +96,7 @@ didn't answer.
 - `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
 - Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
 - Logs are JSON, one INFO line per request with its method, address, status and time, for successful requests too. The address is written as the program defines it, such as `/patients/{patient_id}`, and never as it was typed. An unknown one is written as `no such address`. So a name typed into an address, a body, a header or a query never appears. Tests send made-up names through each of these and check that none was written.
+- Traces are sent with OpenTelemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each request is one span holding its method and route pattern, the same two things the log holds, and nothing else: no log lines, no headers, no body. A test sends made-up names through an address, a header, a query and a body and checks that no exported span has any of them.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:
