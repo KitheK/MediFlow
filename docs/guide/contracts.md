@@ -85,8 +85,7 @@ come, as later parts of the same issue.
 
 ### The hospital contract
 
-[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
-of a hospital:
+[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the people and things of a hospital:
 
 - departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
   `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
@@ -95,7 +94,13 @@ of a hospital:
 - `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
   changing a staff member answers with the same salary shape, so only managers and admins ever receive one
 
-Equipment, beds, admissions, discharges and outcomes are still to come, as later parts of the same issue.
+- equipment: list, add and change. A piece has a department, a name, a type and a status of available, in use,
+  maintenance or retired. Anyone on staff may list it; only managers and admins add or change it
+- beds: list, add and change. A bed has a department, a number and a status. A manager or admin can only mark a bed
+  available or in maintenance. `occupied` appears only when an admission takes the bed, so no one can type it in
+
+Admissions, discharges and outcomes are still to come, as a later part of the same issue, so the hospital contract is
+not finished yet.
 
 ## Where the code is
 
