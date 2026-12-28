@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 
@@ -55,8 +56,19 @@ def test_web_packages_are_installed_by_main_s_code_because_the_shell_may_not_wri
     agent = job("agent")
     assert agent.index("run: make web-install\n") < agent.index("git switch")
     probe = agent.split("cat > .loop/check-shell.sh")[1].split("claude -p")[0]
-    assert "if make web-install > /dev/null 2>&1; then echo web; fi" in probe
-    assert "for need in database home network web; do" in agent
+    assert "if make web-install > .loop/web.log 2>&1; then echo web; fi" in probe
+    assert "for need in database home network; do" in agent
+
+
+def test_a_web_issue_stops_before_the_work_if_the_packages_do_not_install():
+    step = job("agent").split("claude -p")[1]
+    check = step.split("if ! grep -qx web .loop/shell.txt; then")[1].split("- name: Work")[0]
+    assert "tail -n 30 .loop/web.log" in check
+    pattern = re.search(r"grep -qE '([^']+)' .loop/issue.json", check)[1]
+    issues = {i["id"]: i for i in json.loads((ROOT / "issue_map.json").read_text(encoding="utf-8"))["issues"]}
+    assert re.search(pattern, json.dumps(issues["E8-2"], indent=1))
+    assert not re.search(pattern, json.dumps(issues["E1-3"], indent=1))
+    assert "exit 1" in check
 
 
 def test_a_fix_finishes_the_issue_too():

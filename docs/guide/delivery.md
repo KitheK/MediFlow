@@ -83,10 +83,12 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 ## Not built yet
 
 - The loop hasn't started an issue by itself yet. On 28 December 2026 it was switched on for one run and had nothing
-  ready to start. Keep it off until E1-1 and E1-2 are recorded as done. They are built, but it would build
-  them again.
+  ready to start. The issues that were built early are now recorded as done, so others are ready.
 - Building issues without a person works, but it is off, so an issue starts only with the label `build-now` or a manual
-  run of **Build**. The trial, #146, was built, refused by Cursor, corrected by a second run and then merged. Another run
-  tested all the Rust code. No new Rust or web code has been built this way yet, and an issue that needs a new web
-  package can't be. Each run checks its shell first and stops if it doesn't start. Rust, the test database and the web packages are
-  ready before Claude begins, so a failed download costs no model time.
+  run of **Build**. The trial, E0-8, was built in #146 and #149. Cursor refused each once, a second run corrected it,
+  and it was merged. Other runs tested all the Rust code and the contract rules. No new Rust code has been built this
+  way yet.
+- Web issues can't be built this way yet, because the web packages don't install in the builder's shell. A run on one
+  stops at its first check and shows why.
+- Each run checks its shell first and stops if it doesn't start. Rust and the test database are ready before Claude
+  begins, so a failed download costs no model time.
