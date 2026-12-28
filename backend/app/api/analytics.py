@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, or_, desc, extract
+from sqlalchemy import func, and_, or_, desc, extract, case
 from typing import List, Optional, Dict, Any
 from datetime import date, datetime, timedelta
 from uuid import UUID
@@ -22,7 +22,7 @@ from app.models.user import User
 router = APIRouter(dependencies=[Depends(area(read=ALL_STAFF, change=ADMIN_ONLY))])
 
 @router.get("/dashboard", response_model=DashboardMetrics)
-async def get_dashboard_metrics(
+def get_dashboard_metrics(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
@@ -96,7 +96,7 @@ async def get_dashboard_metrics(
     return metrics
 
 @router.get("/trends/occupancy", response_model=List[TrendData])
-async def get_occupancy_trends(
+def get_occupancy_trends(
     days: int = Query(30, ge=1, le=365),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -105,37 +105,39 @@ async def get_occupancy_trends(
     end_date = date.today()
     start_date = end_date - timedelta(days=days)
     
+    total_beds = db.query(func.count(Bed.id)).filter(Bed.is_deleted == 0).scalar()
+    admitted = dict(
+        db.query(Admission.admission_date, func.count(Admission.id))
+        .filter(Admission.is_deleted == 0, Admission.admission_date <= end_date)
+        .group_by(Admission.admission_date)
+        .all()
+    )
+    discharged = dict(
+        db.query(Discharge.discharge_date, func.count(Discharge.id))
+        .filter(Discharge.is_deleted == 0, Discharge.discharge_date <= end_date)
+        .group_by(Discharge.discharge_date)
+        .all()
+    )
+    admissions_count = sum(count for day, count in admitted.items() if day < start_date)
+    discharges_count = sum(count for day, count in discharged.items() if day < start_date)
+
     trends = []
     for i in range(days):
         current_date = start_date + timedelta(days=i)
-        
-        admissions_count = db.query(Admission).filter(
-            and_(
-                Admission.is_deleted == 0,
-                Admission.admission_date <= current_date
-            )
-        ).count()
-        
-        discharges_count = db.query(Discharge).filter(
-            and_(
-                Discharge.is_deleted == 0,
-                Discharge.discharge_date <= current_date
-            )
-        ).count()
-        
-        total_beds = db.query(Bed).filter(Bed.is_deleted == 0).count()
+        admissions_count += admitted.get(current_date, 0)
+        discharges_count += discharged.get(current_date, 0)
         occupancy_rate = ((admissions_count - discharges_count) / total_beds * 100) if total_beds > 0 else 0
-        
+
         trends.append(TrendData(
             date=current_date,
             value=round(occupancy_rate, 2),
             metric_name="occupancy_rate"
         ))
-    
+
     return trends
 
 @router.get("/trends/readmissions", response_model=List[TrendData])
-async def get_readmission_trends(
+def get_readmission_trends(
     days: int = Query(30, ge=1, le=365),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -164,79 +166,70 @@ async def get_readmission_trends(
     return trends
 
 @router.get("/departments/performance", response_model=List[DepartmentPerformance])
-async def get_department_performance(
+def get_department_performance(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
     """Get performance metrics by department"""
     departments = db.query(Department).filter(Department.is_deleted == 0).all()
     performance_data = []
-    
+
+    def by_department(column, measure, where):
+        return dict(db.query(column, measure).filter(*where).group_by(column).all())
+
+    beds = by_department(Bed.department_id, func.count(Bed.id), where=(Bed.is_deleted == 0,))
+    occupied = by_department(
+        Bed.department_id, func.count(Bed.id),
+        where=(Bed.is_deleted == 0, Bed.status == "occupied"),
+    )
+    stay_lengths = {
+        key: (average, count)
+        for key, average, count in db.query(
+            Admission.department_id, func.avg(Discharge.length_of_stay), func.count(Discharge.id)
+        ).join(Admission).filter(Discharge.is_deleted == 0).group_by(Admission.department_id).all()
+    }
+    readmissions = by_department(
+        Readmission.readmission_department_id, func.count(Readmission.id),
+        where=(Readmission.is_deleted == 0,),
+    )
+    satisfaction = {
+        key: average
+        for key, average in db.query(
+            Admission.department_id, func.avg(SatisfactionScore.overall_satisfaction)
+        ).join(Admission).filter(SatisfactionScore.is_deleted == 0).group_by(Admission.department_id).all()
+    }
+    costs = by_department(
+        CostAnalysis.department_id, func.sum(CostAnalysis.total_cost),
+        where=(CostAnalysis.is_deleted == 0,),
+    )
+    staff = {
+        key: (total, active or 0)
+        for key, total, active in db.query(
+            Staff.department_id, func.count(Staff.id),
+            func.sum(case((Staff.is_active == True, 1), else_=0)),
+        ).filter(Staff.is_deleted == 0).group_by(Staff.department_id).all()
+    }
+
     for dept in departments:
-        dept_beds = db.query(Bed).filter(
-            and_(Bed.department_id == dept.id, Bed.is_deleted == 0)
-        ).count()
-        occupied_beds = db.query(Bed).filter(
-            and_(
-                Bed.department_id == dept.id,
-                Bed.is_deleted == 0,
-                Bed.status == "occupied"
-            )
-        ).count()
+        dept_beds = beds.get(dept.id, 0)
+        occupied_beds = occupied.get(dept.id, 0)
         occupancy_rate = (occupied_beds / dept_beds * 100) if dept_beds > 0 else 0
-        
-        avg_los_result = db.query(func.avg(Discharge.length_of_stay)).join(Admission).filter(
-            and_(
-                Admission.department_id == dept.id,
-                Discharge.is_deleted == 0
-            )
-        ).scalar()
+
+        avg_los_result, dept_discharges = stay_lengths.get(dept.id, (None, 0))
         avg_los = float(avg_los_result) if avg_los_result else 0
-        
-        dept_discharges = db.query(Discharge).join(Admission).filter(
-            and_(
-                Admission.department_id == dept.id,
-                Discharge.is_deleted == 0
-            )
-        ).count()
-        
-        dept_readmissions = db.query(Readmission).filter(
-            and_(
-                Readmission.readmission_department_id == dept.id,
-                Readmission.is_deleted == 0
-            )
-        ).count()
-        
+
+        dept_readmissions = readmissions.get(dept.id, 0)
         readmission_rate = (dept_readmissions / dept_discharges * 100) if dept_discharges > 0 else 0
-        
-        satisfaction_result = db.query(func.avg(SatisfactionScore.overall_satisfaction)).join(Admission).filter(
-            and_(
-                Admission.department_id == dept.id,
-                SatisfactionScore.is_deleted == 0
-            )
-        ).scalar()
+
+        satisfaction_result = satisfaction.get(dept.id)
         patient_satisfaction = float(satisfaction_result) if satisfaction_result else 0
-        
-        total_costs = db.query(func.sum(CostAnalysis.total_cost)).filter(
-            and_(
-                CostAnalysis.department_id == dept.id,
-                CostAnalysis.is_deleted == 0
-            )
-        ).scalar()
+
+        total_costs = costs.get(dept.id)
         cost_efficiency = float(total_costs) if total_costs else 0
-        
-        total_staff = db.query(Staff).filter(
-            and_(Staff.department_id == dept.id, Staff.is_deleted == 0)
-        ).count()
-        active_staff = db.query(Staff).filter(
-            and_(
-                Staff.department_id == dept.id,
-                Staff.is_deleted == 0,
-                Staff.is_active == True
-            )
-        ).count()
+
+        total_staff, active_staff = staff.get(dept.id, (0, 0))
         staff_utilization = (active_staff / total_staff * 100) if total_staff > 0 else 0
-        
+
         performance_data.append(DepartmentPerformance(
             department_id=dept.id,
             department_name=dept.name,
@@ -253,7 +246,7 @@ async def get_department_performance(
     return performance_data
 
 @router.get("/patient-outcomes", response_model=PatientOutcomeSummary)
-async def get_patient_outcome_summary(
+def get_patient_outcome_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
@@ -311,7 +304,7 @@ async def get_patient_outcome_summary(
     )
 
 @router.get("/resource-utilization", response_model=ResourceUtilization)
-async def get_resource_utilization(
+def get_resource_utilization(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
@@ -355,7 +348,7 @@ async def get_resource_utilization(
     )
 
 @router.get("/cost-analysis", dependencies=[Depends(only(FINANCES))])
-async def get_cost_analysis(
+def get_cost_analysis(
     start_date: date = Query(...),
     end_date: date = Query(...),
     department_id: Optional[UUID] = Query(None),

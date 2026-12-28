@@ -32,7 +32,7 @@ def visible_equipment(item: Equipment, user: User) -> EquipmentResponse:
     return shown if user.role in FINANCES else hide(shown, "maintenance_cost")
 
 @router.post("/departments", response_model=DepartmentResponse, status_code=status.HTTP_201_CREATED)
-async def create_department(
+def create_department(
     department_data: DepartmentCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -46,7 +46,7 @@ async def create_department(
     return db_department
 
 @router.get("/departments", response_model=List[DepartmentResponse])
-async def get_departments(
+def get_departments(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -57,7 +57,7 @@ async def get_departments(
     return [visible_department(item, current_user) for item in departments]
 
 @router.get("/departments/{department_id}", response_model=DepartmentResponse)
-async def get_department(
+def get_department(
     department_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -77,7 +77,7 @@ async def get_department(
     return visible_department(department, current_user)
 
 @router.put("/departments/{department_id}", response_model=DepartmentResponse)
-async def update_department(
+def update_department(
     department_id: UUID,
     department_data: DepartmentUpdate,
     db: Session = Depends(get_db),
@@ -105,7 +105,7 @@ async def update_department(
     return department
 
 @router.post("/beds", response_model=BedResponse, status_code=status.HTTP_201_CREATED)
-async def create_bed(
+def create_bed(
     bed_data: BedCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -130,7 +130,7 @@ async def create_bed(
     return db_bed
 
 @router.get("/beds", response_model=List[BedResponse])
-async def get_beds(
+def get_beds(
     department_id: Optional[UUID] = Query(None),
     status: Optional[str] = Query(None),
     skip: int = Query(0, ge=0),
@@ -151,7 +151,7 @@ async def get_beds(
     return beds
 
 @router.get("/beds/{bed_id}", response_model=BedResponse)
-async def get_bed(
+def get_bed(
     bed_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -171,7 +171,7 @@ async def get_bed(
     return bed
 
 @router.put("/beds/{bed_id}", response_model=BedResponse)
-async def update_bed(
+def update_bed(
     bed_id: UUID,
     bed_data: BedUpdate,
     db: Session = Depends(get_db),
@@ -199,7 +199,7 @@ async def update_bed(
     return bed
 
 @router.post("/staff", response_model=StaffResponse, status_code=status.HTTP_201_CREATED)
-async def create_staff(
+def create_staff(
     staff_data: StaffCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -236,7 +236,7 @@ async def create_staff(
     return db_staff
 
 @router.get("/staff", response_model=List[StaffResponse])
-async def get_staff(
+def get_staff(
     department_id: Optional[UUID] = Query(None),
     role: Optional[str] = Query(None),
     is_active: Optional[bool] = Query(None),
@@ -261,7 +261,7 @@ async def get_staff(
     return [visible_staff(item, current_user) for item in staff]
 
 @router.get("/staff/{staff_id}", response_model=StaffResponse)
-async def get_staff_member(
+def get_staff_member(
     staff_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -281,7 +281,7 @@ async def get_staff_member(
     return visible_staff(staff, current_user)
 
 @router.put("/staff/{staff_id}", response_model=StaffResponse)
-async def update_staff(
+def update_staff(
     staff_id: UUID,
     staff_data: StaffUpdate,
     db: Session = Depends(get_db),
@@ -309,7 +309,7 @@ async def update_staff(
     return staff
 
 @router.post("/equipment", response_model=EquipmentResponse, status_code=status.HTTP_201_CREATED)
-async def create_equipment(
+def create_equipment(
     equipment_data: EquipmentCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -340,7 +340,7 @@ async def create_equipment(
     return db_equipment
 
 @router.get("/equipment", response_model=List[EquipmentResponse])
-async def get_equipment(
+def get_equipment(
     department_id: Optional[UUID] = Query(None),
     equipment_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -365,7 +365,7 @@ async def get_equipment(
     return [visible_equipment(item, current_user) for item in equipment]
 
 @router.get("/equipment/{equipment_id}", response_model=EquipmentResponse)
-async def get_equipment_item(
+def get_equipment_item(
     equipment_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
@@ -385,7 +385,7 @@ async def get_equipment_item(
     return visible_equipment(equipment, current_user)
 
 @router.put("/equipment/{equipment_id}", response_model=EquipmentResponse)
-async def update_equipment(
+def update_equipment(
     equipment_id: UUID,
     equipment_data: EquipmentUpdate,
     db: Session = Depends(get_db),
@@ -413,7 +413,7 @@ async def update_equipment(
     return equipment
 
 @router.get("/departments/{department_id}/utilization")
-async def get_department_utilization(
+def get_department_utilization(
     department_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)

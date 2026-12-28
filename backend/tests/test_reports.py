@@ -1,3 +1,12 @@
+import time
+from contextlib import contextmanager
+from datetime import date, timedelta
+from threading import Thread
+
+import pytest
+from sqlalchemy import event
+
+
 def test_dashboard_occupancy_counts_occupied_beds(client, admin, post, ward):
     post("/api/resources/beds", {
         "bed_number": "C-002", "department_id": ward["department"], "status": "occupied",
@@ -68,3 +77,107 @@ def test_department_utilization_reports_bed_use(client, admin, post, ward):
 
     assert response.status_code == 200
     assert response.json()["bed_utilization"] == 50.0
+
+
+@contextmanager
+def counted_queries():
+    from app.database import engine
+
+    statements = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+@pytest.fixture
+def busy_ward(client, admin, post, ward):
+    day = lambda back: (date.today() - timedelta(days=back)).isoformat()
+    second = post("/api/resources/beds", {"bed_number": "C-002", "department_id": ward["department"]})
+    other_patient = post("/api/patients/", {
+        "patient_id": "PAT000002", "first_name": "Brian", "last_name": "Otieno",
+        "date_of_birth": "1985-06-01", "gender": "male",
+    })["id"]
+    admissions = []
+    for number, patient, bed, back in (("A1", ward["patient"], ward["bed"], 6), ("A2", other_patient, second["id"], 3)):
+        response = client.post(f"/api/patients/{patient}/admissions", json={
+            "patient_id": patient, "department_id": ward["department"], "bed_id": bed,
+            "admission_number": number, "admission_date": day(back),
+            "admission_time": "10:30", "admission_type": "urgent",
+        }, headers=admin)
+        assert response.status_code == 201, response.text
+        admissions.append(response.json()["id"])
+    response = client.post(f"/api/patients/admissions/{admissions[0]}/discharge", json={
+        "admission_id": admissions[0], "discharge_date": day(2),
+        "discharge_time": "09:00", "discharge_status": "home",
+    }, headers=admin)
+    assert response.status_code == 201, response.text
+    post("/api/resources/staff", {
+        "employee_id": "E1", "first_name": "Sam", "last_name": "Lee",
+        "email": "e1@example.com", "role": "nurse",
+        "hire_date": "2020-01-01", "department_id": ward["department"],
+    })
+    return ward
+
+
+def test_occupancy_trend_has_the_same_figures(client, admin, busy_ward):
+    trend = client.get("/api/analytics/trends/occupancy?days=8", headers=admin).json()
+
+    assert [point["value"] for point in trend] == [0.0, 0.0, 50.0, 50.0, 50.0, 100.0, 50.0, 50.0]
+    assert trend[-1]["date"] == (date.today() - timedelta(days=1)).isoformat()
+
+
+def test_occupancy_trend_uses_one_query_per_table(client, admin, busy_ward):
+    with counted_queries() as statements:
+        client.get("/api/analytics/trends/occupancy?days=30", headers=admin)
+
+    reports = [s for s in statements if "FROM admissions" in s or "FROM discharges" in s or "FROM beds" in s]
+    assert len(reports) == 3
+
+
+def test_department_report_has_the_same_figures(client, admin, busy_ward):
+    report = client.get("/api/analytics/departments/performance", headers=admin).json()
+
+    assert len(report) == 1
+    assert report[0]["occupancy_rate"] == 50.0
+    assert report[0]["average_length_of_stay"] == 4.0
+    assert report[0]["staff_utilization"] == 100.0
+    assert report[0]["readmission_rate"] == 0.0
+
+
+def test_department_report_does_not_query_per_department(client, admin, post, busy_ward):
+    for number in range(5):
+        post("/api/resources/departments", {"name": f"Ward {number}", "department_type": "cardiology"})
+
+    with counted_queries() as statements:
+        client.get("/api/analytics/departments/performance", headers=admin)
+
+    assert len(statements) <= 12
+
+
+def test_another_request_answers_while_a_report_runs(client, admin, busy_ward):
+    from app.database import engine
+
+    def slow(conn, cursor, statement, parameters, context, executemany):
+        if "FROM admissions" in statement:
+            time.sleep(1)
+
+    event.listen(engine, "before_cursor_execute", slow)
+    try:
+        report = Thread(target=lambda: client.get("/api/analytics/trends/occupancy", headers=admin))
+        report.start()
+        time.sleep(0.2)
+        started = time.perf_counter()
+        response = client.get("/api/auth/me", headers=admin)
+        elapsed = time.perf_counter() - started
+        report.join()
+    finally:
+        event.remove(engine, "before_cursor_execute", slow)
+
+    assert response.status_code == 200
+    assert elapsed < 0.2

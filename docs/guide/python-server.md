@@ -36,6 +36,8 @@ stateDiagram-v2
 - If two people ask for the same bed at once, the second waits, then sees that it is taken.
 - A discharge before the admission is refused with 400, and a date in the future with 422.
 
+**Reports stay fast.** The occupancy trend and the department report each read a table once, grouped, instead of once per day or per department. Every address is an ordinary function, so the server runs it on a worker thread and a slow report doesn't hold up other requests.
+
 **Starting safely.** The server won't start with a known or short secret key once others can reach it, or with a
 database that needs upgrading. The upgrade copies a SQLite file first.
 
