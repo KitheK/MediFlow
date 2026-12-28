@@ -28,6 +28,9 @@ The shared look, every staff page, and the web app that runs today.
 - `ui/icons` is the one icon table, taken from the approved icons page. Icons come from `lucide-react` only, named by meaning, and a test fails if two meanings share a picture. An icon with a `label` is an image with a spoken name. Without one it is hidden, so use that only beside a word.
 - `apps/web/public` holds the app mark drawn as PNG and ICO files, because `index.html` and the manifest name them. A test fails if a named file is missing.
 - The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
+- `ui/forms` styles its parts with one `forms.css` that uses the token variables, because inline styles can't show a focus outline. A test reads that file to check the 44 pixel height and the outline, since the test browser applies no styles.
+- A field's label is a real `label` tied to its control, and the hint and error are linked with `aria-describedby`, so the control gets its name from the label alone. A field takes no `aria-label` of its own.
+- Radio buttons come in a `fieldset` whose `legend` names the group.
 
 ## Dependencies
 
