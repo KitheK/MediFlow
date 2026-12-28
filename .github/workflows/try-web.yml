@@ -1,0 +1,32 @@
+name: Try web packages
+on:
+  push:
+    branches: [try/web-packages]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update --quiet=2
+          sudo apt-get install --yes --no-install-recommends bubblewrap socat
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+          corepack enable
+          make web-install
+      - run: |
+          B="$PWD/node_modules/.bin"
+          ro() { bwrap --dev-bind / / --ro-bind "$B" "$B" "$@"; }
+          echo "RESULT write test"; ro touch "$B/x" 2>&1 | tail -1 || true
+          echo "RESULT install"; ro make web-install > a.log 2>&1 && echo OK || { echo FAILED; tail -25 a.log; }
+          echo "RESULT install without a terminal or CI"; ro env -u CI make web-install > b.log 2>&1 && echo OK || { echo FAILED; tail -25 b.log; }
+          echo "RESULT without network"; bwrap --dev-bind / / --unshare-net --ro-bind "$B" "$B" make web-install > c.log 2>&1 && echo OK || { echo FAILED; tail -25 c.log; }
+          echo "RESULT tests with no install"; ro make web-test PNPM="true" > /dev/null 2>&1; ro sh -c 'corepack pnpm --recursive test' > d.log 2>&1 && echo OK || { echo FAILED; tail -25 d.log; }
+          echo "RESULT end"
