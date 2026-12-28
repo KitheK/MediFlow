@@ -19,3 +19,6 @@ Patients, allergies, medicines, conditions and tests.
 - A medicine's dose is text the prescriber wrote. MediFlow keeps it and never works out, checks or suggests one.
 - An empty list means nobody has asked yet. A patient with no known allergies has one active allergy entry named `No known allergies`, code value `NKA`. A stopped medicine is `resolved` and stays in the history.
 - The kinds share one address with `{kind}`. The crates that serve them must mount it once and hand each kind to its owner: `medicines` for allergies, medicines and safety notes, `findings` for the rest.
+- The change history names the fields that changed and who did it, never the values, so reading it cannot leak a name or a medical detail. Nurses, doctors and admins read it, because the plan shows recent changes on the patient's page.
+- Archiving is its own operation and keeps the record. Nurses may do it too, as the plan's patients page says. An archived patient can't be changed, and a patient in a bed can't be archived, as in the Python app.
+- A contact is removed with its `version` in the query, so a stale screen can't remove a contact that somebody just changed. The query holds no name.

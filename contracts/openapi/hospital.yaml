@@ -193,6 +193,198 @@ paths:
           $ref: ../common.yaml#/components/responses/Invalid
         '409':
           $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/equipment:
+    get:
+      operationId: list_equipment
+      summary: List the equipment of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Equipment'
+              examples:
+                page:
+                  $ref: '#/components/examples/EquipmentPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_equipment
+      summary: Add a piece of equipment
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEquipment'
+      responses:
+        '201':
+          description: The new record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipment'
+              examples:
+                added:
+                  $ref: '#/components/examples/EquipmentOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/equipment/{equipment_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/EquipmentId'
+    patch:
+      operationId: change_equipment
+      summary: Change a piece of equipment
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipmentChange'
+      responses:
+        '200':
+          description: The changed record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipment'
+              examples:
+                changed:
+                  $ref: '#/components/examples/EquipmentOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/beds:
+    get:
+      operationId: list_beds
+      summary: List the beds of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Bed'
+              examples:
+                page:
+                  $ref: '#/components/examples/BedPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_bed
+      summary: Add a bed
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBed'
+      responses:
+        '201':
+          description: The new record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bed'
+              examples:
+                added:
+                  $ref: '#/components/examples/BedOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/beds/{bed_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/BedId'
+    patch:
+      operationId: change_bed
+      summary: Mark a bed available or out of service
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BedChange'
+      responses:
+        '200':
+          description: The changed record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bed'
+              examples:
+                changed:
+                  $ref: '#/components/examples/BedOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
 components:
   parameters:
     HospitalId:
@@ -203,6 +395,18 @@ components:
         $ref: ../common.yaml#/components/schemas/Id
     StaffId:
       name: staff_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    EquipmentId:
+      name: equipment_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    BedId:
+      name: bed_id
       in: path
       required: true
       schema:
@@ -273,6 +477,44 @@ components:
             is_active: true
             salary: '52000.00'
         next: null
+    EquipmentPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000401'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            name: Ventilator 12
+            equipment_type: ventilator
+            status: available
+        next: null
+    EquipmentOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000401'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        name: Ventilator 12
+        equipment_type: ventilator
+        status: available
+    BedPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000501'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            bed_number: C-14
+            status: available
+        next: null
+    BedOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000501'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        bed_number: C-14
+        status: available
   schemas:
     DepartmentType:
       type: string
@@ -396,4 +638,92 @@ components:
           pattern: ^\d{1,8}\.\d{2}$
         is_active:
           type: boolean
+      additionalProperties: false
+    EquipmentStatus:
+      type: string
+      enum: [available, in_use, maintenance, retired]
+    Equipment:
+      type: object
+      required: [id, version, hospital_id, department_id, name, equipment_type, status]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+        equipment_type:
+          type: string
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+    NewEquipment:
+      type: object
+      required: [department_id, name, equipment_type]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        equipment_type:
+          type: string
+          minLength: 1
+          maxLength: 50
+      additionalProperties: false
+    EquipmentChange:
+      type: object
+      required: [version]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+      additionalProperties: false
+    BedStatus:
+      type: string
+      description: A bed becomes occupied only by an admission, and is freed only by a discharge.
+      enum: [available, occupied, maintenance]
+    Bed:
+      type: object
+      required: [id, version, hospital_id, department_id, bed_number, status]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_number:
+          type: string
+        status:
+          $ref: '#/components/schemas/BedStatus'
+    NewBed:
+      type: object
+      required: [department_id, bed_number]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+      additionalProperties: false
+    BedChange:
+      type: object
+      required: [version, status]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        status:
+          type: string
+          enum: [available, maintenance]
       additionalProperties: false
