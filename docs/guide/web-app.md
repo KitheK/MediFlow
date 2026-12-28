@@ -34,6 +34,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
+- **Tables, status labels, headings and empty states:** `ui/data` holds `DataTable`, `StatusLabel`, `Heading` and
+  `EmptyState`. A table has a caption, column headers, and one column that heads each row, so a screen reader reads
+  each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
+  with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
+  the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
+  alone, and its colours pass the contrast test. Pages don't use them yet.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
