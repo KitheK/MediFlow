@@ -1,0 +1,399 @@
+openapi: 3.1.0
+info:
+  title: Hospital
+  version: 1.0.0
+paths:
+  /hospitals/{hospital_id}/departments:
+    get:
+      operationId: list_departments
+      summary: List the departments of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Department'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex0'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_department
+      summary: Add a department
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewDepartment'
+      responses:
+        '201':
+          description: The new department
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+              examples:
+                added:
+                  $ref: '#/components/examples/Ex1'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/staff:
+    get:
+      operationId: list_staff_members
+      summary: List the staff of a hospital, without salaries
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StaffMember'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex2'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_staff_member
+      summary: Add a staff member
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewStaffMember'
+      responses:
+        '201':
+          description: The new staff member, with salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                added:
+                  $ref: '#/components/examples/Ex3'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/staff/staff-with-salary:
+    get:
+      operationId: list_staff_members_with_salary
+      summary: List the staff of a hospital, with salaries
+      description: The only list that shows salaries.
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex4'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /hospitals/{hospital_id}/staff/{staff_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/StaffId'
+    patch:
+      operationId: change_staff_member
+      summary: Change a staff member
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffMemberChange'
+      responses:
+        '200':
+          description: The changed staff member, with salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                changed:
+                  $ref: '#/components/examples/Ex3'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+components:
+  parameters:
+    HospitalId:
+      name: hospital_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    StaffId:
+      name: staff_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+  examples:
+    Ex0:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000201'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            name: Cardiology
+            department_type: cardiology
+            total_beds: 20
+            available_beds: 6
+        next: null
+    Ex1:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000201'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        name: Cardiology
+        department_type: cardiology
+        total_beds: 0
+        available_beds: 0
+    Ex2:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000301'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            employee_code: EMP-0007
+            first_name: Imani
+            last_name: Sample
+            role: nurse
+            specialization: null
+            hire_date: '2020-05-04'
+            is_active: true
+        next: null
+    Ex3:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000301'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        employee_code: EMP-0007
+        first_name: Imani
+        last_name: Sample
+        role: nurse
+        specialization: null
+        hire_date: '2020-05-04'
+        is_active: true
+        salary: '52000.00'
+    Ex4:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000301'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            employee_code: EMP-0007
+            first_name: Imani
+            last_name: Sample
+            role: nurse
+            specialization: null
+            hire_date: '2020-05-04'
+            is_active: true
+            salary: '52000.00'
+        next: null
+  schemas:
+    DepartmentType:
+      type: string
+      enum: [emergency, surgery, cardiology, neurology, oncology, pediatrics, icu, general]
+    Department:
+      type: object
+      required: [id, version, hospital_id, name, department_type, total_beds, available_beds]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+        department_type:
+          $ref: '#/components/schemas/DepartmentType'
+        total_beds:
+          type: integer
+          minimum: 0
+        available_beds:
+          type: integer
+          minimum: 0
+    NewDepartment:
+      type: object
+      required: [name, department_type]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        department_type:
+          $ref: '#/components/schemas/DepartmentType'
+      additionalProperties: false
+    StaffRole:
+      type: string
+      enum: [doctor, nurse, technician, administrator, support]
+    StaffMember:
+      type: object
+      required: [id, version, hospital_id, department_id, employee_code, first_name, last_name, role, specialization, hire_date, is_active]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        employee_code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+        hire_date:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+    ManagerStaffMember:
+      description: The only staff shape with a salary. Only managers and admins ever receive it.
+      allOf:
+        - $ref: '#/components/schemas/StaffMember'
+        - type: object
+          required: [salary]
+          properties:
+            salary:
+              type: [string, 'null']
+              pattern: ^\d{1,8}\.\d{2}$
+    NewStaffMember:
+      type: object
+      required: [department_id, employee_code, first_name, last_name, role, hire_date]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        employee_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+          maxLength: 100
+        hire_date:
+          type: string
+          format: date
+        salary:
+          type: [string, 'null']
+          pattern: ^\d{1,8}\.\d{2}$
+      additionalProperties: false
+    StaffMemberChange:
+      type: object
+      required: [version]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+          maxLength: 100
+        salary:
+          type: [string, 'null']
+          pattern: ^\d{1,8}\.\d{2}$
+        is_active:
+          type: boolean
+      additionalProperties: false
