@@ -26,6 +26,9 @@ The shared look, every staff page, and the web app that runs today.
 - `border` marks a control's edge and `line` a divider. Neither is for text.
 - `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
 - The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
+- `ui/forms` styles its parts with one `forms.css` that uses the token variables, because inline styles can't show a focus outline. A test reads that file to check the 44 pixel height and the outline, since the test browser applies no styles.
+- A field's label is a real `label` tied to its control, and the hint and error are linked with `aria-describedby`, so the control gets its name from the label alone. A field takes no `aria-label` of its own.
+- Radio buttons come in a `fieldset` whose `legend` names the group.
 
 ## Dependencies
 

@@ -2205,8 +2205,8 @@
         "Each part has tests"
       ],
       "replaces": 7,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #7.",
       "router": [
         "ui-forms"

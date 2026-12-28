@@ -31,8 +31,13 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
-- **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
-  share. They are connected but still empty.
+- **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
+  a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
+  screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. No page uses
+  them yet. Their tests include an automatic accessibility check.
+- **Other shared packages:** `api-client` and the rest of `ui` (tables, icons and pop-up windows) are places for
+  parts that the staff and patient apps will share. They are connected but still empty.
 
 ## Where the code is
 
@@ -42,6 +47,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
 | [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
 | [packages](../../packages/) | The shared packages |
+| [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
