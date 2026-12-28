@@ -639,7 +639,7 @@ Add the missing PostgreSQL driver and gunicorn, and make the server tests run on
 
 - **Needs first:** E0-3
 - **Labels:** size:M
-- **Files:** `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/tests/conftest.py`, `make/server.mk`
+- **Files:** `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/tests/conftest.py`, `backend/tests/test_upgrade_database.py`, `make/server.mk`
 
 **Done when**
 
@@ -671,7 +671,7 @@ Warn on the same name and birth date, refuse a birth date in the future, and add
 
 - **Needs first:** E0-5
 - **Labels:** patient-safety, size:M
-- **Files:** `backend/app/api/patients.py`, `backend/app/schemas/patient.py`, `backend/app/models/patient.py`, `backend/app/migrations/versions/0003_patient_version.py`, `backend/tests/test_patient_identity.py`
+- **Files:** `backend/app/api/patients.py`, `backend/app/schemas/patient.py`, `backend/app/models/patient.py`, `backend/app/migrations/versions/0003_patient_version.py`, `backend/tests/test_patient_identity.py`, `backend/tests/test_admissions.py`
 
 **Done when**
 

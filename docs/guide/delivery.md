@@ -52,7 +52,7 @@ so check them there if it matters.
 | Rule for `main` | A pull request that passed `ci` and `cursor-review`, both set by GitHub Actions. Nobody may bypass it | [Rules](https://github.com/KitheK/MediFlow/rules), open to everyone |
 | Keys | The environments `cursor-review` and `builder` can be used from `main` only | Settings > Environments, for Kithe |
 | Builder app | It is on MediFlow only and may write contents, issues and pull requests, but not workflows or settings. Kithe confirmed this. That access may let it merge a pull request, but the rule for `main` allows only one that passed both checks. `hold` and `AUTO_MERGE` stop the merge job, not the app | Settings > Applications, for Kithe |
-| Loop | `LOOP_ENABLED` is `false`, with 3 issues at once and 20 runs a day | Settings > Secrets and variables > Actions, for Kithe |
+| Loop | `LOOP_ENABLED` is `true`, with 3 issues at once and 100 runs a day | Settings > Secrets and variables > Actions, for Kithe |
 
 **"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
 include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
@@ -82,12 +82,8 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- The loop hasn't started an issue by itself yet. On 28 December 2026 it was switched on for one run and had nothing
-  ready to start. The issues that were built early are now recorded as done, so others are ready.
-- Building issues without a person works, but it is off, so an issue starts only with the label `build-now` or a manual
-  run of **Build**. The trial, E0-8, was built in #146 and #149. Cursor refused each once, a second run corrected it,
-  and it was merged. Other runs tested all the Rust code and the contract rules. No new Rust code has been built this
-  way yet.
+- The loop has been on since 28 December 2026 and starts issues by itself. The first pull request it built and repaired
+  without a person was #164, a part of the patients contract. No new Rust code built this way has been merged yet.
 - No web issue has been built this way yet either. The web packages are installed before Claude begins, and if the
   builder's shell can't use them, a run on a web issue stops at the shell check and shows why. An issue that adds a web
   package has to be built in a session.
