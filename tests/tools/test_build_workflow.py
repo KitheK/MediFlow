@@ -54,7 +54,10 @@ def test_the_test_database_is_started_by_main_s_code_because_the_shell_has_no_do
 
 def test_web_packages_are_installed_by_main_s_code_because_the_shell_may_not_write_them():
     agent = job("agent")
-    assert agent.index("run: make web-install\n") < agent.index("git switch")
+    install = agent.split("- name: Install the web packages")[1].split("- name:")[0]
+    assert agent.index(install) < agent.index("git switch")
+    store = 'echo "pnpm_config_store_dir=$HOME/.local/share/pnpm/store" >> "$GITHUB_ENV"'
+    assert install.index(store) < install.index("export pnpm_config_store_dir=") < install.index("make web-install")
     probe = agent.split("cat > .loop/check-shell.sh")[1].split("claude -p")[0]
     assert "if make web-install > .loop/web.log 2>&1; then echo web; fi" in probe
     assert "for need in database home network; do" in agent
@@ -68,7 +71,7 @@ def test_a_web_issue_stops_before_the_work_if_the_packages_do_not_install():
     issues = {i["id"]: i for i in json.loads((ROOT / "issue_map.json").read_text(encoding="utf-8"))["issues"]}
     assert re.search(pattern, json.dumps(issues["E8-2"], indent=1))
     assert not re.search(pattern, json.dumps(issues["E1-3"], indent=1))
-    assert "exit 1" in check
+    assert check.index("grep -qE") < check.index("exit 1") < check.index("::warning::")
 
 
 def test_a_fix_finishes_the_issue_too():

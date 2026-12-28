@@ -88,7 +88,8 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
   run of **Build**. The trial, E0-8, was built in #146 and #149. Cursor refused each once, a second run corrected it,
   and it was merged. Other runs tested all the Rust code and the contract rules. No new Rust code has been built this
   way yet.
-- Web issues can't be built this way yet, because the web packages don't install in the builder's shell. A run on one
-  stops at its first check and shows why.
+- No web issue has been built this way yet either. The web packages are installed before Claude begins, and if the
+  builder's shell can't use them, a run on a web issue stops at the shell check and shows why. An issue that adds a web
+  package has to be built in a session.
 - Each run checks its shell first and stops if it doesn't start. Rust and the test database are ready before Claude
   begins, so a failed download costs no model time.
