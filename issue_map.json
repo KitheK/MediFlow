@@ -174,8 +174,8 @@
         "A fresh install starts on PostgreSQL"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app"
@@ -239,7 +239,9 @@
         "backend/app/models/patient.py",
         "backend/app/migrations/versions/0003_patient_version.py",
         "backend/tests/test_patient_identity.py",
-        "backend/tests/test_admissions.py"
+        "backend/tests/test_admissions.py",
+        "apps/web/src/old/services/api.ts",
+        "apps/web/src/old/services/api.test.ts"
       ],
       "what": "Warn on the same name and birth date, refuse a birth date in the future, and add a version number so an outdated save is refused. Add a search that sends the name in the request body.",
       "acceptance": [
@@ -254,7 +256,8 @@
       "passes": false,
       "notes": "",
       "router": [
-        "python-app"
+        "python-app",
+        "web-old"
       ],
       "priority": 65
     },
@@ -779,8 +782,8 @@
         "A decision record says why Redis holds no patient data"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "safety-docs"
@@ -2205,8 +2208,8 @@
         "Each part has tests"
       ],
       "replaces": 7,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #7.",
       "router": [
         "ui-forms"
@@ -2268,8 +2271,8 @@
         "Pop-up windows hold the keyboard focus, close with Escape and return focus afterwards"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "ui-overlays"
@@ -2340,8 +2343,8 @@
         "A page that uses a field missing from the contract fails to compile"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "api-client"
@@ -2701,6 +2704,7 @@
       "epic": "E8",
       "lane": "staff-web",
       "depends_on": [
+        "E0-6",
         "E8-9",
         "E8-10",
         "E8-11",
@@ -2724,6 +2728,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:staff-web",
         "size:S",
         "whole-area"
@@ -3124,6 +3129,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:mobile",
         "size:M",
         "whole-area"

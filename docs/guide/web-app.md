@@ -31,6 +31,16 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
+- **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
+  a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
+  screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. No page uses
+  them yet. Their tests include an automatic accessibility check.
+- **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
+  Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
+  short messages. While a window is open the keyboard stays inside it, Escape closes it, and focus goes back to the
+  button that opened it. A success message is read out politely and an error message at once. No page uses them yet.
+  Their tests include an automatic accessibility check.
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
@@ -42,8 +52,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   alone, and its colours pass the contrast test. Pages don't use them yet.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
-- **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
-  share. `api-client` is still empty.
+- **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
+  installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
+  contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
+  for tests. No page uses them yet.
+- **Other shared packages:** the rest of `ui` (tables) is a place for parts that the staff and patient apps will
+  share. It is connected but still empty.
 
 ## Where the code is
 
@@ -53,6 +67,8 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
 | [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
 | [packages](../../packages/) | The shared packages |
+| [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
+| [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
