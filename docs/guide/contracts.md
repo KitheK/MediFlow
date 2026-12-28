@@ -126,6 +126,23 @@ it is about, the time and the region. `data` holds IDs and, for some kinds, a `v
 birth date or a medical detail. The `kind` in the national contract is limited to the
 listed kinds, and a kind that isn't listed is refused.
 
+### The clinical contract
+
+[contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) covers allergies, medicines, safety notes,
+conditions, procedures, vaccinations, requested tests and test results. One set of four operations serves all eight
+kinds, named in the address:
+
+- list the entries of one kind for a patient, newest first
+- read one entry, to get its current `version` before a change
+- add an entry
+- change an entry. Entries are never deleted. A wrong one is set to `entered_in_error` and still shows in the list
+
+Every entry has a code, a plain name, the date it is about, the staff account that wrote it, and a source (staff,
+patient, laboratory, import or other). The code, author and source can't be changed afterwards. The server sets the
+author, so a caller can't claim to be someone else. A medicine may carry a dose written by the prescriber, which
+MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. No server answers
+them yet.
+
 ### The hospital contract
 
 [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the people and things of a hospital:
@@ -152,6 +169,7 @@ not finished yet.
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
+| [contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) | The clinical contract |
 | [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
 | [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
 | [contracts/events](../../contracts/events/) | The shape of each event |
@@ -178,6 +196,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
+- Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
 - The rest of the national contract: reports, patient matching and FHIR.
