@@ -36,7 +36,7 @@ For how each part works, read the [guide](docs/guide/README.md).
 
 These are plans, not features. The Rust platform is described in
 [the national platform plan](docs/superpowers/plans/2026-12-26-national-platform.md), and its issues are built one at
-a time. A phone app, a patient app, PostgreSQL tests, a duplicate-patient check and everything else in that plan are
+a time. A phone app, a patient app, a duplicate-patient check and everything else in that plan are
 not built yet. [docs/guide](docs/guide/README.md) says what exists after each change.
 
 ## Run it
@@ -54,13 +54,13 @@ you run the `make` commands in Git Bash.
 | Build the web app | `make web-build` |
 | Test the server | `make server-test` |
 | Test the web app | `make web-test` |
-| Run every test and check | `make test` |
+| Run every test and check (the Rust tests need Docker, which `make test` uses to start PostgreSQL) | `make test` |
 | Check the links in the documents | `make docs-check` |
 
 Sign in at the address the web app prints, normally http://localhost:3000.
 
 The database is a SQLite file created for you. The upgrade keeps your accounts and records, and copies a SQLite file
-first. PostgreSQL is not supported yet.
+first. The Python server does not support PostgreSQL yet. The Rust services and their tests use it, and `make db` starts a local copy with Docker.
 
 ## Settings
 
@@ -93,7 +93,7 @@ server's address, and add the web app's address to `ALLOWED_ORIGINS`.
 | `backend/` | The Python server (FastAPI, SQLAlchemy) |
 | `apps/web/` | The web app (React, Vite) |
 | `packages/` | Parts the web and future apps will share |
-| `crates/`, `services/`, `contracts/` | Placeholders for the planned Rust platform; nothing in them works yet |
+| `crates/`, `services/`, `contracts/` | The start of the planned Rust platform: settings, database, events and five services that start but answer "not built"; no feature of the app runs on it yet |
 | `lanes/` | The decisions and checks of each part of the project |
 | `docs/` | The guide and the plans |
 | `make/`, `tools/` | The commands and the tools behind the checks |

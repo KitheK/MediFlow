@@ -7,7 +7,7 @@ departments, beds, staff, equipment and reports.
 
 ## How it works
 
-It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default and can use PostgreSQL.
+It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. PostgreSQL is not supported yet, because nothing tests the server on it.
 
 | Area | Address | Read | Change |
 | --- | --- | --- | --- |
