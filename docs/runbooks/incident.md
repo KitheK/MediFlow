@@ -7,7 +7,9 @@ For when something fails. Every patient is made up, so this is practice for what
 1. **Say what you see**, in words, with the time in UTC. Do not paste names, birth dates or medical details anywhere, including the incident note.
 2. **Find the hazard** in the [hazard log](../safety/hazard-log.md) that this could trigger.
 3. **Stop the harm before the cause.** Pick the smallest step:
-   - A scan or permission looks wrong: cancel the Care Pass, which also stops its permission.
+   - A scan or permission looks wrong: cancel the appointment. That cancels its Care Pass, and the record then refuses
+     the permission (H7). Cancelling only the pass stops new scans, but a permission already given works until it
+     expires, up to 15 minutes later. To stop every permission at once, change the pass signing key.
    - A cached answer looks wrong: stop Redis. Reports slow down but stay right.
    - A bad release: roll back to the last version (E1-11).
    - Data may have leaked: sign every session out and rotate the pass signing key.
