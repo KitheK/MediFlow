@@ -367,6 +367,7 @@
       "router": [
         "python-app",
         "tests-parity",
+        "tools",
         "readme"
       ],
       "priority": 64
