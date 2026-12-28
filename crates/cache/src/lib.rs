@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -43,6 +43,7 @@ struct Link {
     client: Client,
     connection: AsyncMutex<Option<ConnectionManager>>,
     paused_until: Mutex<Option<Instant>>,
+    owed_deletes: Mutex<HashSet<String>>,
 }
 
 #[derive(Clone)]
@@ -58,6 +59,7 @@ impl Cache {
                 client,
                 connection: AsyncMutex::new(None),
                 paused_until: Mutex::new(None),
+                owed_deletes: Mutex::default(),
             })),
             Err(_) => {
                 tracing::warn!("REDIS_URL is not usable, the cache works without Redis");
@@ -68,34 +70,52 @@ impl Cache {
             link,
             own_counts: Arc::default(),
         };
-        if let Some(link) = &cache.link {
-            let _ = cache.connection(link).await;
-        }
+        let _: Option<String> = cache
+            .ask(false, async |mut c| {
+                redis::cmd("PING").query_async(&mut c).await
+            })
+            .await;
         cache
     }
 
-    async fn connection(&self, link: &Link) -> Option<ConnectionManager> {
-        if link.is_paused() {
+    async fn connection(&self, link: &Link, force: bool) -> Option<ConnectionManager> {
+        if !force && link.is_paused() {
             return None;
         }
         let mut slot = link.connection.lock().await;
         if let Some(connection) = slot.as_ref() {
             return Some(connection.clone());
         }
+        if !force && link.is_paused() {
+            return None;
+        }
         let config = ConnectionManagerConfig::new()
             .set_number_of_retries(0)
             .set_connection_timeout(Some(REDIS_PATIENCE))
             .set_response_timeout(Some(REDIS_PATIENCE));
-        let attempt = tokio::time::timeout(
-            REDIS_PATIENCE,
-            ConnectionManager::new_with_config(link.client.clone(), config),
-        )
-        .await;
-        match attempt {
-            Ok(Ok(connection)) => {
+        match ConnectionManager::new_with_config(link.client.clone(), config).await {
+            Ok(connection) => {
                 *slot = Some(connection.clone());
                 Some(connection)
             }
+            Err(_) => None,
+        }
+    }
+
+    async fn ask<T>(
+        &self,
+        force: bool,
+        run: impl AsyncFnOnce(ConnectionManager) -> redis::RedisResult<T>,
+    ) -> Option<T> {
+        let link = self.link.as_ref()?;
+        let attempt = tokio::time::timeout(REDIS_PATIENCE, async {
+            let connection = self.connection(link, force).await?;
+            run(connection).await.ok()
+        })
+        .await;
+        match attempt {
+            Ok(Some(answer)) => Some(answer),
+            Ok(None) if !force && link.is_paused() => None,
             _ => {
                 link.pause();
                 None
@@ -103,18 +123,22 @@ impl Cache {
         }
     }
 
-    async fn ask<T>(
-        &self,
-        run: impl AsyncFnOnce(ConnectionManager) -> redis::RedisResult<T>,
-    ) -> Option<T> {
-        let link = self.link.as_ref()?;
-        let connection = self.connection(link).await?;
-        match tokio::time::timeout(REDIS_PATIENCE, run(connection)).await {
-            Ok(Ok(answer)) => Some(answer),
-            _ => {
-                link.pause();
-                None
-            }
+    async fn delete(&self, name: &str) -> bool {
+        let Some(link) = self.link.as_ref() else {
+            return true;
+        };
+        let deleted: Option<i64> = self
+            .ask(true, async |mut c| {
+                redis::cmd("DEL").arg(name).query_async(&mut c).await
+            })
+            .await;
+        let mut owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
+        if deleted.is_some() {
+            owed.remove(name);
+            true
+        } else {
+            owed.insert(name.to_owned());
+            false
         }
     }
 
@@ -124,8 +148,13 @@ impl Cache {
         F: Future<Output = anyhow::Result<T>>,
     {
         let name = key.name();
+        if self.owes_delete(&name) && !self.delete(&name).await {
+            return load.await;
+        }
         let kept: Option<Option<String>> = self
-            .ask(async |mut c| redis::cmd("GET").arg(&name).query_async(&mut c).await)
+            .ask(false, async |mut c| {
+                redis::cmd("GET").arg(&name).query_async(&mut c).await
+            })
             .await;
         if let Some(Some(text)) = &kept
             && let Ok(value) = serde_json::from_str(text)
@@ -138,7 +167,7 @@ impl Cache {
         {
             let seconds = key.seconds();
             let _: Option<()> = self
-                .ask(async |mut c| {
+                .ask(false, async |mut c| {
                     redis::cmd("SET")
                         .arg(&name)
                         .arg(text)
@@ -153,16 +182,20 @@ impl Cache {
     }
 
     pub async fn forget(&self, key: Key) {
-        let name = key.name();
-        let _: Option<i64> = self
-            .ask(async |mut c| redis::cmd("DEL").arg(&name).query_async(&mut c).await)
-            .await;
+        self.delete(&key.name()).await;
+    }
+
+    fn owes_delete(&self, name: &str) -> bool {
+        self.link.as_ref().is_some_and(|link| {
+            let owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
+            owed.contains(name)
+        })
     }
 
     pub async fn allow(&self, who: &str, per_minute: u32) -> bool {
         let name = format!("cache:limit:{who}");
         let counted: Option<i64> = self
-            .ask(async |mut c| {
+            .ask(false, async |mut c| {
                 Script::new(COUNT_REQUEST)
                     .key(&name)
                     .arg(WINDOW.as_millis() as u64)

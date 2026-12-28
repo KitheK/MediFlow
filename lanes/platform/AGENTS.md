@@ -128,7 +128,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ### The cache
 
 - Only `Key::Departments` (10 minutes) and `Key::Dashboard` (30 seconds) exist, so the module has no way to store a patient. A hospital's id is the only thing in a key.
-- Every Redis call waits at most 100 ms. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way.
+- Connecting and asking Redis together wait at most 100 ms, so requests queued behind a connection attempt are cut off by the same limit and re-check the skip once they get the lock. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way. A `forget` is always tried, even during a skip. If it fails, the key is remembered and deleted before the cache trusts that key again; until then the answer is loaded without being stored.
 - Without Redis a request is loaded from the database and each gateway copy counts alone, so the limit is only looser, never wrong. A load that fails is passed on and never stored.
 - The count is one Lua script: add one, and give the key a 60 second life on the first request. Two copies can't both read the same number, which is how exactly 100 of 400 get through.
 - The limit tests for Redis start containers with `testcontainers`. The frozen and stopped tests that need no container use a socket that never answers and a closed port.

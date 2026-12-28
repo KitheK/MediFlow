@@ -221,3 +221,41 @@ async fn a_redis_frozen_after_start_costs_at_most_150_ms() {
     assert!(started.elapsed() < SLOWER_AT_MOST);
     container.unpause().await.unwrap();
 }
+
+#[tokio::test]
+async fn many_requests_at_once_against_a_frozen_redis_are_all_fast() {
+    let url = frozen_address().await;
+    let cache = Cache::connect(Some(&url)).await;
+    tokio::time::sleep(Duration::from_millis(2100)).await;
+    let started = Instant::now();
+    let mut tasks = Vec::new();
+    for _ in 0..20 {
+        let copy = cache.clone();
+        tasks.push(tokio::spawn(async move {
+            copy.get_or(Key::Dashboard(Uuid::now_v7()), async { Ok(1) })
+                .await
+                .unwrap()
+        }));
+    }
+    for task in tasks {
+        assert_eq!(task.await.unwrap(), 1);
+    }
+    assert!(started.elapsed() < SLOWER_AT_MOST);
+}
+
+#[tokio::test]
+async fn a_forget_during_a_freeze_is_not_lost() {
+    let (container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let loads = AtomicU32::new(0);
+    load_counting(&cache, Key::Departments(hospital), &loads).await;
+    container.pause().await.unwrap();
+    cache.forget(Key::Departments(hospital)).await;
+    container.unpause().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(2100)).await;
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        2
+    );
+}
