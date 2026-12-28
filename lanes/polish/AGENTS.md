@@ -36,7 +36,7 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - A new read that is open to all staff fails a test until someone decides on it.
 - Money figures are left empty for roles that may not see finances.
 - Every refused sign-in gets the same reply and takes as long, so it never shows whether an account exists.
-- A sign-in locks the user's row until it is saved, so tries sent at once are all counted. The row must be let go before returning, or the next try could freeze the server.
+- A sign-in locks the user's row until it is saved, so tries sent at once are all counted. `login` first runs an update that changes nothing on that row, because SQLite ignores `FOR UPDATE` and routes now run on worker threads. The row must be let go before returning, or the next try could freeze the server.
 - `ENVIRONMENT` set to anything but `local` means other people can reach the server, so a known or short secret key is refused.
 - Logging database statements also prints personal data and password hashes. Keep it off.
 - Run `app.upgrade_database` with the server stopped, after getting new code. It keeps every record and copies a SQLite file first. `FIRST_TABLES` lists the tables of version 0001, so leave it alone when tables are added.

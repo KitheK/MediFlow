@@ -184,3 +184,24 @@ def test_another_request_answers_while_a_report_runs(client, admin, busy_ward):
 
     assert response.status_code == 200
     assert elapsed < 0.2
+
+
+def test_sign_in_tries_sent_at_once_are_all_counted(client, login):
+    from app.database import SessionLocal
+    from app.models.user import User
+
+    login("admin")
+    sent = 4
+
+    def wrong_try():
+        client.post("/api/auth/login", data={"username": "admin-user", "password": "wrong"})
+
+    tries = [Thread(target=wrong_try) for _ in range(sent)]
+    for thread in tries:
+        thread.start()
+    for thread in tries:
+        thread.join()
+
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == "admin-user").one()
+        assert user.failed_login_attempts == sent

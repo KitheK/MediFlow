@@ -59,6 +59,10 @@ def login(
     db: Session = Depends(get_db)
 ):
     """Authenticate user and return access token"""
+    db.query(User).filter(User.username == form_data.username).update(
+        {User.failed_login_attempts: User.failed_login_attempts},
+        synchronize_session=False
+    )
     user = check_sign_in(db, form_data.username, form_data.password)
     
     if not user:
