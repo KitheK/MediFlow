@@ -76,15 +76,30 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
   sends `confirm_duplicate`
 - search, which is a `POST` so that names and birth dates travel in the body and never in an address
 - opening one patient
-- changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody saved first
-- archiving a patient, which only a doctor or an admin may do. Nothing is deleted
-- contacts: list, add, change and remove. Removing one needs its `version` in the address
-- the change history, open only to doctors and admins. It names the fields that changed and who did it, never the old or new values
-- the operations above are open to nurses, doctors and admins, as in the Python app, except where stated
+- changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody
+  saved first. An archived patient answers 409 `patient_archived`
+- archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
+  brings an archived patient back yet
+- the change history, which names the fields that changed and who did it, never the old or new values
+- the operations above are open to nurses, doctors and admins. In the Python app, only an admin may delete a patient
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-The patient's own `/my` addresses are still to come, with the patient accounts. Kithe still has to approve the contract.
+Contacts and the patient's own `/my` addresses are still to come, as later parts of the same issue.
+
+### The hospital contract
+
+[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
+of a hospital:
+
+- departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
+  `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
+  the counts out from them comes later
+- staff: list, add and change. Anyone on staff may list them, and the list has no salaries
+- `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
+  changing a staff member answers with the same salary shape, so only managers and admins ever receive one
+
+Equipment, beds, admissions, discharges and outcomes are still to come, as later parts of the same issue.
 
 ## Where the code is
 
@@ -113,7 +128,8 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
-- The patient's own `/my` addresses.
+- The rest of the patients contract, as listed above.
+- The rest of the hospital contract, as listed above.
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
