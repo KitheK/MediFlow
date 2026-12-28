@@ -481,8 +481,8 @@
         "Every operation lists the roles or services that may call it, and one without a list fails the check"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-rules"
