@@ -95,4 +95,4 @@ A doctor or nurse may open a record at another hospital by giving a reason.
 - Only the two addresses that take a code, a patient's or a staff member's, are public. Everything else needs a
   sign-in and a role.
 - Every change to an account is recorded, and a save with an outdated `version` returns 409.
-- Locking, rate limits and session lengths are set in the Keycloak and gateway issues, not in this contract.
+- Five wrong tries lock a code, and a locked code gets the same 403 as any other refusal. Too many requests get 429. The exact rate limits and session lengths are set in the Keycloak and gateway issues.

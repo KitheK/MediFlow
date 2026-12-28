@@ -350,7 +350,7 @@ paths:
       summary: Use a sign-in card to start making a passkey
       description: >-
         A wrong code, a wrong date of birth, an expired code and a used code all give the same 403 answer. Five
-        wrong tries lock the code. Success ends the patient's old passkeys, sessions and passes.
+        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success ends the patient's old passkeys, sessions and passes.
       x-callers:
         public: The patient has no passkey yet, so they can't be signed in. The code and the date of birth are the proof.
       requestBody:
@@ -415,7 +415,7 @@ paths:
       summary: Use a staff setup code to start making a passkey
       description: >-
         Every refusal gives the same 403 answer, so it never shows which accounts are waiting. Five wrong tries
-        lock the code.
+        lock the code, and a locked code gets the same 403 code_refused.
       x-callers:
         public: The new staff member has no passkey yet, so they can't be signed in. The code is the proof.
       requestBody:
