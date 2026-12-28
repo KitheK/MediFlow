@@ -174,8 +174,8 @@
         "A fresh install starts on PostgreSQL"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app"
