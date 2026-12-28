@@ -44,6 +44,21 @@ test('sorting works with the keyboard and is announced', async () => {
   expect(screen.getByRole('columnheader', { name: 'Beds' })).toHaveAttribute('aria-sort', 'none');
 });
 
+test('sorting ignores capitals and accents, as a person would', async () => {
+  const user = userEvent.setup();
+  const wards = ['Zulu', 'alpha', 'Émile', 'Fern'].map((name) => ({ id: name, name, beds: 1 }));
+  render(table(wards));
+  await user.click(screen.getByRole('button', { name: 'Ward' }));
+  expect(names()).toEqual(['alpha', 'Émile', 'Fern', 'Zulu']);
+});
+
+test('the arrow on a sorted column is not read out', async () => {
+  const user = userEvent.setup();
+  render(table());
+  await user.click(screen.getByRole('button', { name: 'Ward' }));
+  expect(screen.getByRole('button', { name: 'Ward' })).toHaveAccessibleName('Ward');
+});
+
 test('sorting numbers compares values, not text', async () => {
   const user = userEvent.setup();
   render(table());

@@ -21,6 +21,8 @@ type DataTableProps<Row> = {
 
 type Sort = { key: string; direction: 'ascending' | 'descending' } | null;
 
+const { compare } = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
 const cell = { padding: '8px 12px', textAlign: 'left', borderBottom: `1px solid ${colors.line}` } as const;
 
 export function DataTable<Row>({ caption, columns, rows, rowKey, rowHeader, emptyTitle, emptyText }: DataTableProps<Row>) {
@@ -30,7 +32,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, rowHeader, empt
     ? [...rows].sort((a, b) => {
         const x = sorter(a);
         const y = sorter(b);
-        const order = x < y ? -1 : x > y ? 1 : 0;
+        const order = typeof x === 'number' && typeof y === 'number' ? x - y : compare(String(x), String(y));
         return sort.direction === 'ascending' ? order : -order;
       })
     : rows;
@@ -64,7 +66,9 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, rowHeader, empt
                     style={{ font: 'inherit', fontWeight: 700, color: 'inherit', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                   >
                     {column.header}
-                    {sort?.key === column.key ? (sort.direction === 'ascending' ? ' ▲' : ' ▼') : ''}
+                    {sort?.key === column.key && (
+                      <span aria-hidden="true">{sort.direction === 'ascending' ? ' ▲' : ' ▼'}</span>
+                    )}
                   </button>
                 ) : (
                   column.header
