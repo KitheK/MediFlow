@@ -82,12 +82,15 @@ staff. The two operations that use a code are public, give one answer for every 
   saved first. An archived patient answers 409 `patient_archived`
 - archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
   brings an archived patient back yet
+- contacts, the people to reach for a patient: list, add, change and remove. Changing or removing one needs its
+  `version`. An archived patient's contacts can be read but not changed
 - the change history, which names the fields that changed and who did it, never the old or new values
 - the operations above are open to nurses, doctors and admins. In the Python app, only an admin may delete a patient
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-Contacts and the patient's own `/my` addresses are still to come, as later parts of the same issue.
+The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
+details, and change their phone, email, address and emergency contact.
 
 ### The visits contract
 
