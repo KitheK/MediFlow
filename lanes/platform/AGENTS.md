@@ -127,8 +127,8 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ### The cache
 
-- Only `Key::Departments` (10 minutes) and `Key::Dashboard` (30 seconds) exist, so the module has no way to store a patient. A hospital's id is the only thing in a key.
-- Connecting and asking Redis together wait at most 100 ms, so requests queued behind a connection attempt are cut off by the same limit and re-check the skip once they get the lock. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way. A `forget` is always tried, even during a skip. If it fails, the key is remembered and deleted before the cache trusts that key again; until then the answer is loaded without being stored.
+- Only `Key::Departments` (10 minutes) and `Key::Dashboard` (30 seconds) exist, so nothing can be stored under a patient. A hospital's id is the only thing in a key. The value can be anything, so the caller keeps patient details out of it.
+- Connecting and asking Redis together wait at most 100 ms, so requests queued behind a connection attempt are cut off by the same limit and re-check the skip once they get the lock. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way. A `forget` is always tried, even during a skip. If it fails, the key is remembered and deleted before the cache trusts that key again; until then the answer is loaded without being stored. Only the copy that failed remembers it, so another copy of `core` can serve the old list for up to 10 minutes after Redis comes back. A list loaded just before a change can also be stored just after it. E4-2 has to close both before it relies on the cache.
 - Without Redis a request is loaded from the database and each gateway copy counts alone, so the limit is only looser, never wrong. A load that fails is passed on and never stored.
 - The count is one Lua script: add one, and give the key a 60 second life on the first request. Two copies can't both read the same number, which is how exactly 100 of 400 get through.
 - The limit tests for Redis start containers with `testcontainers`. The frozen and stopped tests that need no container use a socket that never answers and a closed port.
@@ -161,3 +161,14 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `aws-sdk-s3` is large, but only it can create storage that refuses changes, which E7-3 must test.
 - `matching` is optimised even in tests, because its issue has a time limit.
 - Build output goes in `build/cargo`, which Git already ignores.
+
+### The server base
+
+- `serve` wraps every router the same way: request body limit (413), request timeout (408), a request log, and `/health/live`. Defaults are 1 MiB and 30 seconds, and `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` change them: `serve` reads them with the same parser as `Settings` (`limits_from_env`), because it can't take `Settings` without changing every service. `ApiError` answers with the contract's `code` and `message` (409 is `outdated_version`). The request log is at INFO so a successful request is written too. Tests that read logs share one global subscriber, because a per-test one loses events when tests run in parallel. `serve` keeps its signature so no service has to change.
+- The body limit is `RequestBodyLimitLayer`, with Axum's own limit turned off, so a streamed body with no length is cut off at the same size as one with a length.
+- `/health/ready` is `platform::ready(db)` and is not added by `serve`, because `serve` has no database. A service merges it into its router.
+- Graceful shutdown waits for requests in progress. The time limit bounds how long that can take, so a stuck request can't hold a restart for ever.
+- `serve_until` takes the stop signal as an argument so a test can stop the server without sending a signal to the test program.
+- The request log holds the method and the route's own pattern, such as `/patients/{patient_id}`. What was typed is never logged, because anybody can type a name into an address. An address with no route is logged as `no such address`. `ApiError` never carries text: a database or other failure is logged by its class only and answers 500 `internal`.
+- Logs go through `platform::subscriber(writer)` so a test can read what would be written.
+- The database pool has a limit of connections (`DB_CONNECTIONS`, 10) and waits 5 seconds for one before failing.

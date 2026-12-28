@@ -26,6 +26,7 @@ The shared look, every staff page, and the web app that runs today.
 - `border` marks a control's edge and `line` a divider. Neither is for text.
 - `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
 - `ui/icons` is the one icon table, taken from the approved icons page. Icons come from `lucide-react` only, named by meaning, and a test fails if two meanings share a picture. An icon with a `label` is an image with a spoken name. Without one it is hidden, so use that only beside a word.
+- `ui/data` sorts only in the table, on a column's `sortValue`, and shows the sort in `aria-sort` and in a polite status message. A status is an icon plus its word, and each kind has its own icon. Its colours must be pairs from `textPairs`, and a test checks the contrast.
 - `apps/web/public` holds the app mark drawn as PNG and ICO files, because `index.html` and the manifest name them. A test fails if a named file is missing.
 - The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
 - `ui/forms` styles its parts with one `forms.css` that uses the token variables, because inline styles can't show a focus outline. A test reads that file to check the 44 pixel height and the outline, since the test browser applies no styles.
@@ -52,3 +53,6 @@ The shared look, every staff page, and the web app that runs today.
 - `ui/overlays` uses Radix for the focus trap and Escape, and `react-hot-toast` for messages. Radix returns focus only to its own trigger, and these windows are opened by any button, so `useReturnFocus` remembers the element in focus at opening and refocuses it on close.
 - A message is `status` and polite, an error is `alert` and assertive. `react-hot-toast` ignores the role set in `toastOptions`, so `notify.error` sets it on each call. Errors stay for 8 seconds.
 - `ConfirmDialog` is an alert dialog, so a click outside doesn't close it, and Radix puts focus on the cancel button first. Overlay styles are in `overlays.css`, with token variables only.
+- `api-client/scripts/generate.mjs` writes `src/generated` from `contracts/openapi`: one types file for each contract, a merged `paths` type and the JSON examples that `fakeHandlers` serves. The folder is ignored by git. `test` and `typecheck` generate first, so they work before any install runs `prepare`.
+- `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
+- The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
