@@ -27,8 +27,10 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
-  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so no page calls an outside service. A test checks that every text and
-  background pair passes WCAG AA contrast.
+  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so
+  no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
+- **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
+  drawings, not working pages. The builder is told to read them before it builds a page.
 - **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
   share. They are connected but still empty.
 
