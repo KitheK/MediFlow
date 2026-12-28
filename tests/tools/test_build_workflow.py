@@ -51,6 +51,14 @@ def test_the_test_database_is_started_by_main_s_code_because_the_shell_has_no_do
     assert "DB_READY" not in agent[:agent.index("git switch")]
 
 
+def test_web_packages_are_installed_by_main_s_code_because_the_shell_may_not_write_them():
+    agent = job("agent")
+    assert agent.index("run: make web-install\n") < agent.index("git switch")
+    probe = agent.split("cat > .loop/check-shell.sh")[1].split("claude -p")[0]
+    assert "if make web-install > /dev/null 2>&1; then echo web; fi" in probe
+    assert "for need in database home network web; do" in agent
+
+
 def test_a_fix_finishes_the_issue_too():
     prompt = (ROOT / "tools/build-prompt.md").read_text(encoding="utf-8")
     fix = prompt.split("- **fix:**")[1].split("- **merge:**")[0]

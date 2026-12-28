@@ -43,6 +43,15 @@ def test_tests_documents_and_lock_files_need_no_chapter(work, name):
     assert check(work) == 0
 
 
+def test_recording_a_finished_issue_needs_no_chapter_but_its_code_does(work):
+    work.write("issue_map.json", "{}\n")
+    work.commit()
+    assert check(work) == 0
+    work.write("app.py", "x = 1\n")
+    work.commit()
+    assert check(work) == 1
+
+
 def test_changing_only_the_list_of_chapters_does_not_count(work):
     work.write("app.py", "x = 1\n")
     work.write("docs/guide/README.md", "[Beds](beds.md)\n\nHello.\n")

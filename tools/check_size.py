@@ -13,7 +13,7 @@ CHECKS_AND_DOCUMENTS = re.compile(
     r"(.*/)?(tests?/.*|test_[^/]+\.py|conftest\.py|[^/]+\.(test|spec)\.[^/]+|[^/]+\.md)")
 
 
-def count(repo: Path, base: str, head: str) -> tuple[int, int]:
+def count(repo: Path, base: str, head: str, skip: tuple[str, ...] = ()) -> tuple[int, int]:
     start = git(repo, "merge-base", base, head).strip()
     fields = iter(git(repo, "diff", "--numstat", "--find-renames", "-l0", "--diff-filter=d", "-z",
                       start, head).split("\0"))
@@ -25,7 +25,7 @@ def count(repo: Path, base: str, head: str) -> tuple[int, int]:
         if not name:
             next(fields)
             name = next(fields)
-        if added == "-" or LOCKS.fullmatch(name):
+        if added == "-" or LOCKS.fullmatch(name) or name in skip:
             continue
         lines = int(added) + int(removed)
         if CHECKS_AND_DOCUMENTS.fullmatch(name):

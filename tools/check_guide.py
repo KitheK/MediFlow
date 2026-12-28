@@ -4,7 +4,7 @@ import argparse
 import re
 from pathlib import Path
 
-from tools.check_files_allowed import changed_files, git
+from tools.check_files_allowed import MAP, changed_files, git
 from tools.check_size import count
 
 GUIDE = "docs/guide"
@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     start = git(args.repo, "merge-base", args.base, "HEAD").strip()
     found = problems(args.repo)
-    code, _ = count(args.repo, args.base, "HEAD")
+    code, _ = count(args.repo, args.base, "HEAD", skip=(MAP,))
     if code and not any(map(is_chapter, changed_files(args.repo, start, "HEAD"))):
         found.append(f"this changes code, so say what is new in a chapter of {GUIDE}")
     if found:
