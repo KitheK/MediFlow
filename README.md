@@ -54,13 +54,13 @@ you run the `make` commands in Git Bash.
 | Build the web app | `make web-build` |
 | Test the server | `make server-test` |
 | Test the web app | `make web-test` |
-| Run every test and check (the Rust tests need PostgreSQL: `make db` starts it with Docker) | `make test` |
+| Run every test and check (the Rust tests need Docker, which `make test` uses to start PostgreSQL) | `make test` |
 | Check the links in the documents | `make docs-check` |
 
 Sign in at the address the web app prints, normally http://localhost:3000.
 
 The database is a SQLite file created for you. The upgrade keeps your accounts and records, and copies a SQLite file
-first. The Python server does not support PostgreSQL yet. PostgreSQL is used only by the Rust tests.
+first. The Python server does not support PostgreSQL yet. The Rust services and their tests use it, and `make db` starts a local copy with Docker.
 
 ## Settings
 
