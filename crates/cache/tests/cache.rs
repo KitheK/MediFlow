@@ -1,11 +1,12 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use cache::{Cache, Key};
 use testcontainers::core::{ContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
 use testcontainers::{ContainerAsync, GenericImage};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
 const SLOWER_AT_MOST: Duration = Duration::from_millis(150);
@@ -256,6 +257,69 @@ async fn a_forget_during_a_freeze_is_not_lost() {
     tokio::time::sleep(Duration::from_millis(2100)).await;
     assert_eq!(
         load_counting(&cache, Key::Departments(hospital), &loads).await,
+        2
+    );
+}
+
+struct Wire {
+    url: String,
+    is_cut: Arc<AtomicBool>,
+}
+
+async fn wire_to(url: &str) -> Wire {
+    let redis = url.trim_start_matches("redis://").to_owned();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let is_cut = Arc::new(AtomicBool::new(false));
+    let cut = is_cut.clone();
+    tokio::spawn(async move {
+        while let Ok((mut near, _)) = listener.accept().await {
+            if cut.load(Ordering::SeqCst) {
+                continue;
+            }
+            let (redis, cut) = (redis.clone(), cut.clone());
+            tokio::spawn(async move {
+                let mut far = TcpStream::connect(redis).await.unwrap();
+                let wait_for_cut = async {
+                    while !cut.load(Ordering::SeqCst) {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                };
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                    _ = wait_for_cut => {}
+                }
+            });
+        }
+    });
+    Wire {
+        url: format!("redis://{address}"),
+        is_cut,
+    }
+}
+
+#[tokio::test]
+async fn a_change_missed_by_redis_reaches_the_other_copy_soon_after() {
+    let (_container, url) = redis().await;
+    let wire = wire_to(&url).await;
+    let changing = Cache::connect(Some(&wire.url)).await;
+    let reading = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let loads = AtomicU32::new(0);
+    load_counting(&changing, Key::Departments(hospital), &loads).await;
+    assert_eq!(
+        load_counting(&reading, Key::Departments(hospital), &loads).await,
+        1
+    );
+
+    wire.is_cut.store(true, Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    changing.forget(Key::Departments(hospital)).await;
+    wire.is_cut.store(false, Ordering::SeqCst);
+
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(
+        load_counting(&reading, Key::Departments(hospital), &loads).await,
         2
     );
 }

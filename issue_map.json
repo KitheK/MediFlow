@@ -850,9 +850,9 @@
         "With Redis stopped, each gateway copy keeps its own count"
       ],
       "replaces": null,
-      "status": "done",
-      "passes": true,
-      "notes": "CI ran all 12 cache tests against Redis on 4c1a97f. The builder's shell has no Docker, so complete could not run there.",
+      "status": "todo",
+      "passes": false,
+      "notes": "",
       "router": [
         "cache"
       ],
