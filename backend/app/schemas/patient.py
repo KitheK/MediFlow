@@ -34,9 +34,14 @@ class PatientBase(BaseModel):
     medical_record_number: Optional[str] = Field(None, max_length=50)
 
 class PatientCreate(PatientBase):
-    pass
+    date_of_birth: PastOrToday
+    confirm_duplicate: bool = False
+
+class PatientSearch(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
 
 class PatientUpdate(BaseModel):
+    version: int = Field(..., ge=1)
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
     phone: Optional[str] = Field(None, max_length=20)
@@ -49,6 +54,7 @@ class PatientUpdate(BaseModel):
 
 class PatientResponse(PatientBase):
     id: UUID
+    version: int
     created_at: datetime
     updated_at: datetime
     

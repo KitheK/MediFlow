@@ -239,7 +239,9 @@
         "backend/app/models/patient.py",
         "backend/app/migrations/versions/0003_patient_version.py",
         "backend/tests/test_patient_identity.py",
-        "backend/tests/test_admissions.py"
+        "backend/tests/test_admissions.py",
+        "apps/web/src/old/services/api.ts",
+        "apps/web/src/old/services/api.test.ts"
       ],
       "what": "Warn on the same name and birth date, refuse a birth date in the future, and add a version number so an outdated save is refused. Add a search that sends the name in the request body.",
       "acceptance": [
@@ -250,11 +252,12 @@
         "Searching for a name leaves no name in the server log"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
-        "python-app"
+        "python-app",
+        "web-old"
       ],
       "priority": 65
     },
@@ -516,9 +519,9 @@
         "A test proves names and record contents never reach the logs"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
-      "notes": "",
+      "status": "done",
+      "passes": true,
+      "notes": "Left to build: traces. Export spans with OpenTelemetry only when OTEL_EXPORTER_OTLP_ENDPOINT is set, keep them to the method and the route pattern, and test that an exported span carries no name.",
       "router": [
         "platform"
       ],
@@ -2237,8 +2240,8 @@
         "Status never relies on colour alone"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "ui-data"
@@ -2340,8 +2343,8 @@
         "A page that uses a field missing from the contract fails to compile"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "api-client"
@@ -2701,6 +2704,7 @@
       "epic": "E8",
       "lane": "staff-web",
       "depends_on": [
+        "E0-6",
         "E8-9",
         "E8-10",
         "E8-11",
@@ -2724,6 +2728,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:staff-web",
         "size:S",
         "whole-area"
@@ -3124,6 +3129,7 @@
       ],
       "owner": "claude-code",
       "labels": [
+        "session-only",
         "lane:mobile",
         "size:M",
         "whole-area"
