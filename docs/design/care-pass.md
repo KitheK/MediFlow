@@ -1,8 +1,8 @@
 # Care Pass: the three codes and how each could be misused
 
 Every patient in MediFlow is made up. The contract is [pass.yaml](../../contracts/openapi/pass.yaml). The code
-format and the signed permission are in the plan, and `services/pass` alone holds the keys. Kithe approves this page
-and the contract before anything is built on them.
+format and the signed permission are in the plan, and `services/pass` alone holds the keys. Kithe chose to
+read this page and the contract after they are merged, so neither is approved yet.
 
 ## The three codes
 
@@ -12,7 +12,8 @@ and the contract before anything is built on them.
 | Care Pass | The patient's phone | Signed-in nurse or doctor | The care view of that one appointment opens for 15 minutes |
 | Clinic code | A screen at the clinic | A signed-in patient | The patient checks in and sees how to prepare |
 
-The Care Pass is `MFP1.<pass ID>.<step>.<proof>`. It holds no name and no medical detail, changes every 30 seconds
+The Care Pass is `MFP1.<pass ID>.<step>.<proof>`. The pass ID in the code is 16 random bytes, 22 characters long.
+`open_my_pass` returns it as `code_id`, next to the secret. It is not the UUID in `pass_id`. The code holds no name and no medical detail, changes every 30 seconds
 and works without a signal. The clinic code works the other way and is refused after two minutes.
 
 ## The scan
@@ -77,7 +78,7 @@ and works without a signal. The clinic code works the other way and is refused a
 - **Photographing the screen to check in from home.** The code lasts two minutes, so an old photo is refused (R1).
   The patient must be signed in and have an appointment at that place today (R10).
 - **Learning who has appointments by trying codes.** An old code and a place without an appointment today give the
-  same 404, and tries are rate limited (R8).
+  same 404, so an answer shows nothing (the clinic code's version of R4), and tries are rate limited (R8).
 - **Reading another patient's appointment.** Check-in shows only the signed-in patient's own (R10).
 
 ## When staff may open a record without a scan
