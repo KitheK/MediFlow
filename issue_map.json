@@ -315,8 +315,8 @@
         "Start, build and test are make commands, so moving a folder later does not change the README"
       ],
       "replaces": 23,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #23.",
       "router": [
         "readme"
