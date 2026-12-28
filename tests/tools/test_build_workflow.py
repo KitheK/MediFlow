@@ -60,7 +60,14 @@ def test_the_builder_stops_before_the_work_if_its_shell_does_not_start():
 def test_nothing_claude_runs_or_reads_can_see_its_token():
     agent = job("agent")
     assert agent.count('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"') == agent.count("claude -p")
-    assert re.search(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
+    hidden = re.findall(r'--disallowedTools "[^"]*Read\(//proc/\*\*\)', agent)
+    assert len(hidden) == agent.count("claude -p") == 2
+
+
+def test_a_missing_or_broken_token_is_named_before_claude_starts():
+    agent = job("agent")
+    for message in ("CLAUDE_CODE_OAUTH_TOKEN is not set", "CLAUDE_CODE_OAUTH_TOKEN has a space or line break"):
+        assert agent.index(message) < agent.index("claude -p")
 
 
 def test_the_job_that_pushes_runs_no_ai():

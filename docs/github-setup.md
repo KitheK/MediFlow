@@ -146,7 +146,8 @@ requests, so they aren't yours to approve. They are merged like any other.
 ## 2. Get a Claude token
 
 Run `claude setup-token` in a terminal and follow the page it opens. The token uses your Claude
-subscription, so the loop shares its limits with your own work.
+subscription, so the loop shares its limits with your own work. The terminal may wrap the token over two lines. Save
+it as one line, without the break.
 
 ## 3. Give both to GitHub
 
