@@ -11,13 +11,16 @@ larger plan to rebuild it in Rust as a national health platform.
 
 - **Accounts and roles.** Staff sign in with a password and get a token that expires. Five wrong tries lock an
   account for 15 minutes. Roles decide what each person may open.
-- **Patients.** Create, list, edit and delete patient records. Admit and discharge them, and record outcomes,
-  readmissions and satisfaction scores.
+- **Patients (server).** Create, list, edit and delete patient records. Admit and discharge them, and record
+  outcomes, readmissions and satisfaction scores.
 - **Beds and stays.** Admitting a patient takes a bed and discharging frees it, together or not at all.
-- **Resources.** Departments, beds, staff and equipment.
+- **Resources (server).** Departments, beds, staff and equipment.
 - **Reports.** A dashboard, occupancy and readmission trends, department performance, patient outcomes and resource
   use. Costs are shown only to managers, analysts and admins.
-- **Web app.** React and TypeScript pages for the above. Appointments and Doctors show sample data, marked as such.
+- **Web app.** React and TypeScript pages that list, search and delete patients, show resources and the reports
+  (costs only for the finance roles), and let you change your password. Appointments and Doctors show sample data,
+  marked as such. Creating, editing, admitting and discharging patients, and recording outcomes, readmissions and
+  satisfaction scores, exist only on the server: use http://localhost:8000/docs.
 
 For how each part works, read the [guide](docs/guide/README.md).
 
@@ -57,7 +60,7 @@ you run the `make` commands in Git Bash.
 Sign in at the address the web app prints, normally http://localhost:3000.
 
 The database is a SQLite file created for you. The upgrade keeps your accounts and records, and copies a SQLite file
-first. For PostgreSQL, back up with `pg_dump` yourself.
+first. PostgreSQL is not supported yet.
 
 ## Settings
 
@@ -90,6 +93,7 @@ server's address, and add the web app's address to `ALLOWED_ORIGINS`.
 | `backend/` | The Python server (FastAPI, SQLAlchemy) |
 | `apps/web/` | The web app (React, Vite) |
 | `packages/` | Parts the web and future apps will share |
+| `crates/`, `services/`, `contracts/` | Placeholders for the planned Rust platform; nothing in them works yet |
 | `lanes/` | The decisions and checks of each part of the project |
 | `docs/` | The guide and the plans |
 | `make/`, `tools/` | The commands and the tools behind the checks |
