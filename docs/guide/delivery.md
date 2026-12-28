@@ -86,6 +86,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
   ready to start. Keep it off until E1-1, E1-2 and E8-1 are recorded as done. They are built, but it would build
   them again.
 - Building issues without a person works, but it is off, so an issue starts only with the label `build-now` or a manual
-  run of **Build**. The trial, #146, was built, refused by Cursor, corrected by a second run and then merged. No Rust issue has been built this way
-  yet. Each run checks its shell first and stops if it doesn't start. Rust and the test database are ready before Claude
-  begins, so a failed download costs no model time.
+  run of **Build**. The trial, #146, was built, refused by Cursor, corrected by a second run and then merged. Another run
+  tested all the Rust code. No new Rust or web code has been built this way yet, and an issue that needs a new web
+  package can't be. Each run checks its shell first and stops if it doesn't start. Rust, the test database and the web packages are
+  ready before Claude begins, so a failed download costs no model time.
