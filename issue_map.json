@@ -2137,8 +2137,8 @@
         "Lettering loads without calling an outside service"
       ],
       "replaces": 5,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #5.",
       "router": [
         "tokens"

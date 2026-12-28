@@ -20,6 +20,9 @@ The shared look, every staff page, and the web app that runs today.
 - `ui` has no single entry point, so a page loads only the folders it names.
 - A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
 - `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
+- `tokens` keeps each value in `src/index.ts` and again in `src/tokens.css`. A test fails if they differ, so the phone app reads the same numbers the web app shows.
+- `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
+- The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
 
 ## Dependencies
 
