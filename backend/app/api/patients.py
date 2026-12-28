@@ -122,10 +122,16 @@ async def create_patient(
 async def get_patients(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    search: Optional[str] = Query(None, include_in_schema=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
     """Get all patients"""
+    if search is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Search by name with POST /api/patients/search"
+        )
     return db.query(Patient).filter(Patient.is_deleted == 0).offset(skip).limit(limit).all()
 
 @router.post("/search", response_model=List[PatientResponse])
@@ -137,7 +143,10 @@ async def search_patients(
     current_user: User = Depends(get_current_active_user)
 ):
     """Find patients by name or patient number, sent in the body so it stays out of logs"""
-    pattern = f"%{search.name.strip()}%"
+    name = search.name.strip()
+    if not name:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Name is empty")
+    pattern = f"%{name}%"
     return db.query(Patient).filter(
         Patient.is_deleted == 0,
         (Patient.first_name.ilike(pattern)) |

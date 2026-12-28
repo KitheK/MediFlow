@@ -38,13 +38,15 @@ stateDiagram-v2
 
 **Patient identity.**
 
-- Registering a patient with the same name and birth date as one on file (ignoring case and spaces) returns 409
+- Registering a patient with the same name and birth date as one on file (ignoring case and leading and trailing spaces) returns 409
   without saying who. Send the form again with `confirm_duplicate` set to true to register anyway.
 - A birth date after today is refused with 422.
 - Every patient has a `version`. A save (`PUT`) must send the version it read. An outdated one returns 409 and
   changes nothing; a good one raises the version by one.
-- `POST /api/patients/search` finds patients by name or patient number, sent in the body. The old `search`
-  address parameter is gone, because web addresses end up in the server log.
+- `POST /api/patients/search` finds patients by name or patient number, sent in the body. `GET /api/patients/` refuses
+  a `search` address parameter with 400, because web addresses end up in the server log. The old staff web page
+  (`apps/web/src/old`) still sends that parameter, so its search shows an error until the staff-web lane moves it
+  to the new endpoint.
 
 **Starting safely.** The server won't start with a known or short secret key once others can reach it, or with a
 database that needs upgrading. The upgrade copies a SQLite file first.

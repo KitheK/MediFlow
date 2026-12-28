@@ -78,7 +78,13 @@ def test_search_leaves_no_name_in_the_log(client, admin, caplog):
     assert "Mwangi" not in caplog.text
 
 
-def test_name_is_no_longer_accepted_in_the_address(client, admin):
+def test_name_in_the_address_is_refused(client, admin):
     register(client, admin)
-    found = client.get("/api/patients/?search=Nobody", headers=admin)
-    assert len(found.json()) == 1
+    refused = client.get("/api/patients/?search=Nobody", headers=admin)
+    assert refused.status_code == 400
+
+
+def test_search_of_only_spaces_is_refused(client, admin):
+    register(client, admin)
+    refused = client.post("/api/patients/search", json={"name": "   "}, headers=admin)
+    assert refused.status_code == 422
