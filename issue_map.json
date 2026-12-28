@@ -2340,8 +2340,8 @@
         "A page that uses a field missing from the contract fails to compile"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "api-client"

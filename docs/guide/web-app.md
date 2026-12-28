@@ -46,8 +46,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
-- **Other shared packages:** `api-client` and the rest of `ui` (tables) are places for
-  parts that the staff and patient apps will share. They are connected but still empty.
+- **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
+  installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
+  contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
+  for tests. No page uses them yet.
+- **Other shared packages:** the rest of `ui` (tables) is a place for parts that the staff and patient apps will
+  share. It is connected but still empty.
 
 ## Where the code is
 
