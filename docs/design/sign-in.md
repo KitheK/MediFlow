@@ -1,8 +1,8 @@
 # Sign-in: how each kind works and how it could be misused
 
-Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). Its
-first part holds the session, hospitals and staff. The patient accounts and sign-in cards named below
-(`issue_sign_in_code`, `redeem_sign_in_code`, `/my/account`), and the staff setup codes, are written in the next part.
+Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). It holds the session, hospitals, staff,
+patient accounts (`/my/account`), sign-in cards (`issue_sign_in_code`, `redeem_sign_in_code`) and staff setup codes
+(`issue_setup_code`, `redeem_setup_code`).
 Keycloak does the signing in. MediFlow decides what a signed-in person may do.
 
 ## Roles
@@ -41,7 +41,7 @@ The computer's browser shows a QR code. The person's own phone scans it and appr
 
 ### 3. Sign-in card
 
-Staff print a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
+A nurse, doctor or admin prints a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
 `redeem_sign_in_code`, then sets up a passkey. A new card gets a patient back in after losing a phone.
 
 - **Misuse, guessing:** an attacker tries codes, or tries dates of birth for a code they found. Five wrong tries lock
@@ -95,4 +95,4 @@ A doctor or nurse may open a record at another hospital by giving a reason.
 - Only the two addresses that take a code, a patient's or a staff member's, are public. Everything else needs a
   sign-in and a role.
 - Every change to an account is recorded, and a save with an outdated `version` returns 409.
-- Locking, rate limits and session lengths are set in the Keycloak and gateway issues, not in this contract.
+- Five wrong tries lock a code, and a locked code gets the same 403 as any other refusal. Too many requests get 429. The exact rate limits and session lengths are set in the Keycloak and gateway issues.

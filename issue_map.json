@@ -883,8 +883,8 @@
         "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-identity"
