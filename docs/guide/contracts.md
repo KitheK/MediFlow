@@ -82,12 +82,15 @@ staff. The two operations that use a code are public, give one answer for every 
   saved first. An archived patient answers 409 `patient_archived`
 - archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
   brings an archived patient back yet
+- contacts, the people to reach for a patient: list, add, change and remove. Changing or removing one needs its
+  `version`. An archived patient's contacts can be read but not changed
 - the change history, which names the fields that changed and who did it, never the old or new values
 - the operations above are open to nurses, doctors and admins. In the Python app, only an admin may delete a patient
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-Contacts and the patient's own `/my` addresses are still to come, as later parts of the same issue.
+The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
+details, and change their phone, email, address and emergency contact.
 
 ### The Care Pass contract
 
@@ -118,19 +121,39 @@ Moving, declining, completing and cancelling, the patient's list of appointments
 operations, proposed treatments with their answers, and the waiting list are still to come, as later parts of the
 same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
 
+### The national contract and the events
+
+[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers so far the history:
+
+- nurses, doctors and admins list the recent changes and views of one record, and patients list who looked at
+  their own. Managers can't, because they are kept away from patient records. An entry names the fields that were touched, never what they held
+- the worker can ask for a check that no old entry was changed or removed
+- the worker delivers each event through `POST /internal/events`
+
+[contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
+has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
+it is about, the time and the region. `data` holds IDs and, for some kinds, a `version`. Neither ever holds a name, a
+birth date or a medical detail. The `kind` in the national contract is limited to the
+listed kinds, and a kind that isn't listed is refused.
+
 ### The hospital contract
 
-[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
-of a hospital:
+[contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the people and things of a hospital:
 
 - departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
-  `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
-  the counts out from them comes later
+  `available_beds`, which can't be typed in; they are 0 for a new department. A server has to work
+  them out from the beds, and none does yet
 - staff: list, add and change. Anyone on staff may list them, and the list has no salaries
 - `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
   changing a staff member answers with the same salary shape, so only managers and admins ever receive one
 
-Equipment, beds, admissions, discharges and outcomes are still to come, as later parts of the same issue.
+- equipment: list, add and change. A piece has a department, a name, a type and a status of available, in use,
+  maintenance or retired. Anyone on staff may list it; only managers and admins add or change it
+- beds: list, add and change. A bed has a department, a number and a status. A manager or admin can only mark a bed
+  available or in maintenance. `occupied` appears only when an admission takes the bed, so no one can type it in
+
+Admissions, discharges and outcomes are still to come, as a later part of the same issue, so the hospital contract is
+not finished yet.
 
 ## Where the code is
 
@@ -141,6 +164,8 @@ Equipment, beds, admissions, discharges and outcomes are still to come, as later
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
 | [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
 | [contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) | The Care Pass contract |
+| [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
+| [contracts/events](../../contracts/events/) | The shape of each event |
 | [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) | The visits contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
@@ -166,4 +191,5 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
-- A check for the events that services send each other.
+- A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
+- The rest of the national contract: reports, patient matching and FHIR.
