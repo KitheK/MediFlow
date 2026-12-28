@@ -1,0 +1,359 @@
+openapi: 3.1.0
+info:
+  title: Patients
+  version: 1.0.0
+paths:
+  /patients:
+    post:
+      operationId: register_patient
+      summary: Register a patient
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPatient'
+      responses:
+        '201':
+          description: The new patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                registered:
+                  $ref: '#/components/examples/Amara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '409':
+          description: A patient with this name and birth date exists, and the request did not confirm it
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                possible_duplicate:
+                  value:
+                    code: possible_duplicate
+                    message: A patient with the same name and birth date exists. Send confirm_duplicate to register anyway.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/search:
+    post:
+      operationId: search_patients
+      summary: Find patients by what is known about them
+      description: Names and birth dates travel in the body so they never reach a log or a browser history.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientSearch'
+      responses:
+        '200':
+          description: One page of matching patients
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PatientSummary'
+              examples:
+                found:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000101
+                        version: 1
+                        first_name: Amara
+                        last_name: Testwell
+                        birth_date: '1985-03-14'
+                        medical_record_number: MRN-0001
+                        archived: false
+                    next: null
+                nobody:
+                  value:
+                    items: []
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      operationId: get_patient
+      summary: Open one patient
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                amara:
+                  $ref: '#/components/examples/Amara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+
+  /internal/patients/matching-fields:
+    post:
+      operationId: get_patient_matching_fields
+      summary: Return the fields used to match records that belong to one person
+      description: >-
+        Only mpi may call it. It returns names, birth dates, sex, addresses, phone numbers and emails, and no medical
+        detail. Patients that do not exist are left out of the answer.
+      x-callers:
+        services: [mpi]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patient_ids]
+              additionalProperties: false
+              properties:
+                patient_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: The matching fields of the patients that exist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [patients]
+                properties:
+                  patients:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchingFields'
+              examples:
+                fields:
+                  value:
+                    patients:
+                      - id: 019b5a00-0000-7000-8000-000000000101
+                        version: 2
+                        first_name: Amara
+                        last_name: Testwell
+                        birth_date: '1985-03-14'
+                        sex: female
+                        address: 12 Example Road, Testtown
+                        phone: '+000 555 0101'
+                        email: amara@example.test
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+components:
+  parameters:
+    PatientId:
+      name: patient_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+  schemas:
+    Sex:
+      type: string
+      enum: [female, male, other, unknown]
+    NewPatient:
+      type: object
+      required: [first_name, last_name, birth_date, sex]
+      additionalProperties: false
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        birth_date:
+          type: string
+          format: date
+        sex:
+          $ref: '#/components/schemas/Sex'
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+        email:
+          type: [string, 'null']
+          format: email
+        address:
+          type: [string, 'null']
+        insurance_provider:
+          type: [string, 'null']
+          maxLength: 100
+        insurance_number:
+          type: [string, 'null']
+          maxLength: 50
+        medical_record_number:
+          type: [string, 'null']
+          maxLength: 50
+        confirm_duplicate:
+          type: boolean
+          default: false
+          description: Send true after a 409 `possible_duplicate` to register the patient anyway.
+    PatientSearch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        birth_date:
+          type: string
+          format: date
+        medical_record_number:
+          type: string
+          maxLength: 50
+        include_archived:
+          type: boolean
+          default: false
+    PatientSummary:
+      type: object
+      required: [id, version, first_name, last_name, birth_date, medical_record_number, archived]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        medical_record_number:
+          type: [string, 'null']
+        archived:
+          type: boolean
+    Patient:
+      type: object
+      required:
+        - id
+        - version
+        - first_name
+        - last_name
+        - birth_date
+        - sex
+        - phone
+        - email
+        - address
+        - insurance_provider
+        - insurance_number
+        - medical_record_number
+        - archived
+        - created_at
+        - changed_at
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        sex:
+          $ref: '#/components/schemas/Sex'
+        phone:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+        address:
+          type: [string, 'null']
+        insurance_provider:
+          type: [string, 'null']
+        insurance_number:
+          type: [string, 'null']
+        medical_record_number:
+          type: [string, 'null']
+        archived:
+          type: boolean
+        created_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    MatchingFields:
+      type: object
+      required: [id, version, first_name, last_name, birth_date, sex, address, phone, email]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        sex:
+          $ref: '#/components/schemas/Sex'
+        address:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+  examples:
+    Amara:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000101
+        version: 1
+        first_name: Amara
+        last_name: Testwell
+        birth_date: '1985-03-14'
+        sex: female
+        phone: '+000 555 0101'
+        email: amara@example.test
+        address: 12 Example Road, Testtown
+        insurance_provider: Example Health
+        insurance_number: EX-100200
+        medical_record_number: MRN-0001
+        archived: false
+        created_at: '2026-12-26T09:30:00Z'
+        changed_at: '2026-12-26T09:30:00Z'
