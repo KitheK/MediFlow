@@ -45,7 +45,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `tools/loop.py` decides everything about when and what to build. No AI takes part in that, and a wake with nothing to do never calls a model.
 - **Order.** Each lane first fixes its denied pull request, then repairs a conflict, then takes the best ready issue. Lanes compete for the `MAX_LANES` places in the same order.
 - **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it. Only the newest `ci` result counts: GitHub sometimes starts two runs for one push and cancels one, and the cancelled one reports a failure.
-- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
+- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. A merge counts only if it is a fix that also brought in `main`, which its subject shows.
 - **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
 - **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch with the issue's ID and no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
 - **The merge job closes the finished issue itself,** because GitHub left issues open after the job's merges (#142, #144 and #149). Only "Closes" at the very start of the text counts, so a number further down can't close another issue.
@@ -87,6 +87,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## What the loop may publish
 
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the branch stays and the issue gets `needs-you`, because the loop would take that branch for someone's work and skip the issue. A push goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
+- **A fix may bring in `main`,** by a merge or a rebase, because the reviewer sometimes asks for it. The publisher adds one commit on top of the pull request with `main` as its second parent, so nothing published is rewritten. Every earlier commit must still be there, either itself or as the same change after a rebase. A rebase leaves out merges, so once the pull request holds one, only another merge is accepted. Otherwise a fix that started again from `main` would quietly undo the pull request, so it is refused.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 
