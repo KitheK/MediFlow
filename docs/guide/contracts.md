@@ -193,10 +193,10 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 ## Not built yet
 
 - The rest of the patients contract, as listed above.
-- Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
+- Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
 - The rest of the national contract: reports, patient matching and FHIR.
