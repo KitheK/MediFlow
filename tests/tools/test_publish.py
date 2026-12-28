@@ -283,6 +283,25 @@ def test_a_fix_that_took_main_but_dropped_the_pull_request_is_refused(work):
         assert send(work, task, first)[1] == 1 and remote(work) == [first]
 
 
+def test_a_rebase_that_dropped_an_earlier_fix_with_main_in_it_is_refused(work):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    for number in (1, 2):
+        work.write(f"app/E0-2/other{number}.py", "y = 1\n")
+        work.commit("Something else")
+        work.git("push", "-q", "origin", "main")
+        work.git("fetch", "-q", "origin")
+        work.git("checkout", "-q", "--detach", first)
+        work.git(("merge", "rebase")[number - 1], "-q", "main")
+        work.write(f"app/E0-1/fix{number}.py", "z = 1\n")
+        pack(work)
+        assert send(work, "fix", first)[1] == number - 1
+        assert (remote(work) == [first]) == (number == 2)
+        first = remote(work)[0]
+
+
 def test_a_fix_moved_onto_an_older_main_is_refused(work):
     older = work.parent
     work.write("app/E0-1/earlier.py", "y = 1\n")

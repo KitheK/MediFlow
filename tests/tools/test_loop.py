@@ -130,7 +130,7 @@ DENIED = [{"context": "cursor-review", "state": "failure"}]
 def test_the_open_pull_requests_are_read_from_github():
     gh = FakeGitHub(**{OPEN: [row("E0-1"), row("E0-2", repo="stranger/r")], "status": DENIED,
                        "pull": {"mergeable": False}, "commits": [{"parents": [1]}] * 2 + [
-                           {"parents": [1, 2]}]})
+                           {"parents": [1, 2], "commit": {"message": "E0-1: Bring in the newest main"}}]})
     assert loop.read_pulls(gh, "o/r") == [
         pull("E0-1", denied=True, conflict=True, commits=2)]
 
@@ -356,3 +356,11 @@ def test_a_cancelled_run_on_main_says_nothing_about_main():
     gh = FakeGitHub(newer=["cancelled"])
     wake(gh)
     assert started(gh)
+
+
+def test_a_fix_that_brought_in_main_still_counts_as_an_attempt():
+    fix = {"parents": [1, 2], "commit": {"message": "E0-1: Fix what the checks found\n\nmore"}}
+    merge = {"parents": [1, 2], "commit": {"message": "Merge remote-tracking branch 'origin/main'"}}
+    gh = FakeGitHub(**{OPEN: [row("E0-1")], "status": DENIED,
+                       "commits": [{"parents": [1]}, fix, merge, fix]})
+    assert loop.read_pulls(gh, "o/r")[0]["commits"] == 3
