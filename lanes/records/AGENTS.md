@@ -13,7 +13,9 @@ Patients, allergies, medicines, conditions and tests.
 - `get_patient_matching_fields` takes patient IDs, because events carry only IDs. It leaves out unknown IDs instead of answering 404 for the whole batch, and it holds no insurance or medical detail.
 - Search is a `POST`, so no name or birth date reaches an address or a log.
 - Only nurse, doctor and admin may register, search or open a patient, as in the Python app. Managers, analysts and viewers are kept away from patient records.
-- The clinical contract has one list, add and change operation for all eight kinds, with the kind in the address. Eight copies would drift apart, and every entry shares the same code, name, date, author and source.
+- The clinical contract has one list, add and change operation for all eight kinds, with the kind in the address, and a read of one entry that gives the current `version`. Eight copies would drift apart, and every entry shares the same code, name, date, author and source.
 - Entries are never deleted. A wrong one becomes `entered_in_error` and stays in lists, so nobody takes a removed allergy for one that was never written.
 - Code, author and source can't change after an entry is made, and the server sets the author from the sign-in. To change them, enter a new entry.
 - A medicine's dose is text the prescriber wrote. MediFlow keeps it and never works out, checks or suggests one.
+- An empty list means nobody has asked yet. A patient with no known allergies has one active allergy entry named `No known allergies`, code value `NKA`. A stopped medicine is `resolved` and stays in the history.
+- The kinds share one address with `{kind}`. The crates that serve them must mount it once and hand each kind to its owner: `medicines` for allergies, medicines and safety notes, `findings` for the rest.

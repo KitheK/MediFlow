@@ -10,7 +10,7 @@ paths:
     get:
       operationId: list_clinical_entries
       summary: List one kind of clinical entry of a patient
-      description: Entries marked `entered_in_error` are included, so nobody mistakes a removed entry for a missing one.
+      description: Entries marked `entered_in_error` are included, so nobody mistakes a removed entry for a missing one. An empty page means nobody has asked yet. A patient with no known allergies has one active allergy entry named `No known allergies`, with the code value `NKA`.
       x-callers:
         roles: [nurse, doctor, admin]
       parameters:
@@ -193,6 +193,7 @@ components:
         - test_result
     Status:
       type: string
+      description: '`resolved` is also the stopped state of a medicine, which stays in the history.'
       enum: [active, resolved, entered_in_error]
     Code:
       type: object
