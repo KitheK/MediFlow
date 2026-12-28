@@ -93,8 +93,9 @@ come, as later parts of the same issue.
 - the worker delivers each event through `POST /internal/events`
 
 [contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
-has an exact shape that allows only IDs and a `version`, so an event cannot hold a name, a birth date or a medical
-detail, and a kind that isn't listed is refused.
+has an exact shape, and the envelope and `data` accept no key that isn't listed, so an event holds only IDs and a
+`version`, never a name, a birth date or a medical detail. The `kind` in the national contract is limited to the
+listed kinds, and a kind that isn't listed is refused.
 
 ## Where the code is
 

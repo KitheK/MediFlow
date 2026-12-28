@@ -222,7 +222,7 @@ components:
           $ref: ../common.yaml#/components/schemas/Id
         kind:
           type: string
-          pattern: ^[a-z]+(\.[a-z_]+)+$
+          enum: [patient.created, patient.changed, patient.archived, appointment.booked, appointment.moved, appointment.cancelled, stay.admitted, stay.discharged, record.viewed, record.changed, match.proposed, match.joined, match.undone]
         subject:
           $ref: ../common.yaml#/components/schemas/Id
         at:

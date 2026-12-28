@@ -29,7 +29,10 @@ $defs:
   Envelope:
     type: object
     required: [id, kind, subject, at, region, data]
+    additionalProperties: false
     properties:
+      kind: {type: string}
+      data: {type: object}
       id: {$ref: '#/$defs/Id'}
       subject: {$ref: '#/$defs/Id'}
       at: {$ref: '#/$defs/Time'}
