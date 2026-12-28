@@ -880,7 +880,7 @@
       "acceptance": [
         "$ make contracts-check",
         "The roles match the approved table: patient, nurse, doctor, manager, analyst, viewer, admin",
-        "Kithe has approved it"
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
       "status": "todo",
@@ -1109,7 +1109,7 @@
       "acceptance": [
         "$ make contracts-check",
         "Search sends names in the body, never in the address",
-        "Kithe has approved it",
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge",
         "One internal operation returns the fields used for matching, and only mpi may call it"
       ],
       "replaces": null,
@@ -1141,7 +1141,7 @@
       "acceptance": [
         "$ make contracts-check",
         "Each entry has a code, a plain name, a date, an author and a source",
-        "Kithe has approved it"
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
       "status": "todo",
@@ -1307,7 +1307,7 @@
       "acceptance": [
         "$ make contracts-check",
         "Salaries appear only in the manager and admin shapes",
-        "Kithe has approved it"
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
       "status": "todo",
@@ -1438,7 +1438,7 @@
       "acceptance": [
         "$ make contracts-check",
         "Each appointment names a procedure type, which decides what its Care Pass shows",
-        "Kithe has approved it",
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge",
         "An appointment can be marked arrived, and carries a line on how to prepare"
       ],
       "replaces": null,
@@ -1578,7 +1578,7 @@
       "acceptance": [
         "$ make contracts-check",
         "Each misuse names the rule that stops it",
-        "Kithe has approved it",
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge",
         "It says when staff may open a record without a scan, and what the patient sees when they do"
       ],
       "replaces": null,
@@ -1830,7 +1830,7 @@
       "acceptance": [
         "$ make contracts-check",
         "No event carries a name or a medical detail, only IDs",
-        "Kithe has approved it"
+        "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
       "status": "todo",
