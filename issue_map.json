@@ -109,9 +109,9 @@
         "Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
-      "notes": "",
+      "status": "done",
+      "passes": true,
+      "notes": "The fixer and the builder have tests, but their first real run is the trial in E0-3.",
       "router": [
         "workflows",
         "tools",

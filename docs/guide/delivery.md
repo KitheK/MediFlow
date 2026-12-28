@@ -29,7 +29,8 @@ flowchart TD
 | Guide | A change to code without a change to a chapter here is refused | Code |
 
 **Branches are never deleted.** Once a pull request is closed, its branch counts as finished, and the next part of a
-large issue goes on a new one, such as `issue/E1-1-part2`. A branch without a pull request, or with newer work than
+large issue goes on a new one, such as `issue/E1-1-part2`. A fresh start after a pull request that was closed without
+merging is numbered the same way. A branch without a pull request, or with newer work than
 its closed one, means someone is working on that issue, so the loop leaves it alone.
 
 **What keeps it safe**
