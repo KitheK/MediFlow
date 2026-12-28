@@ -2075,8 +2075,8 @@
         "Every later page already has its own empty folder and route"
       ],
       "replaces": 24,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #24.",
       "router": [
         "web-old",
