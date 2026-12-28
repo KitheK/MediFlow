@@ -1,0 +1,223 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use cache::{Cache, Key};
+use testcontainers::core::{ContainerPort, WaitFor};
+use testcontainers::runners::AsyncRunner;
+use testcontainers::{ContainerAsync, GenericImage};
+use tokio::net::TcpListener;
+use uuid::Uuid;
+
+const SLOWER_AT_MOST: Duration = Duration::from_millis(150);
+
+async fn redis() -> (ContainerAsync<GenericImage>, String) {
+    let image = GenericImage::new("redis", "8")
+        .with_exposed_port(ContainerPort::Tcp(6379))
+        .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"));
+    let container = image.start().await.unwrap();
+    let port = container.get_host_port_ipv4(6379).await.unwrap();
+    (container, format!("redis://127.0.0.1:{port}"))
+}
+
+async fn closed_address() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    format!("redis://127.0.0.1:{port}")
+}
+
+async fn frozen_address() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((socket, _)) = listener.accept().await {
+            held.push(socket);
+        }
+    });
+    format!("redis://127.0.0.1:{port}")
+}
+
+async fn load_counting(cache: &Cache, key: Key, loads: &AtomicU32) -> u32 {
+    cache
+        .get_or(key, async { Ok(loads.fetch_add(1, Ordering::SeqCst) + 1) })
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn without_redis_every_answer_is_loaded_again() {
+    let cache = Cache::connect(None).await;
+    let hospital = Uuid::now_v7();
+    for expected in [1, 2] {
+        let answer = cache
+            .get_or(Key::Departments(hospital), async { Ok(expected) })
+            .await
+            .unwrap();
+        assert_eq!(answer, expected);
+    }
+}
+
+#[tokio::test]
+async fn a_failed_load_is_passed_on() {
+    let cache = Cache::connect(None).await;
+    let answer = cache
+        .get_or::<i32, _>(Key::Dashboard(Uuid::now_v7()), async {
+            anyhow::bail!("the database is down")
+        })
+        .await;
+    assert!(answer.is_err());
+}
+
+#[tokio::test]
+async fn without_redis_each_copy_counts_alone() {
+    let first = Cache::connect(None).await;
+    let second = Cache::connect(None).await;
+    let mut allowed = 0;
+    for _ in 0..60 {
+        allowed += u32::from(first.allow("client", 50).await);
+        allowed += u32::from(second.allow("client", 50).await);
+    }
+    assert_eq!(allowed, 100);
+}
+
+#[tokio::test]
+async fn a_stopped_redis_gives_right_answers_and_own_counts() {
+    let url = closed_address().await;
+    let first = Cache::connect(Some(&url)).await;
+    let second = Cache::connect(Some(&url)).await;
+    let loads = AtomicU32::new(0);
+    let key = Key::Dashboard(Uuid::now_v7());
+    assert_eq!(load_counting(&first, key, &loads).await, 1);
+    let mut allowed = 0;
+    for _ in 0..20 {
+        allowed += u32::from(first.allow("client", 10).await);
+        allowed += u32::from(second.allow("client", 10).await);
+    }
+    assert_eq!(allowed, 20);
+}
+
+#[tokio::test]
+async fn a_frozen_redis_costs_at_most_150_ms_and_answers_stay_right() {
+    let url = frozen_address().await;
+    let started = Instant::now();
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let answer = cache
+        .get_or(Key::Departments(hospital), async { Ok(vec![7, 8]) })
+        .await
+        .unwrap();
+    assert_eq!(answer, vec![7, 8]);
+    assert!(started.elapsed() < SLOWER_AT_MOST);
+    let again = Instant::now();
+    let allowed = cache.allow("client", 1).await;
+    let refused = cache.allow("client", 1).await;
+    assert!(allowed && !refused);
+    assert!(again.elapsed() < SLOWER_AT_MOST);
+}
+
+#[tokio::test]
+async fn an_answer_is_kept_until_it_is_forgotten() {
+    let (_container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let loads = AtomicU32::new(0);
+    let hospital = Uuid::now_v7();
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        1
+    );
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        1
+    );
+    cache.forget(Key::Departments(hospital)).await;
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        2
+    );
+}
+
+#[tokio::test]
+async fn dashboard_figures_expire_after_30_seconds_and_lists_after_10_minutes() {
+    let (_container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let loads = AtomicU32::new(0);
+    load_counting(&cache, Key::Dashboard(hospital), &loads).await;
+    load_counting(&cache, Key::Departments(hospital), &loads).await;
+    let mut connection = redis::Client::open(url.as_str())
+        .unwrap()
+        .get_multiplexed_async_connection()
+        .await
+        .unwrap();
+    let dashboard: i64 = redis::cmd("TTL")
+        .arg(format!("cache:dashboard:{hospital}"))
+        .query_async(&mut connection)
+        .await
+        .unwrap();
+    let departments: i64 = redis::cmd("TTL")
+        .arg(format!("cache:departments:{hospital}"))
+        .query_async(&mut connection)
+        .await
+        .unwrap();
+    assert!((1..=30).contains(&dashboard));
+    assert!((31..=600).contains(&departments));
+}
+
+#[tokio::test]
+async fn two_copies_share_one_limit() {
+    let (_container, url) = redis().await;
+    let first = Cache::connect(Some(&url)).await;
+    let second = Cache::connect(Some(&url)).await;
+    let mut tasks = Vec::new();
+    for index in 0..400 {
+        let copy = if index % 2 == 0 {
+            first.clone()
+        } else {
+            second.clone()
+        };
+        tasks.push(tokio::spawn(
+            async move { copy.allow("busy client", 100).await },
+        ));
+    }
+    let mut allowed = 0;
+    for task in tasks {
+        allowed += u32::from(task.await.unwrap());
+    }
+    assert_eq!(allowed, 100);
+}
+
+#[tokio::test]
+async fn a_redis_stopped_after_start_keeps_answers_right() {
+    let (container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let loads = AtomicU32::new(0);
+    load_counting(&cache, Key::Departments(hospital), &loads).await;
+    container.stop().await.unwrap();
+    let started = Instant::now();
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        2
+    );
+    assert!(started.elapsed() < SLOWER_AT_MOST);
+    assert!(cache.allow("client", 1).await);
+    assert!(!cache.allow("client", 1).await);
+}
+
+#[tokio::test]
+async fn a_redis_frozen_after_start_costs_at_most_150_ms() {
+    let (container, url) = redis().await;
+    let cache = Cache::connect(Some(&url)).await;
+    let hospital = Uuid::now_v7();
+    let loads = AtomicU32::new(0);
+    load_counting(&cache, Key::Departments(hospital), &loads).await;
+    container.pause().await.unwrap();
+    let started = Instant::now();
+    assert_eq!(
+        load_counting(&cache, Key::Departments(hospital), &loads).await,
+        2
+    );
+    assert!(started.elapsed() < SLOWER_AT_MOST);
+    container.unpause().await.unwrap();
+}

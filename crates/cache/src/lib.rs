@@ -1,30 +1,199 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use redis::{Client, Script};
 use serde::{Serialize, de::DeserializeOwned};
+use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
+
+const DEPARTMENTS_SECONDS: u64 = 600;
+const DASHBOARD_SECONDS: u64 = 30;
+const WINDOW: Duration = Duration::from_secs(60);
+const REDIS_PATIENCE: Duration = Duration::from_millis(100);
+const REDIS_PAUSE: Duration = Duration::from_secs(2);
+
+const COUNT_REQUEST: &str = "local n = redis.call('INCR', KEYS[1])
+if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return n";
 
 pub enum Key {
     Departments(Uuid),
     Dashboard(Uuid),
 }
 
-#[derive(Clone)]
-pub struct Cache {}
-
-impl Cache {
-    pub async fn connect(_redis_url: Option<&str>) -> Cache {
-        Cache {}
+impl Key {
+    fn name(&self) -> String {
+        match self {
+            Key::Departments(hospital) => format!("cache:departments:{hospital}"),
+            Key::Dashboard(hospital) => format!("cache:dashboard:{hospital}"),
+        }
     }
 
-    pub async fn get_or<T, F>(&self, _key: Key, load: F) -> anyhow::Result<T>
+    fn seconds(&self) -> u64 {
+        match self {
+            Key::Departments(_) => DEPARTMENTS_SECONDS,
+            Key::Dashboard(_) => DASHBOARD_SECONDS,
+        }
+    }
+}
+
+struct Link {
+    client: Client,
+    connection: AsyncMutex<Option<ConnectionManager>>,
+    paused_until: Mutex<Option<Instant>>,
+}
+
+#[derive(Clone)]
+pub struct Cache {
+    link: Option<Arc<Link>>,
+    own_counts: Arc<Mutex<HashMap<String, (Instant, u32)>>>,
+}
+
+impl Cache {
+    pub async fn connect(redis_url: Option<&str>) -> Cache {
+        let link = redis_url.and_then(|url| match Client::open(url) {
+            Ok(client) => Some(Arc::new(Link {
+                client,
+                connection: AsyncMutex::new(None),
+                paused_until: Mutex::new(None),
+            })),
+            Err(_) => {
+                tracing::warn!("REDIS_URL is not usable, the cache works without Redis");
+                None
+            }
+        });
+        let cache = Cache {
+            link,
+            own_counts: Arc::default(),
+        };
+        if let Some(link) = &cache.link {
+            let _ = cache.connection(link).await;
+        }
+        cache
+    }
+
+    async fn connection(&self, link: &Link) -> Option<ConnectionManager> {
+        if link.is_paused() {
+            return None;
+        }
+        let mut slot = link.connection.lock().await;
+        if let Some(connection) = slot.as_ref() {
+            return Some(connection.clone());
+        }
+        let config = ConnectionManagerConfig::new()
+            .set_number_of_retries(0)
+            .set_connection_timeout(Some(REDIS_PATIENCE))
+            .set_response_timeout(Some(REDIS_PATIENCE));
+        let attempt = tokio::time::timeout(
+            REDIS_PATIENCE,
+            ConnectionManager::new_with_config(link.client.clone(), config),
+        )
+        .await;
+        match attempt {
+            Ok(Ok(connection)) => {
+                *slot = Some(connection.clone());
+                Some(connection)
+            }
+            _ => {
+                link.pause();
+                None
+            }
+        }
+    }
+
+    async fn ask<T>(
+        &self,
+        run: impl AsyncFnOnce(ConnectionManager) -> redis::RedisResult<T>,
+    ) -> Option<T> {
+        let link = self.link.as_ref()?;
+        let connection = self.connection(link).await?;
+        match tokio::time::timeout(REDIS_PATIENCE, run(connection)).await {
+            Ok(Ok(answer)) => Some(answer),
+            _ => {
+                link.pause();
+                None
+            }
+        }
+    }
+
+    pub async fn get_or<T, F>(&self, key: Key, load: F) -> anyhow::Result<T>
     where
         T: Serialize + DeserializeOwned,
         F: Future<Output = anyhow::Result<T>>,
     {
-        load.await
+        let name = key.name();
+        let kept: Option<Option<String>> = self
+            .ask(async |mut c| redis::cmd("GET").arg(&name).query_async(&mut c).await)
+            .await;
+        if let Some(Some(text)) = &kept
+            && let Ok(value) = serde_json::from_str(text)
+        {
+            return Ok(value);
+        }
+        let value = load.await?;
+        if kept.is_some()
+            && let Ok(text) = serde_json::to_string(&value)
+        {
+            let seconds = key.seconds();
+            let _: Option<()> = self
+                .ask(async |mut c| {
+                    redis::cmd("SET")
+                        .arg(&name)
+                        .arg(text)
+                        .arg("EX")
+                        .arg(seconds)
+                        .query_async(&mut c)
+                        .await
+                })
+                .await;
+        }
+        Ok(value)
     }
 
-    pub async fn forget(&self, _key: Key) {}
+    pub async fn forget(&self, key: Key) {
+        let name = key.name();
+        let _: Option<i64> = self
+            .ask(async |mut c| redis::cmd("DEL").arg(&name).query_async(&mut c).await)
+            .await;
+    }
 
-    pub async fn allow(&self, _who: &str, _per_minute: u32) -> bool {
-        false
+    pub async fn allow(&self, who: &str, per_minute: u32) -> bool {
+        let name = format!("cache:limit:{who}");
+        let counted: Option<i64> = self
+            .ask(async |mut c| {
+                Script::new(COUNT_REQUEST)
+                    .key(&name)
+                    .arg(WINDOW.as_millis() as u64)
+                    .invoke_async(&mut c)
+                    .await
+            })
+            .await;
+        match counted {
+            Some(count) => count <= i64::from(per_minute),
+            None => self.allow_alone(&name, per_minute),
+        }
+    }
+
+    fn allow_alone(&self, name: &str, per_minute: u32) -> bool {
+        let now = Instant::now();
+        let mut counts = self.own_counts.lock().unwrap_or_else(|e| e.into_inner());
+        counts.retain(|_, (started, _)| now.duration_since(*started) < WINDOW);
+        let entry = counts.entry(name.to_owned()).or_insert((now, 0));
+        entry.1 = entry.1.saturating_add(1);
+        entry.1 <= per_minute
+    }
+}
+
+impl Link {
+    fn is_paused(&self) -> bool {
+        let paused = self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
+        paused.is_some_and(|until| Instant::now() < until)
+    }
+
+    fn pause(&self) {
+        let mut paused = self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
+        *paused = Some(Instant::now() + REDIS_PAUSE);
     }
 }

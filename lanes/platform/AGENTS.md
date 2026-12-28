@@ -95,7 +95,6 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Kithe had E0-5, E1-1, E1-2 and E8-1 built on 2026-12-26, before E0-3 passed. E0-3 is the loop's trial run and gives them no code.
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
-- Until the cache is built, its stub reads the database every time.
 - Kithe had E0-2 built early too, before E0-10 passed, because the loop has to exist before its settings can be tried.
 
 ## Contracts
@@ -126,9 +125,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Tests in `services/core` and `services/worker` never expect a module to be unbuilt, because the issue that builds it may not edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
 - `services/core/tests/interfaces.rs` uses every shared signature in the plan, so a changed signature doesn't compile.
 
+### The cache
+
+- Only `Key::Departments` (10 minutes) and `Key::Dashboard` (30 seconds) exist, so the module has no way to store a patient. A hospital's id is the only thing in a key.
+- Every Redis call waits at most 100 ms. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way.
+- Without Redis a request is loaded from the database and each gateway copy counts alone, so the limit is only looser, never wrong. A load that fails is passed on and never stored.
+- The count is one Lua script: add one, and give the key a 60 second life on the first request. Two copies can't both read the same number, which is how exactly 100 of 400 get through.
+- The limit tests for Redis start containers with `testcontainers`. The frozen and stopped tests that need no container use a socket that never answers and a closed port.
+
 ### What isn't built refuses
 
-- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. Every pass code and permission is refused, and making one stops the program.
 - `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
 - The worker starts and warns that events are saved but not delivered. Remembering what was delivered is E7-3's job.
 
