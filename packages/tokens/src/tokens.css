@@ -2,24 +2,29 @@
 @import '@fontsource/atkinson-hyperlegible/latin-700.css';
 
 :root {
-  --color-teal-700: #0f5f5c;
-  --color-teal-600: #127570;
-  --color-teal-50: #e6f4f3;
-  --color-marigold-500: #f2a900;
-  --color-marigold-100: #fff3d1;
-  --color-ink-900: #17212b;
-  --color-ink-600: #4a5866;
+  --color-teal-900: #083f3d;
+  --color-teal-700: #0b5f5c;
+  --color-teal-50: #e2efed;
+  --color-marigold-900: #6b4a00;
+  --color-marigold-500: #f2b33d;
+  --color-marigold-100: #fdf1d6;
+  --color-ink-900: #16302f;
+  --color-ink-600: #4e6361;
+  --color-border: #7d918f;
+  --color-line: #d3dddb;
+  --color-mist: #f3f6f5;
   --color-paper: #ffffff;
-  --color-mist: #f4f7f8;
-  --color-danger-700: #a31d1d;
   --color-success-700: #1d6b3a;
+  --color-success-50: #e3f2e7;
+  --color-danger-700: #a31d1d;
 
   --font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
   --font-size-small: 14px;
   --font-size-body: 16px;
+  --font-size-reading: 18px;
   --font-size-large: 20px;
   --font-size-heading: 28px;
-  --font-size-display: 36px;
+  --font-size-display: 32px;
 
   --space-1: 4px;
   --space-2: 8px;

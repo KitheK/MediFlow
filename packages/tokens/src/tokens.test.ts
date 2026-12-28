@@ -22,6 +22,25 @@ test.each(textPairs.map((pair) => [pair.join(' on '), pair] as const))(
   },
 );
 
+test('the main colours are the ones approved in the design', () => {
+  expect(colors).toMatchObject({
+    teal700: '#0b5f5c',
+    marigold500: '#f2b33d',
+    ink900: '#16302f',
+    mist: '#f3f6f5',
+  });
+});
+
+test('the stylesheet has no value that the code lacks', () => {
+  const known = [
+    ...Object.keys(colors).map((key) => `--color-${cssName(key)}`),
+    ...Object.keys(fontSizes).map((key) => `--font-size-${key}`),
+    ...Object.keys(spacing).map((key) => `--space-${key}`),
+    '--font-family',
+  ];
+  expect([...css.matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1]).sort()).toEqual(known.sort());
+});
+
 test('every colour in the code is in the stylesheet with the same value', () => {
   for (const [key, value] of Object.entries(colors)) {
     expect(css).toContain(`--color-${cssName(key)}: ${value};`);
@@ -44,7 +63,6 @@ test('lettering loads from the installed package, not an outside address', () =>
   expect(imports.length).toBeGreaterThan(0);
   for (const file of imports) {
     expect(file.startsWith('@fontsource/atkinson-hyperlegible/')).toBe(true);
-    expect(() => resolve(import.meta.dirname, '../node_modules', file)).not.toThrow();
     expect(readFileSync(resolve(import.meta.dirname, '../node_modules', file), 'utf8')).toContain('font-face');
   }
 });
