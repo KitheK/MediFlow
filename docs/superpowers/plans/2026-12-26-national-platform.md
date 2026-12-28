@@ -671,7 +671,7 @@ Warn on the same name and birth date, refuse a birth date in the future, and add
 
 - **Needs first:** E0-5
 - **Labels:** patient-safety, size:M
-- **Files:** `backend/app/api/patients.py`, `backend/app/schemas/patient.py`, `backend/app/models/patient.py`, `backend/app/migrations/versions/0003_patient_version.py`, `backend/tests/test_patient_identity.py`, `backend/tests/test_admissions.py`
+- **Files:** `backend/app/api/patients.py`, `backend/app/schemas/patient.py`, `backend/app/models/patient.py`, `backend/app/migrations/versions/0003_patient_version.py`, `backend/tests/test_patient_identity.py`, `backend/tests/test_admissions.py`, `apps/web/src/old/services/api.ts`, `apps/web/src/old/services/api.test.ts`
 
 **Done when**
 
@@ -1764,8 +1764,8 @@ Staff create and print the QR card.
 
 Only possible once every page has moved. Until then the old styles stay in apps/web/src/old.
 
-- **Needs first:** E8-9, E8-10, E8-11, E8-12, E8-13, E8-14, E8-15, E8-16, E8-17, E8-18, E8-20, E8-21, E9-2, E9-3, E9-4, E9-5, E9-6, E9-7, E9-8, E10-1
-- **Labels:** size:S, whole-area
+- **Needs first:** E0-6, E8-9, E8-10, E8-11, E8-12, E8-13, E8-14, E8-15, E8-16, E8-17, E8-18, E8-20, E8-21, E9-2, E9-3, E9-4, E9-5, E9-6, E9-7, E9-8, E10-1
+- **Labels:** session-only, size:S, whole-area
 - **Files:** `apps/web/**`, `package.json`, `pnpm-lock.yaml`
 
 **Done when**
@@ -1932,7 +1932,7 @@ Scan the clinic code, check in, and see how to prepare.
 One React Native and Expo app for both phones, with every dependency installed and an empty folder for each later screen.
 
 - **Needs first:** E8-1, E8-2
-- **Labels:** size:M, whole-area
+- **Labels:** session-only, size:M, whole-area
 - **Files:** `apps/mobile/**`, `make/mobile.mk`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`
 
 **Done when**
