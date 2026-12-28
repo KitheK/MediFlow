@@ -883,8 +883,8 @@
         "Kithe has approved it"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-identity"

@@ -1,8 +1,8 @@
 # Sign-in: how each kind works and how it could be misused
 
-Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). Its
-first part holds the session, hospitals and staff. The patient accounts and sign-in cards named below
-(`issue_sign_in_code`, `redeem_sign_in_code`, `/my/account`), and the staff setup codes, are written in the next part.
+Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). It holds the session, hospitals, staff,
+patient accounts (`/my/account`), sign-in cards (`issue_sign_in_code`, `redeem_sign_in_code`) and staff setup codes
+(`issue_setup_code`, `redeem_setup_code`).
 Keycloak does the signing in. MediFlow decides what a signed-in person may do.
 
 ## Roles

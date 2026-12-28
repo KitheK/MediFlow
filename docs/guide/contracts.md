@@ -62,11 +62,13 @@ testing rules.
 
 ### The identity contract
 
-[identity.yaml](../../contracts/openapi/identity.yaml) covers so far who is signed in,
-hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
+[identity.yaml](../../contracts/openapi/identity.yaml) covers who is signed in,
+hospitals, staff accounts, patient accounts, sign-in cards and staff setup codes. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
 admin may add or change one. The contract says that a manager sees only staff at their own hospital, and that changing a
 person's role or hospital ends their sessions. No server enforces this yet. Patients read their session at
-`/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
+`/my/session` and their account at `/my/account`. Staff make a card for a patient, and an admin makes a setup code for
+staff. The two operations that use a code are public, give one answer for every refusal, and are rate limited.
+[How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
 
 ### The patients contract
 
@@ -108,8 +110,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
-  says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.

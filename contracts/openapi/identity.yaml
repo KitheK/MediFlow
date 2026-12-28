@@ -311,7 +311,174 @@ paths:
           $ref: ../common.yaml#/components/responses/OutdatedVersion
         '422':
           $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/sign-in-code:
+    parameters:
+      - name: patient_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: issue_sign_in_code
+      summary: Issue a sign-in card code for a patient
+      description: >-
+        Makes the account if the patient has none, and links it to this one patient record. A new code cancels
+        every older code of the patient. The code is shown in this answer only; MediFlow keeps a scrambled copy.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '201':
+          description: The new code, shown once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCode'
+              examples:
+                issued:
+                  value:
+                    code: 7Qx2-Lm9P-4wTb-Zc8R
+                    expires_at: '2026-01-02T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /sign-in-code/redeem:
+    post:
+      operationId: redeem_sign_in_code
+      summary: Use a sign-in card to start making a passkey
+      description: >-
+        A wrong code, a wrong date of birth, an expired code and a used code all give the same 403 answer. Five
+        wrong tries lock the code. Success ends the patient's old passkeys, sessions and passes.
+      x-callers:
+        public: The patient has no passkey yet, so they can't be signed in. The code and the date of birth are the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemSignInCode'
+      responses:
+        '200':
+          description: A short-lived token that lets the patient make a passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyStart'
+              examples:
+                redeemed:
+                  $ref: '#/components/examples/PasskeyStart'
+        '403':
+          $ref: '#/components/responses/CodeRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /people/{person_id}/setup-code:
+    parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: issue_setup_code
+      summary: Issue a one-time setup code for a staff account
+      description: >-
+        For a new account, or for somebody who has lost their phone. A new code cancels the old one and ends the
+        passkeys and sessions made with it. The code is shown in this answer only. Issuing is recorded with the
+        admin's name.
+      x-callers:
+        roles: [admin]
+      responses:
+        '201':
+          description: The new code, shown once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCode'
+              examples:
+                issued:
+                  value:
+                    code: Hn4K-8sVd-Rt2Y-Qe6J-Wp3M-Ab7X
+                    expires_at: '2026-12-27T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /setup-code/redeem:
+    post:
+      operationId: redeem_setup_code
+      summary: Use a staff setup code to start making a passkey
+      description: >-
+        Every refusal gives the same 403 answer, so it never shows which accounts are waiting. Five wrong tries
+        lock the code.
+      x-callers:
+        public: The new staff member has no passkey yet, so they can't be signed in. The code is the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemSetupCode'
+      responses:
+        '200':
+          description: A short-lived token that lets the person make a passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyStart'
+              examples:
+                redeemed:
+                  $ref: '#/components/examples/PasskeyStart'
+        '403':
+          $ref: '#/components/responses/CodeRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /my/account:
+    get:
+      operationId: get_my_account
+      summary: Show the signed-in patient's own account
+      description: Never takes a patient number. The account is linked to one patient record, and this is it.
+      x-callers:
+        roles: [patient]
+      responses:
+        '200':
+          description: The patient's account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientAccount'
+              examples:
+                account:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000201
+                    version: 1
+                    patient_id: 019b5a00-0000-7000-8000-000000000301
+                    status: active
+                    changed_at: '2026-12-26T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
 components:
+  responses:
+    CodeRefused:
+      description: The code can't be used
+      content:
+        application/json:
+          schema:
+            $ref: ../common.yaml#/components/schemas/Error
+          examples:
+            refused:
+              value:
+                code: code_refused
+                message: This code can't be used. Ask for a new one.
   schemas:
     StaffRole:
       type: string
@@ -379,7 +546,57 @@ components:
           enum: [active, archived]
         changed_at:
           $ref: ../common.yaml#/components/schemas/Time
+    IssuedCode:
+      type: object
+      required: [code, expires_at]
+      properties:
+        code:
+          type: string
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    RedeemSignInCode:
+      type: object
+      required: [code, birth_date]
+      properties:
+        code:
+          type: string
+        birth_date:
+          type: string
+          format: date
+    RedeemSetupCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    PasskeyStart:
+      type: object
+      required: [passkey_token, expires_at]
+      properties:
+        passkey_token:
+          type: string
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    PatientAccount:
+      type: object
+      required: [id, version, patient_id, status, changed_at]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        status:
+          type: string
+          enum: [active, archived]
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
   examples:
+    PasskeyStart:
+      value:
+        passkey_token: opaque-short-lived-token
+        expires_at: '2026-12-26T09:40:00Z'
     Riverside:
       value:
         id: 019b5a00-0000-7000-8000-000000000001
