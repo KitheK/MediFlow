@@ -10,6 +10,7 @@ use crate::{
     health,
     limits::{Limits, limit},
     settings::limits_from_env,
+    traces::REQUEST_TARGET,
 };
 
 pub async fn serve(listen: SocketAddr, router: Router) -> anyhow::Result<()> {
@@ -37,7 +38,7 @@ pub async fn serve_until(
                     .extensions()
                     .get::<MatchedPath>()
                     .map_or("no such address", MatchedPath::as_str);
-                tracing::info_span!("request", method = %request.method(), path)
+                tracing::info_span!(target: REQUEST_TARGET, "request", method = %request.method(), path)
             })
             .on_response(DefaultOnResponse::new().level(Level::INFO)),
     );
