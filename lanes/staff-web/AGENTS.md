@@ -49,3 +49,6 @@ The shared look, every staff page, and the web app that runs today.
 - The utility classes come last in `index.css`, so that they win over the styles above them.
 - `setupTests.ts` adds what the test browser lacks: the charts measure their own size, and the pop-up messages ask about reduced motion.
 - The edit button on the Patients page does nothing yet.
+- `ui/overlays` uses Radix for the focus trap and Escape, and `react-hot-toast` for messages. Radix returns focus only to its own trigger, and these windows are opened by any button, so `useReturnFocus` remembers the element in focus at opening and refocuses it on close.
+- A message is `status` and polite, an error is `alert` and assertive. `react-hot-toast` ignores the role set in `toastOptions`, so `notify.error` sets it on each call. Errors stay for 8 seconds.
+- `ConfirmDialog` is an alert dialog, so a click outside doesn't close it, and Radix puts focus on the cancel button first. Overlay styles are in `overlays.css`, with token variables only.
