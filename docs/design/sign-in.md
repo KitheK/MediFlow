@@ -1,0 +1,77 @@
+# Sign-in: how each kind works and how it could be misused
+
+Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). Its
+first part holds the session, hospitals and staff. The patient accounts and sign-in cards named below
+(`issue_sign_in_code`, `redeem_sign_in_code`, `/my/account`) are written in the next part.
+Keycloak does the signing in. MediFlow decides what a signed-in person may do.
+
+## Roles
+
+| Role | Who | Has a hospital |
+| --- | --- | --- |
+| patient | A person looking at their own record, through `/my` addresses only | No |
+| nurse | Ward staff | Yes |
+| doctor | Treating staff | Yes |
+| manager | Runs a hospital | Yes |
+| analyst | Reads reports | Yes |
+| viewer | Reads dashboards | Yes |
+| admin | Looks after accounts and hospitals | Yes |
+
+The seven names are `Role` in `contracts/common.yaml`, and the contract uses that shape. Staff accounts can hold the
+six roles other than patient. A patient account is only made by linking a patient record.
+
+## Kinds of sign-in
+
+### 1. Passkey on the same device
+
+The person uses a fingerprint, face or screen lock. No password and no email.
+
+- **Misuse:** a stolen, unlocked device signs in as its owner.
+- **Answer:** sessions are short, and archiving a person ends all their sessions at once.
+
+### 2. Passkey by QR code on a computer
+
+The computer's browser shows a QR code. The person's own phone scans it and approves.
+
+- **Misuse:** an attacker sends the QR code to a victim, who approves a stranger's sign-in without thinking.
+- **Answer:** this is the browser's own passkey feature, which checks that the phone is close by. MediFlow doesn't
+  build its own version. The sign-in page tells the person to approve only a code they have just seen on their own screen.
+
+### 3. Sign-in card
+
+Staff print a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
+`redeem_sign_in_code`, then sets up a passkey. The same card gets a patient back in after losing a phone.
+
+- **Misuse, guessing:** an attacker tries codes, or tries dates of birth for a code they found. Five wrong tries lock
+  the code. A wrong code and a wrong date of birth give the same answer, so neither can be found alone.
+- **Misuse, theft:** someone photographs or takes a card. The code works once, lasts seven days, and a new card
+  cancels the old one. The date of birth is a second thing they must know.
+- **Misuse, takeover:** an attacker with a card and a birth date uses the recovery path to replace the real patient's
+  passkey. Redeeming a card ends the old passkeys, sessions and passes, so the patient notices at once. Staff should
+  hand the card to the patient in person.
+- **Misuse, leaks:** the code is shown once, only a scrambled copy is stored, and it never appears in a log, an
+  address or an error.
+- **Misuse, enumeration:** the redeem address is public, so it is rate limited and its answers never say whether a
+  patient exists.
+
+### 4. Services
+
+`pass`, `mpi`, `worker` and `core` call each other with their own identity, never a person's. An operation listing
+services refuses people, and an operation listing roles refuses services.
+
+- **Misuse:** a person's token is used to reach an internal address. Services and roles are separate lists in the
+  contract, so the access rules refuse it.
+
+### 5. Emergency access
+
+A doctor or nurse may open a record at another hospital by giving a reason.
+
+- **Misuse:** using it for curiosity. Without a reason it is refused, and every use is recorded and shows in the
+  patient's history. The operation itself belongs to the access issue, not this contract.
+
+## Rules that follow from this
+
+- Patient addresses start with `/my` and never take a patient number, so a patient can't ask for another patient.
+- Only `redeem_sign_in_code` is public. Everything else needs a sign-in and a role.
+- Every change to an account is recorded, and a save with an outdated `version` returns 409.
+- Locking, rate limits and session lengths are set in the Keycloak and gateway issues, not in this contract.

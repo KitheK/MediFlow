@@ -78,10 +78,17 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
    browser. The example ward comes back. Stop the server with Ctrl+C.
 4. Delete the two lines that start with `x-callers` and `roles`, and run the check again. It refuses
    the contract, because nothing says who may call the operation.
-5. Delete the file, and the folder if it is empty.
+5. Delete `wards.yaml`.
+
+### The identity contract
+
+[identity.yaml](../../contracts/openapi/identity.yaml) is the first real contract. So far it covers who is signed in,
+hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
+admin may add or change one. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
 
 ## Not built yet
 
-- The contracts themselves. Each area writes its own first.
+- The rest of the identity contract: patient accounts and sign-in cards.
+- The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A check for the events that services send each other.
