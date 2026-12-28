@@ -166,3 +166,13 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Logs go through `platform::subscriber(writer)` so a test can read what would be written.
 - The database pool has a limit of connections (`DB_CONNECTIONS`, 10) and waits 5 seconds for one before failing.
 - Traces are exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`start_logs` reads it, over HTTP). The OpenTelemetry layer sees only the `request` span made in `serve_until`, picked by its target, so log events never become span events and no other crate's spans leave. Its location, thread, level and target attributes are off. The span's fields are the method and the route pattern, as in the log. `subscriber_with_traces` takes a provider so a test can read the spans from an in-memory exporter, which needs `opentelemetry_sdk`'s `testing` feature as a dev-dependency. The OTLP client is the async one from the workspace, so spans must be emitted inside Tokio, as requests are. Sending to a real collector isn't tested.
+
+## Service images
+
+- One recipe builds all five Rust services (`PACKAGE` picks the crate), so they cannot drift apart. The web app has its own.
+- The Rust base is distroless `cc` with the `nonroot` user: no shell and no package manager, which keeps each image far under 50 MB and leaves nothing to log in with. The binaries are glibc, so `static` is too small.
+- The web image uses the unprivileged nginx on port 8080 and an unknown address falls back to `index.html`, because the app routes in the browser.
+- The list of contents is built from the lock file (`cargo tree --locked`) or the built files, and copied into the image, so no extra tool is needed to read it.
+- Each recipe has its own `.dockerignore` next to it, so the build context stays the whole repository without the other side's files.
+- The test starts only the web image on a read-only disk. A Rust service needs a database to stay up, so E1-4 tests that.
+- The test fails, not skips, when Docker isn't running: a green result must mean images were built.
