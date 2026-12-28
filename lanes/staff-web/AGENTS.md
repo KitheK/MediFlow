@@ -6,6 +6,7 @@ The shared look, every staff page, and the web app that runs today.
 
 ## Decisions
 
+- **Before building a page,** read `docs/design/mockups/README.md` and the nearest mock-up there. Kithe approved that look. The issue, the contracts and this file win where they differ.
 - Each page has its own check, which runs only the tests in its folder. Shared packages also run the whole web app, because every page uses them.
 - A page with no tests yet passes in CI. `complete` still refuses to finish an issue whose test command ran none.
 - `old-web` no longer runs, because `frontend/` is gone. `web-app` in the shared set tests the whole web app.

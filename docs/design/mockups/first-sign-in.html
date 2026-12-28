@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>First sign-in</title>
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;src:url(../../../packages/tokens/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2)}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;src:url(../../../packages/tokens/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2)}
+body{margin:0}
+a{color:#0B5F5C}a:hover{color:#083F3D}
+button,input{font:inherit}
+:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</head>
+<body>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #FFFFFF; color: #16302F; font-family: 'Atkinson Hyperlegible', Verdana, sans-serif; font-size: 18px; line-height: 1.45; overflow: hidden">
+<main style="flex: 1; padding: 48px 24px 32px; display: flex; flex-direction: column; gap: 24px">
+<svg aria-hidden="true" width="56" height="56" viewBox="0 0 32 32" style="flex: none"><rect width="32" height="32" rx="8" fill="#0B5F5C"></rect><path d="M4 19h4.5l3.5-10 4 13 4-13 3.5 10H28" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div><h1 style="margin: 0; font-size: 30px; line-height: 1.2">Set up your sign-in</h1><p style="margin: 8px 0 0; color: #4E6361">Use the code on the card the hospital gave you.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="code" style="font-weight: 700">Your code</label><input id="code" type="text" autocomplete="one-time-code" aria-describedby="codehint" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7D918F; border-radius: 8px; background: #FFFFFF; color: #16302F; font-size: 24px; letter-spacing: 2px"><span id="codehint" style="font-size: 16px; color: #4E6361">8 letters and numbers</span></div>
+<fieldset style="margin: 0; padding: 0; border: 0"><legend style="padding: 0; margin-bottom: 8px; font-weight: 700">Your date of birth</legend><div style="display: flex; gap: 12px"><div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="d" style="font-size: 16px">Day</label><input id="d" type="text" inputmode="numeric" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7D918F; border-radius: 8px; background: #FFFFFF; color: #16302F; font-size: 18px"></div><div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="m" style="font-size: 16px">Month</label><input id="m" type="text" inputmode="numeric" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7D918F; border-radius: 8px; background: #FFFFFF; color: #16302F; font-size: 18px"></div><div style="flex: 1.6 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="y" style="font-size: 16px">Year</label><input id="y" type="text" inputmode="numeric" style="width: 100%; min-height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7D918F; border-radius: 8px; background: #FFFFFF; color: #16302F; font-size: 18px"></div></div></fieldset>
+<a href="patient-home.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 8px; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; background: #0B5F5C; color: #FFFFFF; border: 1px solid #0B5F5C; ">Continue</a>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid #D3DDDB"><p style="margin: 0">Lost your code? Ask the ward or reception for a new one.</p><a href="#" style="min-height: 44px; display: flex; align-items: center">I already have a username</a></div>
+</main>
+</div>
+</body>
+</html>

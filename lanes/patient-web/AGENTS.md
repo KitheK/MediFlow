@@ -6,6 +6,7 @@ Every patient page, and installing the web app.
 
 ## Decisions
 
+- **Before building a page,** read `docs/design/mockups/README.md` and the nearest mock-up there. Kithe approved that look. The issue, the contracts and this file win where they differ.
 - Each page has its own check, which runs only the tests in its folder.
 - Pages are designed for a phone first.
 - For a proposed treatment, no answer may look like the expected one.
