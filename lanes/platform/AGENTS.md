@@ -87,7 +87,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## What the loop may publish
 
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the branch stays and the issue gets `needs-you`, because the loop would take that branch for someone's work and skip the issue. A push goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
-- **A fix may bring in `main`,** by a merge or a rebase, because the reviewer sometimes asks for it. The publisher adds one commit on top of the pull request with `main` as its second parent, so nothing published is rewritten. A fix that neither started from the pull request nor brought in `main` is refused.
+- **A fix may bring in `main`,** by a merge or a rebase, because the reviewer sometimes asks for it. The publisher adds one commit on top of the pull request with `main` as its second parent, so nothing published is rewritten. Every earlier commit must still be there, either itself or as the same change after a rebase. Otherwise a fix that started again from `main` would quietly undo the pull request, so it is refused.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 

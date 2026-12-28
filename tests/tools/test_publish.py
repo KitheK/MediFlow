@@ -268,6 +268,39 @@ def test_a_fix_may_bring_in_main_and_still_adds_to_the_pull_request(work, how):
     assert work.git("show", f"{fixed}:app/E0-2/other.py") == "y = 1"
 
 
+def test_a_fix_that_took_main_but_dropped_the_pull_request_is_refused(work):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.write("app/E0-2/other.py", "y = 1\n")
+    work.commit("Something else")
+    work.git("push", "-q", "origin", "main")
+    work.git("fetch", "-q", "origin")
+    work.write("app/E0-1/another.py", "z = 1\n")
+    pack(work)
+    for task in ("fix", "merge"):
+        assert send(work, task, first)[1] == 1 and remote(work) == [first]
+
+
+def test_a_fix_moved_onto_an_older_main_is_refused(work):
+    older = work.parent
+    work.write("app/E0-1/earlier.py", "y = 1\n")
+    work.commit("Something else")
+    work.git("push", "-q", "origin", "main")
+    work.git("fetch", "-q", "origin")
+    work.parent = work.git("rev-parse", "main")
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.git("checkout", "-q", "--detach", first)
+    work.git("rebase", "-q", "--onto", older, "main")
+    work.write("app/E0-1/new.py", "x = 2\n")
+    pack(work)
+    assert send(work, "fix", first)[1] == 1 and remote(work) == [first]
+
+
 def test_a_fix_that_left_the_pull_request_s_branch_is_refused(work):
     work.write("app/E0-1/old.py", "x = 1\n")
     pack(work)

@@ -58,8 +58,8 @@ so check them there if it matters.
 include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
 Once released, a draft is measured against `main`. If "Size" is still red then, the part itself is too large.
 
-**When the builder repairs a pull request,** it adds one commit and never rewrites the earlier ones. If the review asked for
-the newest `main`, that commit brings it in too.
+**When the builder repairs a pull request,** it adds one commit and never rewrites the earlier ones. That commit may
+also bring in newer work from `main`, but it is refused if anything the pull request already held has gone missing.
 
 **When it asks for you:** a conflict, a merge that GitHub refuses, or three failed attempts by the builder. If the
 tests on `main` fail, everything waits until you merge a fix.

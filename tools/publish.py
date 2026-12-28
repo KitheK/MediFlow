@@ -77,7 +77,11 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
     main = "origin/main"
     base = git(repo, "merge-base", main, "refs/loop/work").strip()
     took_main = task != "build" and base != git(repo, "merge-base", main, parent).strip()
-    if not took_main and git(repo, "merge-base", parent, "refs/loop/work").strip() != parent:
+    kept = git(repo, "merge-base", parent, "refs/loop/work").strip() == parent
+    if took_main and not kept:
+        lost = git(repo, "cherry", "refs/loop/work", parent)
+        kept = not any(line.startswith("+") for line in lost.splitlines())
+    if not kept:
         print("::error::not published: the work was not built on the commit it was given")
         return 1
     if task == "merge" and not took_main:
