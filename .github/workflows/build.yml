@@ -135,7 +135,11 @@ jobs:
 
       - name: Install the web packages
         if: hashFiles('pnpm-lock.yaml') != ''
-        run: make web-install
+        run: |
+          set -euo pipefail
+          echo "pnpm_config_store_dir=$HOME/.local/share/pnpm/store" >> "$GITHUB_ENV"
+          export pnpm_config_store_dir="$HOME/.local/share/pnpm/store"
+          make web-install
 
       - name: Collect what the builder may read
         env:
