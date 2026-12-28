@@ -81,7 +81,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Building issues without a person works, but it is off, so an issue starts only with the label `build-now`. The trial,
-  #146, was built, refused by Cursor, corrected by a second run and then merged. No Rust issue has been built this way
+- Building issues without a person works, but it is off, so an issue starts only with the label `build-now` or a manual
+  run of **Build**. The trial, #146, was built, refused by Cursor, corrected by a second run and then merged. No Rust issue has been built this way
   yet. Each run checks its shell first and stops if it doesn't start. Rust and the test database are ready before Claude
   begins, so a failed download costs no model time.

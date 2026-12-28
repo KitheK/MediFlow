@@ -190,7 +190,7 @@ jobs:
             echo shell
             if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then echo token; fi
             if bash -c '< /dev/tcp/127.0.0.1/55432' 2> /dev/null; then echo database; fi
-            if touch "$HOME/.cargo/check" 2> /dev/null; then echo home; fi
+            if touch "$HOME/.cargo/check" 2> /dev/null && rm "$HOME/.cargo/check"; then echo home; fi
             if curl -fsS --max-time 20 https://pypi.org/simple/pip/ > /dev/null; then echo network; fi
           } > .loop/shell.txt
           SH

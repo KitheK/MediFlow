@@ -31,6 +31,7 @@ def test_make_test_runs_every_area():
 
 @needs_make
 def test_a_database_that_already_runs_needs_no_docker(monkeypatch):
+    monkeypatch.delenv("DB_READY", raising=False)
     assert "docker" in plan("db")
     monkeypatch.setenv("DB_READY", "1")
     assert "docker" not in plan("db")
