@@ -23,10 +23,13 @@ jobs:
           make web-install
       - run: |
           B="$PWD/node_modules/.bin"
-          ro() { bwrap --dev-bind / / --ro-bind "$B" "$B" "$@"; }
-          echo "RESULT write test"; ro touch "$B/x" 2>&1 | tail -1 || true
-          echo "RESULT install"; ro make web-install > a.log 2>&1 && echo OK || { echo FAILED; tail -25 a.log; }
-          echo "RESULT install without a terminal or CI"; ro env -u CI make web-install > b.log 2>&1 && echo OK || { echo FAILED; tail -25 b.log; }
-          echo "RESULT without network"; bwrap --dev-bind / / --unshare-net --ro-bind "$B" "$B" make web-install > c.log 2>&1 && echo OK || { echo FAILED; tail -25 c.log; }
-          echo "RESULT tests with no install"; ro make web-test PNPM="true" > /dev/null 2>&1; ro sh -c 'corepack pnpm --recursive test' > d.log 2>&1 && echo OK || { echo FAILED; tail -25 d.log; }
+          box() { bwrap --dev-bind / / --bind "$PWD" "$PWD" --ro-bind "$B" "$B" "$@"; }
+          try() { echo "RESULT $1"; shift; if "$@" > a.log 2>&1; then echo OK; else echo FAILED; fi; grep -v "^$" a.log | tail -8; }
+          try "as it is now" box make web-install
+          rm -rf node_modules apps/*/node_modules packages/*/node_modules
+          export pnpm_config_store_dir="$HOME/.local/share/pnpm/store"
+          make web-install > /dev/null 2>&1
+          try "with a named store" box make web-install
+          try "a second time" box make web-install
+          try "all web tests" box make web-test
           echo "RESULT end"
