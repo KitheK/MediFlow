@@ -1,0 +1,388 @@
+openapi: 3.1.0
+info:
+  title: Care Pass
+  version: 1.0.0
+paths:
+  /my/passes:
+    get:
+      operationId: list_my_passes
+      summary: List the patient's passes
+      description: One pass for each upcoming appointment that has one. A patient with two appointments on one day chooses which pass to show.
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of passes, without their secrets
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Pass'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - pass_id: 019b5a00-0000-7000-8000-000000000601
+                        appointment_id: 019b5a00-0000-7000-8000-000000000501
+                        version: 1
+                        status: active
+                        opened_at: '2026-12-26T08:00:00Z'
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: open_my_pass
+      summary: Open a pass for one appointment on this phone
+      description: >-
+        The secret comes back once and is kept in the phone's secure storage. Opening a pass for the same
+        appointment on a new phone cancels the pass on the old one. An appointment that is not the
+        patient's, or is cancelled, answers 404.
+      x-callers:
+        roles: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPass'
+      responses:
+        '201':
+          description: The new pass and its secret
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenedPass'
+              examples:
+                opened:
+                  value:
+                    pass_id: 019b5a00-0000-7000-8000-000000000601
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    version: 1
+                    status: active
+                    opened_at: '2026-12-26T08:00:00Z'
+                    secret: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/passes/{pass_id}:
+    parameters:
+      - name: pass_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    delete:
+      operationId: cancel_my_pass
+      summary: Cancel a pass, for example after losing the phone
+      x-callers:
+        roles: [patient]
+      responses:
+        '204':
+          description: The pass is cancelled and its codes are refused from now on
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /scans:
+    post:
+      operationId: scan_pass
+      summary: Scan a patient's code
+      description: >-
+        Checks the code, that it was not used before, that the staff member works at the hospital of the
+        appointment, and that the appointment is today at that hospital. Nothing opens yet. The answer holds
+        only the name and date of birth, for staff to check against the person in front of them, and the
+        scan ends after two minutes if it is not confirmed. Every refusal gives the same answer, whatever
+        the reason. The reason is recorded.
+      x-callers:
+        roles: [nurse, doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+      responses:
+        '200':
+          description: Who the code belongs to, waiting for staff to confirm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scan'
+              examples:
+                waiting:
+                  value:
+                    scan_id: 019b5a00-0000-7000-8000-000000000701
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    display_name: Amara Example
+                    date_of_birth: '1990-04-12'
+                    expires_at: '2026-12-26T09:02:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: '#/components/responses/ScanRefused'
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /scans/{scan_id}/confirm:
+    parameters:
+      - name: scan_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: confirm_scan
+      summary: Confirm the patient and open the care view
+      description: >-
+        Only the staff member who scanned may confirm, once, before the scan ends. The answer is a
+        signed permission for that one appointment, valid for 15 minutes. Two confirmations of one scan
+        open the record once, and the second answers 403.
+      x-callers:
+        roles: [nurse, doctor]
+      responses:
+        '200':
+          description: The signed permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+              examples:
+                opened:
+                  value:
+                    permission_id: 019b5a00-0000-7000-8000-000000000801
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    how: scan
+                    expires_at: '2026-12-26T09:16:00Z'
+                    permission: signed-permission-example
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: '#/components/responses/ScanRefused'
+  /unscanned-opens:
+    post:
+      operationId: open_without_scan
+      summary: Open a record without a scan, for a patient who cannot show a pass
+      description: >-
+        For a patient who has an appointment today at the staff member's own hospital and cannot show
+        the pass: no phone, a flat battery, or unable to use it. A reason from the list is required, and
+        the answer is the same signed 15-minute permission for that one appointment. The patient always
+        sees it afterwards, marked as opened without their pass. Opening a record of another hospital is
+        not done here but by emergency access in the access rules.
+      x-callers:
+        roles: [nurse, doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnscannedOpen'
+      responses:
+        '200':
+          description: The signed permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+              examples:
+                opened:
+                  value:
+                    permission_id: 019b5a00-0000-7000-8000-000000000802
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    how: without_scan
+                    expires_at: '2026-12-26T09:16:00Z'
+                    permission: signed-permission-example
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: '#/components/responses/ScanRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /my/receipts:
+    get:
+      operationId: list_my_receipts
+      summary: List who looked at the patient's record
+      description: Newest first. A receipt of a record opened without the pass says so, with the reason.
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of receipts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Receipt'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000902
+                        appointment_id: 019b5a00-0000-7000-8000-000000000501
+                        how: without_scan
+                        reason: no_phone
+                        display_name: Doctor Example
+                        hospital_id: 019b5a00-0000-7000-8000-000000000001
+                        opened_at: '2026-12-26T10:30:00Z'
+                        sections: [allergies, medicines, safety_notes]
+                        hidden_count: 5
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+components:
+  schemas:
+    PassStatus:
+      type: string
+      enum: [active, cancelled]
+    NewPass:
+      type: object
+      required: [appointment_id]
+      properties:
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+    Pass:
+      type: object
+      required: [pass_id, appointment_id, version, status, opened_at]
+      properties:
+        pass_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        status:
+          $ref: '#/components/schemas/PassStatus'
+        opened_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    OpenedPass:
+      allOf:
+        - $ref: '#/components/schemas/Pass'
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              pattern: ^[A-Za-z0-9_-]{43}$
+              description: 32 random bytes in base64url. Shown this once and never again.
+    ScanRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: ^MFP1\.[A-Za-z0-9_-]{22}\.[0-9]+\.[A-Za-z0-9_-]{22}$
+    Scan:
+      type: object
+      required: [scan_id, appointment_id, display_name, date_of_birth, expires_at]
+      properties:
+        scan_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        display_name:
+          type: string
+        date_of_birth:
+          type: string
+          format: date
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    UnscannedReason:
+      type: string
+      enum: [no_phone, phone_unusable, patient_unable]
+    UnscannedOpen:
+      type: object
+      required: [patient_id, appointment_id, reason]
+      properties:
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        reason:
+          $ref: '#/components/schemas/UnscannedReason'
+    Opening:
+      type: string
+      enum: [scan, without_scan]
+    Grant:
+      type: object
+      required: [permission_id, appointment_id, how, expires_at, permission]
+      properties:
+        permission_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        how:
+          $ref: '#/components/schemas/Opening'
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        permission:
+          type: string
+          description: Signed by pass. Core checks the signature, the time and the staff member before it shows anything.
+    Receipt:
+      type: object
+      required: [id, appointment_id, how, display_name, hospital_id, opened_at, sections, hidden_count]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        how:
+          $ref: '#/components/schemas/Opening'
+        reason:
+          $ref: '#/components/schemas/UnscannedReason'
+        display_name:
+          type: string
+          description: Who looked.
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        opened_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        sections:
+          type: array
+          items:
+            type: string
+        hidden_count:
+          type: integer
+          minimum: 0
+  responses:
+    ScanRefused:
+      description: Refused. The answer is the same for every reason, and the real reason is recorded
+      content:
+        application/json:
+          schema:
+            $ref: ../common.yaml#/components/schemas/Error
+          examples:
+            scan_refused:
+              value:
+                code: scan_refused
+                message: This could not be opened.

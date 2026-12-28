@@ -83,6 +83,16 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
 Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
 come, as later parts of the same issue.
 
+### The Care Pass contract
+
+[contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) covers the patient's passes (`/my/passes`), the scan and
+its confirmation, opening a record without a scan, and the receipts a patient reads. Staff scan,
+see only a name and date of birth, confirm, and receive a signed permission for that one appointment for 15 minutes. Every
+refused scan gives the same answer. A record opened without a scan is only for a patient with an appointment today at the
+staff member's own hospital, and the patient sees it in their receipts, marked as opened without their pass.
+[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code and the address core uses to save a receipt are still to come. No server answers it yet, and the
+pass code and the signed permission are built in later issues.
+
 ## Where the code is
 
 | Path | Holds |
@@ -111,7 +121,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
-- The other contracts. Each area writes its own first.
+- The other contracts. Each area writes its own first. Care Pass is written, but Kithe has yet to approve it.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
