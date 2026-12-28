@@ -76,12 +76,15 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
   sends `confirm_duplicate`
 - search, which is a `POST` so that names and birth dates travel in the body and never in an address
 - opening one patient
-- the first three are open only to nurses, doctors and admins, as in the Python app
+- changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody saved first
+- archiving a patient, which only a doctor or an admin may do. Nothing is deleted
+- contacts: list, add, change and remove. Removing one needs its `version` in the address
+- the change history, open only to doctors and admins. It names the fields that changed and who did it, never the old or new values
+- the operations above are open to nurses, doctors and admins, as in the Python app, except where stated
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
-come, as later parts of the same issue.
+The patient's own `/my` addresses are still to come, with the patient accounts. Kithe still has to approve the contract.
 
 ## Where the code is
 
@@ -110,7 +113,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 - The rest of the identity contract: patient accounts, sign-in cards and staff setup codes. Until then the contract
   says that a new staff account needs a setup code, but has no operation that makes one.
-- The rest of the patients contract, as listed above.
+- The patient's own `/my` addresses.
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.

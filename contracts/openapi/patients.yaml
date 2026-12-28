@@ -119,7 +119,253 @@ paths:
           $ref: ../common.yaml#/components/responses/NotAllowed
         '404':
           $ref: ../common.yaml#/components/responses/NotFound
-
+    patch:
+      operationId: change_patient
+      summary: Change a patient's details
+      description: Only the fields sent change. An archived patient cannot be changed until restored.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientChange'
+      responses:
+        '200':
+          description: The changed patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                changed:
+                  $ref: '#/components/examples/Amara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    post:
+      operationId: archive_patient
+      summary: Archive a patient
+      description: The record is kept and hidden from search unless asked for. Nothing is deleted.
+      x-callers:
+        roles: [doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The archived patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+              examples:
+                archived:
+                  $ref: '#/components/examples/Amara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /patients/{patient_id}/contacts:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      operationId: list_patient_contacts
+      summary: List the people to reach for a patient
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of contacts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Contact'
+              examples:
+                contacts:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000301
+                        version: 1
+                        name: Kofi Testwell
+                        relationship: spouse
+                        phone: '+000 555 0102'
+                        email: null
+                        emergency: true
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+    post:
+      operationId: add_patient_contact
+      summary: Add a contact to a patient
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewContact'
+      responses:
+        '201':
+          description: The new contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+              examples:
+                added:
+                  $ref: '#/components/examples/Kofi'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/contacts/{contact_id}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+      - name: contact_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    patch:
+      operationId: change_patient_contact
+      summary: Change a contact
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactChange'
+      responses:
+        '200':
+          description: The changed contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+              examples:
+                changed:
+                  $ref: '#/components/examples/Kofi'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+    delete:
+      operationId: remove_patient_contact
+      summary: Remove a contact
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '204':
+          description: The contact is removed
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /patients/{patient_id}/history:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+    get:
+      operationId: list_patient_history
+      summary: List who changed or opened a patient, newest first
+      description: Names the fields that changed, never their old or new values.
+      x-callers:
+        roles: [doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of history entries
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryEntry'
+              examples:
+                entries:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000401
+                        action: changed
+                        fields: [phone, address]
+                        person_id: 019b5a00-0000-7000-8000-000000000101
+                        happened_at: '2026-12-26T10:00:00Z'
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
   /internal/patients/matching-fields:
     post:
       operationId: get_patient_matching_fields
@@ -316,6 +562,123 @@ components:
           $ref: ../common.yaml#/components/schemas/Time
         changed_at:
           $ref: ../common.yaml#/components/schemas/Time
+    PatientChange:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        birth_date:
+          type: string
+          format: date
+        sex:
+          $ref: '#/components/schemas/Sex'
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+        email:
+          type: [string, 'null']
+          format: email
+        address:
+          type: [string, 'null']
+        insurance_provider:
+          type: [string, 'null']
+          maxLength: 100
+        insurance_number:
+          type: [string, 'null']
+          maxLength: 50
+        medical_record_number:
+          type: [string, 'null']
+          maxLength: 50
+    Contact:
+      type: object
+      required: [id, version, name, relationship, phone, email, emergency]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        name:
+          type: string
+        relationship:
+          type: string
+        phone:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+        emergency:
+          type: boolean
+    NewContact:
+      type: object
+      required: [name, relationship]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        relationship:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+        email:
+          type: [string, 'null']
+          format: email
+        emergency:
+          type: boolean
+          default: false
+    ContactChange:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        relationship:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+        email:
+          type: [string, 'null']
+          format: email
+        emergency:
+          type: boolean
+    HistoryEntry:
+      type: object
+      required: [id, action, fields, person_id, happened_at]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        action:
+          type: string
+          enum: [registered, viewed, changed, archived, contact_added, contact_changed, contact_removed]
+        fields:
+          type: array
+          items:
+            type: string
+        person_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        happened_at:
+          $ref: ../common.yaml#/components/schemas/Time
     MatchingFields:
       type: object
       required: [id, version, first_name, last_name, birth_date, sex, address, phone, email]
@@ -340,6 +703,15 @@ components:
         email:
           type: [string, 'null']
   examples:
+    Kofi:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 1
+        name: Kofi Testwell
+        relationship: spouse
+        phone: '+000 555 0102'
+        email: null
+        emergency: true
     Amara:
       value:
         id: 019b5a00-0000-7000-8000-000000000101

@@ -13,3 +13,5 @@ Patients, allergies, medicines, conditions and tests.
 - `get_patient_matching_fields` takes patient IDs, because events carry only IDs. It leaves out unknown IDs instead of answering 404 for the whole batch, and it holds no insurance or medical detail.
 - Search is a `POST`, so no name or birth date reaches an address or a log.
 - Only nurse, doctor and admin may register, search or open a patient, as in the Python app. Managers, analysts and viewers are kept away from patient records.
+- The change history names the fields that changed and who did it, never the values, so reading it cannot leak a name or a medical detail. Only doctors and admins read it.
+- Archiving is its own operation, open to doctors and admins only, and keeps the record. A contact is removed with its `version` in the query so a stale screen cannot remove a changed contact.
