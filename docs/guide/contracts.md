@@ -161,7 +161,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 ## Not built yet
 
 - The rest of the patients contract, as listed above.
-- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt. Kithe has yet to approve it.
+- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
 - The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.

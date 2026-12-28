@@ -72,7 +72,7 @@ paths:
                     version: 1
                     status: active
                     opened_at: '2026-12-26T08:00:00Z'
-                    code_id: AAECAwQFBgcICQoLDA0ODw
+                    code_label: AAECAwQFBgcICQoLDA0ODw
                     secret: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
@@ -292,14 +292,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/Pass'
         - type: object
-          required: [code_id, secret]
+          required: [code_label, secret]
           properties:
-            code_id:
+            code_label:
               type: string
               pattern: ^[A-Za-z0-9_-]{22}$
-              description: >-
-                16 random bytes in base64url without padding. The phone puts this in the code as its pass ID, never
-                the UUID in pass_id.
+              description: 16 random bytes in base64url without padding. The code carries this, never pass_id.
             secret:
               type: string
               pattern: ^[A-Za-z0-9_-]{43}$
@@ -311,9 +309,7 @@ components:
         code:
           type: string
           maxLength: 100
-          description: >-
-            MFP1.<code_id>.<step>.<proof>. Another shape answers 403 scan_refused like every other refusal, so the
-            shape is not checked by this schema.
+          description: MFP1.<code_label>.<step>.<proof>. Any other shape answers 403 scan_refused.
     Scan:
       type: object
       required: [scan_id, appointment_id, display_name, date_of_birth, expires_at]
@@ -364,12 +360,8 @@ components:
       type: object
       description: The patient sees the reason whenever the record was opened without a scan.
       required: [id, appointment_id, how, display_name, hospital_id, opened_at, sections, hidden_count]
-      if:
-        properties:
-          how:
-            const: without_scan
-      then:
-        required: [reason]
+      if: {properties: {how: {const: without_scan}}}
+      then: {required: [reason]}
       properties:
         id:
           $ref: ../common.yaml#/components/schemas/Id

@@ -13,7 +13,7 @@ read this page and the contract after they are merged, so neither is approved ye
 | Clinic code | A screen at the clinic | A signed-in patient | The patient checks in and sees how to prepare |
 
 The Care Pass is `MFP1.<pass ID>.<step>.<proof>`. The pass ID in the code is 16 random bytes, 22 characters long.
-`open_my_pass` returns it as `code_id`, next to the secret. It is not the UUID in `pass_id`. The code holds no name and no medical detail, changes every 30 seconds
+`open_my_pass` returns it as `code_label`, next to the secret. It is not the UUID in `pass_id`. The code holds no name and no medical detail, changes every 30 seconds
 and works without a signal. The clinic code works the other way and is refused after two minutes.
 
 ## The scan
