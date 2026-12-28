@@ -9,10 +9,19 @@ from tools import publish
 
 
 class FakeGitHub:
-    def __init__(self):
-        self.sent = []
+    repo = "o/r"
+
+    def __init__(self, closed=(), branch="issue/E0-1"):
+        self.closed, self.branch, self.sent = closed, branch, []
+
+    def list(self, path):
+        assert path == "pulls?state=closed"
+        return [{"head": {"sha": sha, "repo": {"full_name": "o/r"}}} for sha in self.closed]
 
     def run(self, method, path, payload=None):
+        if method == "GET":
+            assert path == "pulls/12"
+            return {"head": {"ref": self.branch}}
         self.sent.append((method, path, payload))
         return {"number": 50, "html_url": "https://pr"}
 
@@ -41,8 +50,8 @@ def pack(work, summary="It works."):
         (work.out / "summary.md").write_text(summary, encoding="utf-8")
 
 
-def send(work, task="build", parent=None):
-    gh = FakeGitHub()
+def send(work, task="build", parent=None, **answers):
+    gh = FakeGitHub(**answers)
     code = publish.publish(gh, work.path, work.out, work.data["issues"][0], 12, task,
                            parent or work.parent)
     return gh, code
@@ -64,17 +73,21 @@ def test_new_work_becomes_one_commit_and_a_ready_pull_request(work):
     assert payload["base"] == "main" and payload["draft"] is False
 
 
-def test_a_branch_without_a_pull_request_is_not_left_behind(work):
+def test_work_without_a_pull_request_keeps_its_branch_and_goes_to_kithe(work):
     class Refuses(FakeGitHub):
         def run(self, method, path, payload=None):
-            raise SystemExit("GitHub is down")
+            if path == "pulls":
+                raise SystemExit("GitHub is down")
+            return super().run(method, path, payload)
 
     work.write("app/E0-1/new.py", "x = 1\n")
     pack(work)
+    gh = Refuses()
     with pytest.raises(SystemExit):
-        publish.publish(Refuses(), work.path, work.out, work.data["issues"][0], 12, "build",
-                        work.parent)
-    assert work.git("ls-remote", "origin", "refs/heads/issue/E0-1") == ""
+        publish.publish(gh, work.path, work.out, work.data["issues"][0], 12, "build", work.parent)
+    assert remote(work) not in ([], [work.parent])
+    assert ("POST", "issues/12/labels", {"labels": ["needs-you"]}) in gh.sent
+    assert "issue/E0-1" in gh.sent[0][2]["body"]
 
 
 def remote(work):
@@ -101,18 +114,29 @@ def test_a_fix_stops_if_the_pull_request_moved_during_the_run(work):
     assert send(work, "fix", first)[1] == 1 and remote(work) == [work.parent]
 
 
-def test_a_branch_someone_else_moved_is_not_deleted(work):
-    class Refuses(FakeGitHub):
-        def run(self, method, path, payload=None):
-            work.git("push", "-q", "--force", "origin", "main:refs/heads/issue/E0-1")
-            raise SystemExit("GitHub is down")
-
+def test_the_next_part_gets_a_new_branch_when_the_last_one_stays(work):
+    work.git("push", "-q", "origin", "main:refs/heads/issue/E0-1", "main:refs/heads/issue/E0-1-part2")
     work.write("app/E0-1/new.py", "x = 1\n")
     pack(work)
-    with pytest.raises(SystemExit):
-        publish.publish(Refuses(), work.path, work.out, work.data["issues"][0], 12, "build",
-                        work.parent)
-    assert remote(work) == [work.parent]
+    gh, code = send(work, closed=[work.parent])
+    assert code == 0 and remote(work) == [work.parent]
+    assert gh.sent[0][2]["head"] == "issue/E0-1-part3"
+    assert work.git("ls-remote", "origin", "refs/heads/issue/E0-1-part3")
+
+
+def test_a_fix_goes_to_the_branch_of_its_own_pull_request(work):
+    work.write("app/E0-1/new.py", "x = 1\n")
+    pack(work)
+    send(work)
+    first = remote(work)[0]
+    work.git("push", "-q", "origin", f"{first}:refs/heads/issue/E0-1-part2")
+    work.git("checkout", "-q", first)
+    work.write("app/E0-1/new.py", "x = 2\n")
+    pack(work)
+    assert send(work, "fix", first, branch="issue/E0-1-part2")[1] == 0
+    assert remote(work) == [first]
+    second = work.git("ls-remote", "origin", "refs/heads/issue/E0-1-part2").split()[0]
+    assert work.git("rev-parse", f"{second}^") == first
 
 
 def test_only_finished_work_closes_its_issue(work):

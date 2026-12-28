@@ -167,9 +167,8 @@ Open **Settings > Secrets and variables > Actions > Variables** and add these fo
 | `MAX_LANES` | `3` | How many issues are worked on at once |
 | `MAX_RUNS_PER_DAY` | `20` | Runs a day, counted in UTC. Every build and every fix is one |
 
-Then open **Settings > General**, tick **Automatically delete head branches** and save. A large issue is
-built in parts, and a branch left over from one part would stop the next. The setting covers what you merge
-yourself. GitHub left the branch in place after a merge by the automatic job, so that job deletes its own.
+Under **Settings > General**, leave **Automatically delete head branches** off to keep every branch. The loop
+recognises finished ones and gives each new part of a large issue its own branch.
 
 ## 5. Try one issue
 
@@ -184,7 +183,7 @@ When that issue has been merged, set `LOOP_ENABLED` to `true`.
 `needs-you` means three denials, two failed runs in a row, or a question. Read the comment or the run
 log. If the answer changes the issue, change it in `issue_map.json`, because the builder doesn't read
 comments. Then remove the label and the loop picks it up again. After three denials, finish the pull
-request yourself or close it and delete its branch, which starts the issue afresh.
+request yourself or close it, which starts the issue afresh on a new branch.
 
 To stop everything, set `LOOP_ENABLED` to `false`. Runs that have started will finish. Cancel them
 under **Actions** if they shouldn't.

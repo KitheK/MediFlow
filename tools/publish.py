@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import os
 import subprocess
+from itertools import count as numbers
 from pathlib import Path
 
 from tools.check_commits import CO_AUTHOR
 from tools.check_files_allowed import changed_files, git, map_at, problems
 from tools.check_size import count, fits
 from tools.issue_map import DEFAULT_MAP, by_id, glob_to_regex, load, passed
+from tools.loop import closed_tips
 from tools.sync_github import GitHub
 
 BOT = "mediflow-builder[bot]"
@@ -51,6 +53,16 @@ def refusals(repo: Path, issue: dict, task: str, parent: str, main: str, new: st
     return out
 
 
+def branch_for(gh, repo: Path, iid: str, number: int, task: str) -> str:
+    if task != "build":
+        return gh.run("GET", f"pulls/{number}")["head"]["ref"]
+    rows = [line.split("\t") for line in git(repo, "ls-remote", "--heads", "origin").splitlines()]
+    tips = {ref.removeprefix("refs/heads/"): sha for sha, ref in rows}
+    done = closed_tips(gh)
+    names = (f"issue/{iid}" + (f"-part{n}" if n > 1 else "") for n in numbers(1))
+    return next(name for name in names if tips.get(name) not in done)
+
+
 def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
             parent: str) -> int:
     question = words(folder / "question.md")
@@ -81,7 +93,7 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
         print("::error::not published:", *found, sep="\n  ")
         return 1
 
-    branch = f"issue/{issue['id']}"
+    branch = branch_for(gh, repo, issue["id"], number, task)
     ref = f"refs/heads/{branch}"
     expected = "" if task == "build" else parent
     pushed = subprocess.run(["git", "-C", str(repo), "push", "--quiet",
@@ -100,8 +112,11 @@ def publish(gh, repo: Path, folder: Path, issue: dict, number: int, task: str,
                 "body": f"{'Closes' if finished else 'Part of'} #{number}\n\n{summary}\n\n---\n"
                         "🤖 Generated with [Claude Code](https://claude.com/claude-code)"})
         except SystemExit:
-            subprocess.run(["git", "-C", str(repo), "push", "--quiet",
-                            f"--force-with-lease={ref}:{new}", "origin", f":{ref}"])
+            print(f"::error::{branch} is pushed, but GitHub refused its pull request")
+            gh.run("POST", f"issues/{number}/comments", {
+                "body": f"The work is on the branch `{branch}`, but GitHub refused its pull "
+                        "request. Open one from that branch."})
+            gh.run("POST", f"issues/{number}/labels", {"labels": ["needs-you"]})
             raise
     else:
         gh.run("POST", f"issues/{number}/comments", {"body": summary})

@@ -28,8 +28,9 @@ flowchart TD
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
 | Guide | A change to code without a change to a chapter here is refused | Code |
 
-**After a merge** the job deletes the branch, because the loop takes a leftover branch as a sign that someone is
-working on that issue. A branch stays while a draft still points at it, or if it got new work after the merge.
+**Branches are never deleted.** Once a pull request is closed, its branch counts as finished, and the next part of a
+large issue goes on a new one, such as `issue/E1-1-part2`. A branch without a pull request, or with newer work than
+its closed one, means someone is working on that issue, so the loop leaves it alone.
 
 **What keeps it safe**
 
