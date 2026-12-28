@@ -45,6 +45,8 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - The occupancy trend is an estimate from admissions and discharges, not a daily count.
 - Tests point the app at a throwaway database before anything imports it. `TEST_DATABASE_URL` points them at PostgreSQL instead, and `make server-test` runs both. `checks.json` can't be changed here, so the one `make server-test` check covers both databases.
 - On PostgreSQL the tests use a real secret key, because the startup check treats any database but SQLite as reachable by others.
+- `TEST_DATABASE_URL` must name a local database ending in `_test`, because the tests drop every table in it.
+- The `engine` fixture in `test_upgrade_database.py` always builds a SQLite file, so those tests don't run on PostgreSQL until that file may use `TEST_DATABASE_URL`.
 - On PostgreSQL the tests drop the foreign key from `admissions.bed_id`, because one test builds an older record that names a missing bed. PostgreSQL could never hold one, and SQLite doesn't enforce keys.
 - Docstrings stay on the operations and on the migrations, because the API page and Alembic show them.
 

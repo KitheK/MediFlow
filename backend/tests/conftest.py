@@ -10,6 +10,8 @@ def _prepare_postgres(url):
     from sqlalchemy.engine import make_url
 
     target = make_url(url)
+    if target.host not in ("localhost", "127.0.0.1", "::1") or not target.database.endswith("_test"):
+        raise RuntimeError("TEST_DATABASE_URL must name a local database whose name ends in _test")
     admin = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         exists = connection.execute(

@@ -7,7 +7,7 @@ departments, beds, staff, equipment and reports.
 
 ## How it works
 
-It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. Set `DATABASE_URL` to a `postgresql+psycopg://` address to use PostgreSQL, whose driver and `gunicorn` are installed with the other packages.
+It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. Set `DATABASE_URL` to a `postgresql+psycopg://` address to use PostgreSQL, whose driver and `gunicorn` are installed with the other packages. With PostgreSQL the server refuses the default key even on your own computer, so set your own `SECRET_KEY` too.
 
 | Area | Address | Read | Change |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
 ## Try it
 
 Run `make server-start` and open <http://localhost:8000/docs>, which lists every address and lets you call it.
-`make server-test` runs all its tests twice, on SQLite and then on PostgreSQL (it starts the test database with `make db`). `make server-test-sqlite` and `make server-test-postgres` run one each.
+`make server-test` runs the tests on SQLite and then on PostgreSQL. The PostgreSQL run needs Docker, because it starts the test database with `make db`. The eight tests in `test_upgrade_database.py` still run only on SQLite. `make server-test-sqlite` and `make server-test-postgres` run one each.
 
 ## Not built yet
 
