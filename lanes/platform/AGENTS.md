@@ -156,7 +156,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 
 ### The server base
 
-- `serve` wraps every router the same way: request body limit (413), request timeout (408), a request log, and `/health/live`. Defaults are 1 MiB and 30 seconds, and `Settings` can change them. `serve` keeps its signature so no service has to change.
+- `serve` wraps every router the same way: request body limit (413), request timeout (408), a request log, and `/health/live`. Defaults are 1 MiB and 30 seconds, and `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` change them: `serve` reads them with the same parser as `Settings` (`limits_from_env`), because it can't take `Settings` without changing every service. `ApiError` answers with the contract's `code` and `message` (409 is `outdated_version`). The request log is at INFO so a successful request is written too. Tests that read logs share one global subscriber, because a per-test one loses events when tests run in parallel. `serve` keeps its signature so no service has to change.
 - The body limit is `RequestBodyLimitLayer`, with Axum's own limit turned off, so a streamed body with no length is cut off at the same size as one with a length.
 - `/health/ready` is `platform::ready(db)` and is not added by `serve`, because `serve` has no database. A service merges it into its router.
 - Graceful shutdown waits for requests in progress. The time limit bounds how long that can take, so a stuck request can't hold a restart for ever.

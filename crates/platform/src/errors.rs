@@ -11,13 +11,24 @@ pub enum ApiError {
     BadRequest,
     #[error("not_found")]
     NotFound,
-    #[error("conflict")]
+    #[error("outdated_version")]
     Conflict,
     #[error("internal")]
     Internal,
 }
 
 impl ApiError {
+    fn message(&self) -> &'static str {
+        match self {
+            ApiError::BadRequest => "The request could not be read.",
+            ApiError::NotFound => "There is nothing here.",
+            ApiError::Conflict => {
+                "Somebody else changed this. Open it again, then make your change."
+            }
+            ApiError::Internal => "Something went wrong. Try again.",
+        }
+    }
+
     fn status(&self) -> StatusCode {
         match self {
             ApiError::BadRequest => StatusCode::BAD_REQUEST,
@@ -30,7 +41,11 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.status(), Json(json!({ "error": self.to_string() }))).into_response()
+        (
+            self.status(),
+            Json(json!({ "code": self.to_string(), "message": self.message() })),
+        )
+            .into_response()
     }
 }
 

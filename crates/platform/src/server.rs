@@ -3,15 +3,17 @@ use std::{future::Future, net::SocketAddr};
 use anyhow::Context;
 use axum::{Router, http::Request};
 use tokio::{net::TcpListener, signal};
-use tower_http::trace::TraceLayer;
+use tower_http::trace::{DefaultOnResponse, TraceLayer};
+use tracing::Level;
 
 use crate::{
     health,
     limits::{Limits, limit},
+    settings::limits_from_env,
 };
 
 pub async fn serve(listen: SocketAddr, router: Router) -> anyhow::Result<()> {
-    serve_with(listen, router, Limits::default()).await
+    serve_with(listen, router, limits_from_env()?).await
 }
 
 pub async fn serve_with(listen: SocketAddr, router: Router, limits: Limits) -> anyhow::Result<()> {
@@ -29,13 +31,15 @@ pub async fn serve_until(
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> anyhow::Result<()> {
     let app = limit(router.merge(health::live()), limits).layer(
-        TraceLayer::new_for_http().make_span_with(|request: &Request<_>| {
-            tracing::info_span!(
-                "request",
-                method = %request.method(),
-                path = request.uri().path(),
-            )
-        }),
+        TraceLayer::new_for_http()
+            .make_span_with(|request: &Request<_>| {
+                tracing::info_span!(
+                    "request",
+                    method = %request.method(),
+                    path = request.uri().path(),
+                )
+            })
+            .on_response(DefaultOnResponse::new().level(Level::INFO)),
     );
     axum::serve(listener, app)
         .with_graceful_shutdown(stop)

@@ -36,6 +36,17 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
     }
 }
 
+fn captured() -> Captured {
+    static SHARED: std::sync::OnceLock<Captured> = std::sync::OnceLock::new();
+    SHARED
+        .get_or_init(|| {
+            let captured = Captured::default();
+            tracing::subscriber::set_global_default(subscriber(captured.clone())).unwrap();
+            captured
+        })
+        .clone()
+}
+
 struct Running {
     url: String,
     stop: oneshot::Sender<()>,
@@ -161,8 +172,7 @@ async fn the_ready_check_follows_the_database(db: PgPool) {
 
 #[tokio::test]
 async fn names_and_record_contents_never_reach_the_logs() {
-    let captured = Captured::default();
-    let _guard = tracing::subscriber::set_default(subscriber(captured.clone()));
+    let captured = captured();
     let router = Router::new().route(
         "/records",
         post(|body: Bytes| async move {
@@ -184,11 +194,51 @@ async fn names_and_record_contents_never_reach_the_logs() {
         .unwrap();
     assert_eq!(response.status(), 500);
     let answer = response.text().await.unwrap();
-    assert_eq!(answer, r#"{"error":"internal"}"#);
+    assert_eq!(
+        answer,
+        r#"{"code":"internal","message":"Something went wrong. Try again."}"#
+    );
 
     let logs = captured.text();
     assert!(logs.contains("/records"));
     for secret in ["Amara", "Okafor", "1984", "asthma", "birth_date"] {
         assert!(!logs.contains(secret), "{secret} reached the logs: {logs}");
+    }
+}
+
+#[tokio::test]
+async fn a_successful_request_is_logged_with_its_path_only() {
+    let captured = captured();
+    let router = Router::new().route("/ok", axum::routing::get(|| async { "fine" }));
+    let running = start(router, Limits::default()).await;
+    let response = reqwest::get(format!("{}/ok?name=Amara", running.url))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let logs = captured.text();
+    assert!(logs.contains("/ok") && logs.contains("200"), "{logs}");
+    assert!(!logs.contains("Amara"), "{logs}");
+}
+
+#[tokio::test]
+async fn every_api_error_answers_with_the_contract_shape() {
+    use axum::response::IntoResponse;
+    let cases = [
+        (ApiError::BadRequest, 400, "bad_request"),
+        (ApiError::NotFound, 404, "not_found"),
+        (ApiError::Conflict, 409, "outdated_version"),
+        (ApiError::Internal, 500, "internal"),
+        (ApiError::from(sqlx::Error::RowNotFound), 404, "not_found"),
+    ];
+    for (error, status, code) in cases {
+        let response = error.into_response();
+        assert_eq!(response.status().as_u16(), status);
+        let body = http_body_util::BodyExt::collect(response.into_body())
+            .await
+            .unwrap()
+            .to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["code"], code);
+        assert!(json["message"].is_string());
     }
 }

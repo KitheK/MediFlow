@@ -24,7 +24,6 @@ impl Settings {
     }
 
     fn read(get: impl Fn(&str) -> Option<String>) -> anyhow::Result<Settings> {
-        let defaults = Limits::default();
         let needed = |name| get(name).with_context(|| format!("{name} is not set"));
         Ok(Settings {
             listen: address(get("LISTEN"))?,
@@ -34,20 +33,29 @@ impl Settings {
             pass_key: public_key(&needed("PASS_PUBLIC_KEY")?)
                 .context("PASS_PUBLIC_KEY is not a base64 Ed25519 public key")?,
             db_connections: number(get("DB_CONNECTIONS"), "DB_CONNECTIONS", 10)?,
-            limits: Limits {
-                max_body_bytes: number(
-                    get("MAX_BODY_BYTES"),
-                    "MAX_BODY_BYTES",
-                    defaults.max_body_bytes,
-                )?,
-                request_timeout: Duration::from_secs(number(
-                    get("REQUEST_TIMEOUT_SECONDS"),
-                    "REQUEST_TIMEOUT_SECONDS",
-                    defaults.request_timeout.as_secs(),
-                )?),
-            },
+            limits: read_limits(&get)?,
         })
     }
+}
+
+fn read_limits(get: &impl Fn(&str) -> Option<String>) -> anyhow::Result<Limits> {
+    let defaults = Limits::default();
+    Ok(Limits {
+        max_body_bytes: number(
+            get("MAX_BODY_BYTES"),
+            "MAX_BODY_BYTES",
+            defaults.max_body_bytes,
+        )?,
+        request_timeout: Duration::from_secs(number(
+            get("REQUEST_TIMEOUT_SECONDS"),
+            "REQUEST_TIMEOUT_SECONDS",
+            defaults.request_timeout.as_secs(),
+        )?),
+    })
+}
+
+pub fn limits_from_env() -> anyhow::Result<Limits> {
+    read_limits(&from_env)
 }
 
 pub fn listen_address() -> anyhow::Result<SocketAddr> {
@@ -135,6 +143,20 @@ mod tests {
                 assert!(read(name, Some(value)).is_err());
             }
         }
+    }
+
+    #[test]
+    fn serve_reads_the_same_limits_as_settings() {
+        let get = |name: &str| match name {
+            "MAX_BODY_BYTES" => Some("2048".to_string()),
+            "REQUEST_TIMEOUT_SECONDS" => Some("5".to_string()),
+            _ => None,
+        };
+        let limits = read_limits(&get).unwrap();
+        assert_eq!(limits.max_body_bytes, 2048);
+        assert_eq!(limits.request_timeout, Duration::from_secs(5));
+        assert_eq!(read_limits(&|_: &str| None).unwrap(), Limits::default());
+        assert!(read_limits(&|_: &str| Some("0".to_string())).is_err());
     }
 
     #[test]

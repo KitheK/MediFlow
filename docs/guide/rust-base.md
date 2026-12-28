@@ -89,11 +89,12 @@ didn't answer.
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
 
+- `serve` reads `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` itself, so changing them changes the limits of every service.
 - A request with a body over the size limit is refused with 413, and one that takes longer than the time limit with 408. Neither reaches the handler's answer, and both are refused cleanly.
 - When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
 - `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
-- Errors use `ApiError`: 400, 404, 409 or 500 with a body such as `{"error":"conflict"}`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
-- Logs are JSON, one line per request with its method, address without the part after `?`, status and time. A name, a body, a header or a query never appears in them. A test sends a made-up patient through a failing request and checks that none of it was written.
+- Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
+- Logs are JSON, one INFO line per request with its method, address without the part after `?`, status and time, for successful requests too. A name, a body, a header or a query never appears in them. A test sends a made-up patient through a failing request and checks that none of it was written.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:
