@@ -92,6 +92,16 @@ staff. The two operations that use a code are public, give one answer for every 
 The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
 details, and change their phone, email, address and emergency contact.
 
+### The Care Pass contract
+
+[contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) covers the patient's passes (`/my/passes`), the scan and
+its confirmation, opening a record without a scan, and the receipts a patient reads. Staff scan,
+see only a name and date of birth, confirm, and receive a signed permission for that one appointment for 15 minutes. Every
+refused scan gives the same answer. A record opened without a scan is only for a patient with an appointment today at the
+staff member's own hospital, and the patient sees it in their receipts, marked as opened without their pass.
+[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code and the address core uses to save a receipt are still to come. No server answers it yet, and the
+pass code and the signed permission are built in later issues.
+
 ### The visits contract
 
 [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
@@ -171,6 +181,7 @@ not finished yet.
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
 | [contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) | The clinical contract |
 | [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
+| [contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) | The Care Pass contract |
 | [contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) | The national contract |
 | [contracts/events](../../contracts/events/) | The shape of each event |
 | [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) | The visits contract |
@@ -193,6 +204,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 ## Not built yet
 
 - The rest of the patients contract, as listed above.
+- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
 - The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
