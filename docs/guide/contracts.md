@@ -93,6 +93,25 @@ staff member's own hospital, and the patient sees it in their receipts, marked a
 [The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code and the address core uses to save a receipt are still to come. No server answers it yet, and the
 pass code and the signed permission are built in later issues.
 
+### The visits contract
+
+[contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
+opened, confirmed and marked arrived:
+
+- A patient asks for an appointment at `/my/appointments` and opens it there. The patient is the one signed in, never
+  a field of the request.
+- Each appointment names a `procedure_type` (day surgery, MRI with contrast, blood test, vaccination or other). It
+  decides which sections the Care Pass shows.
+- Staff confirm a request and write `how_to_prepare`, one line the patient sees. Staff can then mark the patient
+  arrived.
+- An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
+  that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
+- A patient's new time for a move will wait in `proposed_starts_at`, so `starts_at` keeps the original time.
+
+Moving, declining, completing and cancelling, the patient's list of appointments, the care pass service's own
+operations, proposed treatments with their answers, and the waiting list are still to come, as later parts of the
+same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
+
 ### The hospital contract
 
 [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the first part, which is the people
@@ -116,6 +135,7 @@ Equipment, beds, admissions, discharges and outcomes are still to come, as later
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
 | [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) | The hospital contract |
 | [contracts/openapi/pass.yaml](../../contracts/openapi/pass.yaml) | The Care Pass contract |
+| [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) | The visits contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
 [#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
@@ -139,7 +159,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the patients contract, as listed above.
 - The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt. Kithe has yet to approve it.
 - The rest of the hospital contract, as listed above.
-- The other contracts. Each area writes its own first.
+- The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
