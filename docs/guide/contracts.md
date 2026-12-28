@@ -113,8 +113,8 @@ same issue. No server enforces any of this yet, and Kithe still has to approve t
 [contracts/openapi/hospital.yaml](../../contracts/openapi/hospital.yaml) covers the people and things of a hospital:
 
 - departments: list and add. Adding one sends only a name and a type. The answer includes `total_beds` and
-  `available_beds`, which can't be typed in; they are 0 for a new department. Beds are not in this part, so working
-  the counts out from them comes later
+  `available_beds`, which can't be typed in; they are 0 for a new department. A server has to work
+  them out from the beds, and none does yet
 - staff: list, add and change. Anyone on staff may list them, and the list has no salaries
 - `list_staff_members_with_salary`, open only to managers and admins, is the one list that shows a salary. Adding or
   changing a staff member answers with the same salary shape, so only managers and admins ever receive one
