@@ -322,6 +322,7 @@ paths:
       operationId: issue_sign_in_code
       summary: Issue a sign-in card code for a patient
       description: >-
+        Each code lasts seven days.
         Makes the account if the patient has none, and links it to this one patient record. A new code cancels
         every older code of the patient. The code is shown in this answer only; MediFlow keeps a scrambled copy.
         Issuing is recorded with the caller's name.
@@ -387,6 +388,7 @@ paths:
       operationId: issue_setup_code
       summary: Issue a one-time setup code for a staff account
       description: >-
+        Each code lasts 24 hours.
         For a new account, or for somebody who has lost their phone. A new code cancels the old one and ends every
         passkey and session of that staff account. The code is shown in this answer only. Issuing is recorded with the
         admin's name.

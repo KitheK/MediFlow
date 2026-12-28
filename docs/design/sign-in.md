@@ -41,7 +41,7 @@ The computer's browser shows a QR code. The person's own phone scans it and appr
 
 ### 3. Sign-in card
 
-Staff print a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
+A nurse, doctor or admin prints a card for a patient with `issue_sign_in_code`. The patient scans it and gives their date of birth in
 `redeem_sign_in_code`, then sets up a passkey. A new card gets a patient back in after losing a phone.
 
 - **Misuse, guessing:** an attacker tries codes, or tries dates of birth for a code they found. Five wrong tries lock
