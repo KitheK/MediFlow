@@ -1,0 +1,358 @@
+openapi: 3.1.0
+info:
+  title: Clinical
+  version: 1.0.0
+paths:
+  /patients/{patient_id}/clinical/{kind}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+      - $ref: '#/components/parameters/Kind'
+    get:
+      operationId: list_clinical_entries
+      summary: List one kind of clinical entry of a patient
+      description: Entries marked `entered_in_error` are included, so nobody mistakes a removed entry for a missing one.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of entries, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ClinicalEntry'
+              examples:
+                allergies:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000301
+                        version: 1
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        kind: allergy
+                        code:
+                          system: mediflow-sample
+                          value: ALG-PEN
+                        name: Penicillin
+                        on_date: '2026-12-20'
+                        author_id: 019b5a00-0000-7000-8000-000000000201
+                        source:
+                          type: patient
+                          name: null
+                        status: active
+                        severity: severe
+                        dose: null
+                        notes: Rash and swelling.
+                        request_id: null
+                        value: null
+                        unit: null
+                        created_at: '2026-12-26T09:45:00Z'
+                        changed_at: '2026-12-26T09:45:00Z'
+                    next: null
+                nothing:
+                  value:
+                    items: []
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+    post:
+      operationId: add_clinical_entry
+      summary: Add a clinical entry to a patient
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewClinicalEntry'
+      responses:
+        '201':
+          description: The new entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalEntry'
+              examples:
+                added:
+                  $ref: '#/components/examples/PenicillinAllergy'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/clinical/{kind}/{entry_id}:
+    parameters:
+      - $ref: '#/components/parameters/PatientId'
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/EntryId'
+    patch:
+      operationId: change_clinical_entry
+      summary: Correct, resolve or withdraw a clinical entry
+      description: >-
+        An entry is never deleted. Set `status` to `entered_in_error` to withdraw one. The code, the author and the
+        source of an entry never change, so enter a new entry to replace them.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClinicalEntryChange'
+      responses:
+        '200':
+          description: The changed entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicalEntry'
+              examples:
+                resolved:
+                  $ref: '#/components/examples/ResolvedCondition'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+components:
+  parameters:
+    PatientId:
+      name: patient_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    EntryId:
+      name: entry_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    Kind:
+      name: kind
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Kind'
+  schemas:
+    Kind:
+      type: string
+      enum:
+        - allergy
+        - medicine
+        - safety_note
+        - condition
+        - procedure
+        - vaccination
+        - test_request
+        - test_result
+    Status:
+      type: string
+      enum: [active, resolved, entered_in_error]
+    Code:
+      type: object
+      required: [system, value]
+      additionalProperties: false
+      description: >-
+        A code from the small sample list kept in the repository. The full SNOMED CT files are licensed and never
+        stored here.
+      properties:
+        system:
+          type: string
+          maxLength: 50
+        value:
+          type: string
+          minLength: 1
+          maxLength: 50
+    Source:
+      type: object
+      required: [type, name]
+      additionalProperties: false
+      description: Where the entry came from, so a reader knows how far to trust it.
+      properties:
+        type:
+          type: string
+          enum: [staff, patient, laboratory, import, other]
+        name:
+          type: [string, 'null']
+          maxLength: 100
+    ClinicalFields:
+      type: object
+      properties:
+        severity:
+          type: [string, 'null']
+          enum: [mild, moderate, severe, null]
+          description: For allergies and conditions.
+        dose:
+          type: [string, 'null']
+          maxLength: 100
+          description: >-
+            For medicines, as written by the prescriber. MediFlow only keeps it and never works one out or checks it.
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        request_id:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+          description: For a test result, the test request it answers.
+        value:
+          type: [string, 'null']
+          maxLength: 100
+          description: For a test result, what was measured, as text.
+        unit:
+          type: [string, 'null']
+          maxLength: 20
+    NewClinicalEntry:
+      allOf:
+        - $ref: '#/components/schemas/ClinicalFields'
+        - type: object
+          required: [code, name, on_date, source]
+          properties:
+            code:
+              $ref: '#/components/schemas/Code'
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+              description: The plain name that a person reads, such as "Penicillin".
+            on_date:
+              type: string
+              format: date
+              description: The day the entry is about, such as the day of a vaccination.
+            source:
+              $ref: '#/components/schemas/Source'
+            status:
+              $ref: '#/components/schemas/Status'
+    ClinicalEntryChange:
+      allOf:
+        - $ref: '#/components/schemas/ClinicalFields'
+        - type: object
+          required: [version]
+          properties:
+            version:
+              $ref: ../common.yaml#/components/schemas/Version
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+            on_date:
+              type: string
+              format: date
+            status:
+              $ref: '#/components/schemas/Status'
+    ClinicalEntry:
+      allOf:
+        - $ref: '#/components/schemas/ClinicalFields'
+        - type: object
+          required:
+            - id
+            - version
+            - patient_id
+            - kind
+            - code
+            - name
+            - on_date
+            - author_id
+            - source
+            - status
+            - created_at
+            - changed_at
+          properties:
+            id:
+              $ref: ../common.yaml#/components/schemas/Id
+            version:
+              $ref: ../common.yaml#/components/schemas/Version
+            patient_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            kind:
+              $ref: '#/components/schemas/Kind'
+            code:
+              $ref: '#/components/schemas/Code'
+            name:
+              type: string
+            on_date:
+              type: string
+              format: date
+            author_id:
+              $ref: ../common.yaml#/components/schemas/Id
+              description: The staff account that entered it, set by the server and never by the caller.
+            source:
+              $ref: '#/components/schemas/Source'
+            status:
+              $ref: '#/components/schemas/Status'
+            created_at:
+              $ref: ../common.yaml#/components/schemas/Time
+            changed_at:
+              $ref: ../common.yaml#/components/schemas/Time
+  examples:
+    PenicillinAllergy:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 1
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        kind: allergy
+        code:
+          system: mediflow-sample
+          value: ALG-PEN
+        name: Penicillin
+        on_date: '2026-12-20'
+        author_id: 019b5a00-0000-7000-8000-000000000201
+        source:
+          type: patient
+          name: null
+        status: active
+        severity: severe
+        dose: null
+        notes: Rash and swelling.
+        request_id: null
+        value: null
+        unit: null
+        created_at: '2026-12-26T09:45:00Z'
+        changed_at: '2026-12-26T09:45:00Z'
+    ResolvedCondition:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000302
+        version: 2
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        kind: condition
+        code:
+          system: mediflow-sample
+          value: CON-ASTHMA
+        name: Asthma
+        on_date: '2024-05-02'
+        author_id: 019b5a00-0000-7000-8000-000000000201
+        source:
+          type: staff
+          name: Example Clinic
+        status: resolved
+        severity: mild
+        dose: null
+        notes: null
+        request_id: null
+        value: null
+        unit: null
+        created_at: '2026-12-26T09:50:00Z'
+        changed_at: '2026-12-27T10:00:00Z'

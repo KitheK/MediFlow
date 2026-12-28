@@ -83,6 +83,22 @@ person's role or hospital ends their sessions. No server enforces this yet. Pati
 Changing and archiving a patient, contacts, the list of changes and the patient's own `/my` addresses are still to
 come, as later parts of the same issue.
 
+### The clinical contract
+
+[contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) covers allergies, medicines, safety notes,
+conditions, procedures, vaccinations, requested tests and test results. One set of three operations serves all eight
+kinds, named in the address:
+
+- list the entries of one kind for a patient, newest first
+- add an entry
+- change an entry. Entries are never deleted. A wrong one is set to `entered_in_error` and still shows in the list
+
+Every entry has a code, a plain name, the date it is about, the staff account that wrote it, and a source (staff,
+patient, laboratory, import or other). The code, author and source can't be changed afterwards. The server sets the
+author, so a caller can't claim to be someone else. A medicine may carry a dose written by the prescriber, which
+MediFlow only keeps and never checks. Only nurses, doctors and admins may use these operations. No server answers
+them yet.
+
 ## Where the code is
 
 | Path | Holds |
@@ -90,6 +106,7 @@ come, as later parts of the same issue.
 | [contracts/README.md](../../contracts/README.md) | How to write a contract, with a full example |
 | [contracts/tools](../../contracts/tools/) | The check, the fake server and their tests |
 | [contracts/openapi/patients.yaml](../../contracts/openapi/patients.yaml) | The patients contract |
+| [contracts/openapi/clinical.yaml](../../contracts/openapi/clinical.yaml) | The clinical contract |
 
 Built in [#124](https://github.com/KitheK/MediFlow/pull/124),
 [#125](https://github.com/KitheK/MediFlow/pull/125) and [#116](https://github.com/KitheK/MediFlow/pull/116).
@@ -112,6 +129,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
   says that a new staff account needs a setup code, but has no operation that makes one.
 - The rest of the patients contract, as listed above.
 - The other contracts. Each area writes its own first.
+- Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - The access rules that the servers will make from `x-callers`.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
