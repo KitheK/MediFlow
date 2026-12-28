@@ -27,7 +27,7 @@ For how each part works, read the [guide](docs/guide/README.md).
 ## What does not work
 
 - Appointments, doctors' schedules and a history of who saw or changed a record: the server has none.
-- Docker: `backend/docker-compose.yml` points at folders that don't exist.
+- Docker: `a Docker setup for the Python server no longer exists; the Dockerfile and compose file were broken and are gone.
 - Redis, background jobs, real-time updates, offline use, insurance checks, document uploads, billing and
   exports: none exist.
 - Refreshing a token or signing out on the server: only signing in exists.
@@ -64,7 +64,7 @@ first. The Python server does not support PostgreSQL yet. The Rust services and 
 
 ## Settings
 
-All are optional for local use. Put them in `backend/.env`:
+All are optional for local use. Put them in `legacy/python-api/.env`:
 
 ```env
 ENVIRONMENT=local
@@ -90,7 +90,8 @@ server's address, and add the web app's address to `ALLOWED_ORIGINS`.
 
 | Folder | Holds |
 | --- | --- |
-| `backend/` | The Python server (FastAPI, SQLAlchemy) |
+| `legacy/python-api/` | The Python server (FastAPI, SQLAlchemy), frozen as the reference for the Rust version |
+| `tests/parity/cases/` | Recorded requests and answers of every Python operation; `make parity-legacy` replays them |
 | `apps/web/` | The web app (React, Vite) |
 | `packages/` | Parts the web and future apps will share |
 | `crates/`, `services/`, `contracts/` | The start of the planned Rust platform: settings, database, events and five services that start but answer "not built"; no feature of the app runs on it yet |

@@ -82,3 +82,11 @@ The Rust version must match these rules.
 
 - E0-3 no longer says that the builder app can't merge at all. It needs write access to push its branches, and that access may let it merge. The rule for `main` is what protects it: both checks must pass, and nobody may bypass it.
 - `hold`, `AUTO_MERGE` and merging one at a time live in `tools/merge.py`, so they wouldn't stop someone who had the app's key. The key works only in runs from `main`, and only the job that publishes asks for it. No AI runs in that job.
+
+## Legacy and parity cases
+
+- The Python app lives in `legacy/python-api/` and is the reference the Rust version must match. It gets no features.
+- Cases are JSON files in `tests/parity/cases/`. The requests are written by hand and the answers recorded by `make parity-legacy-record`, so a changed answer shows up in review as a changed file.
+- Ids, times, tokens, last-sign-in days and trend dates are masked, because they change on every run. Everything else is compared.
+- Every `/api` operation needs a success and a refusal. `/` and `/health` have no refusal and are recorded only as successes.
+- Cases are read from the Rust side too, so a role is named in the case and a runner seeds `<role>-user` with the fixed password before the steps.

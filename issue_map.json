@@ -360,8 +360,8 @@
         "The broken Docker files and backend/package.json are gone"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "python-app",
