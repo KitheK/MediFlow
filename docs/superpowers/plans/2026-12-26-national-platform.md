@@ -630,7 +630,7 @@ Turn on the two rules for main, then start E0-8 by hand and merge it. That is th
 **Done when**
 
 - [ ] E0-8 went from label to merged with Cursor as its only approval
-- [ ] The builder app can open a pull request but cannot merge one
+- [ ] The builder app can open a pull request but cannot merge one that has not passed ci and cursor-review
 - [ ] LOOP_ENABLED=false stops new runs, and true starts them
 
 ### E0-4 Run the tests on PostgreSQL as well as SQLite
