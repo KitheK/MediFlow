@@ -210,8 +210,8 @@
         "A discharge dated before the admission is refused"
       ],
       "replaces": 21,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #21.",
       "router": [
         "python-app"
@@ -2075,8 +2075,8 @@
         "Every later page already has its own empty folder and route"
       ],
       "replaces": 24,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #24.",
       "router": [
         "web-old",
