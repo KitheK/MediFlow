@@ -18,11 +18,21 @@ def new_engine(path):
     return create_engine(f"sqlite:///{path.as_posix()}")
 
 
+ON_POSTGRES = bool(os.environ.get("TEST_DATABASE_URL"))
+only_on_sqlite = pytest.mark.skipif(ON_POSTGRES, reason="copies a SQLite file")
+
+
 @pytest.fixture
 def engine(tmp_path):
-    engine = new_engine(tmp_path / "hospital.db")
+    if ON_POSTGRES:
+        empty_database()
+        engine = create_engine(os.environ["TEST_DATABASE_URL"])
+    else:
+        engine = new_engine(tmp_path / "hospital.db")
     yield engine
     engine.dispose()
+    if ON_POSTGRES:
+        empty_database()
 
 
 @pytest.fixture
@@ -69,6 +79,7 @@ def test_someone_elses_database_is_refused_and_left_alone(engine):
     assert inspect(engine).get_table_names() == ["users"]
 
 
+@only_on_sqlite
 def test_a_copy_is_kept_before_an_existing_database_changes(old_database, tmp_path):
     upgrade_database(old_database)
 
@@ -97,6 +108,7 @@ def test_account_with_an_old_lock_date_can_still_be_read(old_database):
         assert db.query(User).one().locked_until is None
 
 
+@only_on_sqlite
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no such file modes")
 def test_the_copy_is_as_private_as_the_original(old_database, tmp_path):
     (tmp_path / "hospital.db").chmod(0o600)

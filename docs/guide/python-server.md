@@ -54,7 +54,7 @@ together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
 ## Try it
 
 Run `make server-start` and open <http://localhost:8000/docs>, which lists every address and lets you call it.
-`make server-test` runs the tests on SQLite and then on PostgreSQL. The PostgreSQL run needs Docker, because it starts the test database with `make db`. The eight tests in `test_upgrade_database.py` still run only on SQLite. `make server-test-sqlite` and `make server-test-postgres` run one each.
+`make server-test` runs the tests on SQLite and then on PostgreSQL. The PostgreSQL run needs Docker, because it starts the test database with `make db`. The two tests in `test_upgrade_database.py` that check the copy of a SQLite file run only on SQLite. `make server-test-sqlite` and `make server-test-postgres` run one each.
 
 ## Not built yet
 
