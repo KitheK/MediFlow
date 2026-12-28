@@ -1,7 +1,7 @@
-SERVER := backend
+SERVER := legacy/python-api
 
 ifneq ($(wildcard $(SERVER)/requirements.txt),)
-.PHONY: server-install server-admin server-upgrade server-start server-test server-test-sqlite server-test-postgres
+.PHONY: server-install server-admin server-upgrade server-start server-test server-test-sqlite server-test-postgres parity-legacy parity-legacy-record
 
 SERVER_TEST_DB ?= postgresql+psycopg://postgres@127.0.0.1:55432/mediflow_server_test
 
@@ -34,4 +34,9 @@ server-test-sqlite: server-install
 server-test-postgres: server-install
 	$(MAKE) db
 	cd $(SERVER) && TEST_DATABASE_URL="$(SERVER_TEST_DB)" $(SERVER_PY) -m pytest -q
+parity-legacy: server-install
+	cd $(SERVER) && env -u TEST_DATABASE_URL $(SERVER_PY) -m pytest -q tests/test_parity_cases.py
+
+parity-legacy-record: server-install
+	cd $(SERVER) && env -u TEST_DATABASE_URL PARITY_RECORD=1 $(SERVER_PY) -m pytest -q tests/test_parity_cases.py
 endif

@@ -15,7 +15,7 @@ It is a FastAPI program with SQLAlchemy. It uses a SQLite file by default. Set `
 | Resources | `/api/resources` | All staff | Manager, admin |
 | Reports | `/api/analytics` | All staff. Costs only for manager, analyst, admin | Nobody |
 
-**Roles are refused by default.** [permissions.py](../../backend/app/core/permissions.py) lists every role by name, so
+**Roles are refused by default.** [permissions.py](../../legacy/python-api/app/core/permissions.py) lists every role by name, so
 a role added later can open nothing until someone adds it.
 
 **Signing in.** Five wrong tries lock an account for 15 minutes. Every refusal gives the same answer and takes
@@ -58,13 +58,24 @@ database that needs upgrading. The upgrade copies a SQLite file first.
 
 | Folder | Holds |
 | --- | --- |
-| [backend/app/api](../../backend/app/api/) | What each address does |
-| [backend/app/core](../../backend/app/core/) | Sign-in, roles, settings and the checks at start |
-| [backend/app/models](../../backend/app/models/) | The database tables |
-| [backend/app/migrations](../../backend/app/migrations/) | The steps that upgrade a database |
+| [legacy/python-api/app/api](../../legacy/python-api/app/api/) | What each address does |
+| [legacy/python-api/app/core](../../legacy/python-api/app/core/) | Sign-in, roles, settings and the checks at start |
+| [legacy/python-api/app/models](../../legacy/python-api/app/models/) | The database tables |
+| [legacy/python-api/app/migrations](../../legacy/python-api/app/migrations/) | The steps that upgrade a database |
 
 The server is older than the plan. [#117](https://github.com/KitheK/MediFlow/pull/117) made beds and stays move
 together. Decisions: [lanes/polish](../../lanes/polish/AGENTS.md).
+
+## Frozen as the reference
+
+The server now lives in `legacy/python-api/` and gets no new features. The Rust version will be tested against it. Today only
+the Python server is checked this way:
+[tests/parity/cases](../../tests/parity/cases/) holds recorded requests and the answers the server gave, one file
+for each area. Each step holds the request, and the status and body that came back. It names a role only when
+somebody is signed in. Ids,
+times, sign-in tokens, last-sign-in days and trend dates in answers are masked, for example as `<id>` or `<time>`, and a step can save an id from its answer for later steps.
+`make parity-legacy` replays every case and fails if an answer changed, or if an operation lacks a recorded
+success or a recorded refusal. `make parity-legacy-record` writes the answers again after a deliberate change.
 
 ## Try it
 
@@ -74,4 +85,4 @@ Run `make server-start` and open <http://localhost:8000/docs>, which lists every
 ## Not built yet
 
 - Appointments, doctors' schedules, and a history of who saw or changed a record.
-- `backend/docker-compose.yml` doesn't work.
+- Docker. The old Dockerfile and compose file were broken and were removed.

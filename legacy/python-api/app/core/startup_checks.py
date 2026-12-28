@@ -25,6 +25,6 @@ def secret_key_problem(settings: Settings) -> str | None:
         return None
     return (
         f"SECRET_KEY is an example from the public repository, or shorter than {SHORTEST_KEY} characters. "
-        "Set your own in backend/.env before anyone else can reach this server. "
+        "Set your own in legacy/python-api/.env before anyone else can reach this server. "
         'To make one, run: python -c "import secrets; print(secrets.token_urlsafe(48))"'
     )
