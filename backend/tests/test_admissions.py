@@ -15,6 +15,7 @@ def add_patient(post):
         return post("/api/patients/", {
             "patient_id": number, "first_name": "Brian", "last_name": "Otieno",
             "date_of_birth": "1985-06-01", "gender": "male",
+            "confirm_duplicate": True,
         })["id"]
 
     return _add_patient

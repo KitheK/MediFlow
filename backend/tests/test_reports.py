@@ -132,12 +132,12 @@ def test_occupancy_trend_has_the_same_figures(client, admin, busy_ward):
     assert trend[-1]["date"] == (date.today() - timedelta(days=1)).isoformat()
 
 
-def test_occupancy_trend_uses_one_query_per_table(client, admin, busy_ward):
+def test_occupancy_trend_uses_one_query(client, admin, busy_ward):
     with counted_queries() as statements:
         client.get("/api/analytics/trends/occupancy?days=30", headers=admin)
 
     reports = [s for s in statements if "FROM admissions" in s or "FROM discharges" in s or "FROM beds" in s]
-    assert len(reports) == 3
+    assert len(reports) == 1
 
 
 def test_department_report_has_the_same_figures(client, admin, busy_ward):
@@ -150,14 +150,17 @@ def test_department_report_has_the_same_figures(client, admin, busy_ward):
     assert report[0]["readmission_rate"] == 0.0
 
 
-def test_department_report_does_not_query_per_department(client, admin, post, busy_ward):
+def test_department_report_uses_one_query(client, admin, post, busy_ward):
     for number in range(5):
         post("/api/resources/departments", {"name": f"Ward {number}", "department_type": "cardiology"})
 
     with counted_queries() as statements:
-        client.get("/api/analytics/departments/performance", headers=admin)
+        report = client.get("/api/analytics/departments/performance", headers=admin).json()
 
-    assert len(statements) <= 12
+    assert len([s for s in statements if "departments" in s]) == 1
+    assert len([s for s in statements if "FROM users" not in s]) == 1
+    empty = next(row for row in report if row["department_name"] == "Ward 0")
+    assert {value for name, value in empty.items() if not name.startswith("department")} == {0}
 
 
 def test_another_request_answers_while_a_report_runs(client, admin, busy_ward):

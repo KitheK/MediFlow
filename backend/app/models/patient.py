@@ -42,6 +42,7 @@ class Patient(Base, TimestampMixin, SoftDeleteMixin):
     insurance_provider = Column(String(100), nullable=True)
     insurance_number = Column(String(50), nullable=True)
     medical_record_number = Column(String(50), unique=True, nullable=True)
+    version = Column(Integer, default=1, server_default="1", nullable=False)
     
     admissions = relationship("Admission", back_populates="patient", cascade="all, delete-orphan")
     outcomes = relationship("PatientOutcome", back_populates="patient", cascade="all, delete-orphan")
