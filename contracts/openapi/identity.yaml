@@ -324,6 +324,7 @@ paths:
       description: >-
         Makes the account if the patient has none, and links it to this one patient record. A new code cancels
         every older code of the patient. The code is shown in this answer only; MediFlow keeps a scrambled copy.
+        Issuing is recorded with the caller's name.
       x-callers:
         roles: [nurse, doctor, admin]
       responses:
@@ -337,7 +338,7 @@ paths:
                 issued:
                   value:
                     code: 7Qx2-Lm9P-4wTb-Zc8R
-                    expires_at: '2026-01-02T09:30:00Z'
+                    expires_at: '2027-01-02T09:30:00Z'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
@@ -386,8 +387,8 @@ paths:
       operationId: issue_setup_code
       summary: Issue a one-time setup code for a staff account
       description: >-
-        For a new account, or for somebody who has lost their phone. A new code cancels the old one and ends the
-        passkeys and sessions made with it. The code is shown in this answer only. Issuing is recorded with the
+        For a new account, or for somebody who has lost their phone. A new code cancels the old one and ends every
+        passkey and session of that staff account. The code is shown in this answer only. Issuing is recorded with the
         admin's name.
       x-callers:
         roles: [admin]
