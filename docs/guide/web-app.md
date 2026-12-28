@@ -36,7 +36,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
   alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. No page uses
   them yet. Their tests include an automatic accessibility check.
-- **Other shared packages:** `api-client` and the rest of `ui` (tables, icons and pop-up windows) are places for
+- **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
+  `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
+  beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
+- **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
+  home-screen icons and the install manifest, so the tab no longer asks for missing files.
+- **Other shared packages:** `api-client` and the rest of `ui` (tables and pop-up windows) are places for
   parts that the staff and patient apps will share. They are connected but still empty.
 
 ## Where the code is
