@@ -58,6 +58,12 @@ picks the first example of the first successful answer. A screen can ask for ano
 It remembers nothing, and it checks neither who is asking nor what they send. It is for building screens, not for
 testing rules.
 
+### The identity contract
+
+[identity.yaml](../../contracts/openapi/identity.yaml) is the first real contract. So far it covers who is signed in,
+hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
+admin may add or change one. The contract says that a manager sees only staff at their own hospital, and that changing a person's role or hospital ends their sessions. No server enforces this yet. Patients read their session at `/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
+
 ## Where the code is
 
 | Path | Holds |
@@ -80,15 +86,10 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
    the contract, because nothing says who may call the operation.
 5. Delete `wards.yaml`.
 
-### The identity contract
-
-[identity.yaml](../../contracts/openapi/identity.yaml) is the first real contract. So far it covers who is signed in,
-hospitals and staff accounts. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
-admin may add or change one. A manager sees only staff at their own hospital, and changing a person's role or hospital ends their sessions. Patients read their session at `/my/session`. [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
-
 ## Not built yet
 
 - The rest of the identity contract: patient accounts and sign-in cards.
 - The other contracts. Each area writes its own first.
 - The access rules that the servers will make from `x-callers`.
+- A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other.
