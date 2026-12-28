@@ -47,7 +47,6 @@ def operations(app):
     return [
         (method.upper(), template)
         for template, methods in app.openapi()["paths"].items()
-        if template.startswith("/api")
         for method in methods
     ]
 
@@ -70,7 +69,8 @@ def recorded_outcomes(app):
     for path in case_files():
         for step in json.loads(path.read_text(encoding="utf-8"))["steps"]:
             kind = "success" if step["status"] < 400 else "refusal"
-            outcomes.setdefault(operation_of(app, step["method"], step["path"]), set()).add(kind)
+            method = "GET" if step["status"] == 405 else step["method"]
+            outcomes.setdefault(operation_of(app, method, step["path"]), set()).add(kind)
     return outcomes
 
 

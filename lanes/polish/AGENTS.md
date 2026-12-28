@@ -88,5 +88,5 @@ The Rust version must match these rules.
 - The Python app lives in `legacy/python-api/` and is the reference the Rust version must match. It gets no features.
 - Cases are JSON files in `tests/parity/cases/`. The requests are written by hand and the answers recorded by `make parity-legacy-record`, so a changed answer shows up in review as a changed file.
 - Ids, times, tokens, last-sign-in days and trend dates are masked, because they change on every run. Everything else is compared.
-- Every `/api` operation needs a success and a refusal. `/` and `/health` have no refusal and are recorded only as successes.
+- Every operation needs a success and a refusal. `/` and `/health` answer everybody, so all they can refuse is a wrong method, and that 405 is their recorded refusal.
 - Cases are read from the Rust side too, so a role is named in the case and a runner seeds `<role>-user` with the fixed password before the steps.
