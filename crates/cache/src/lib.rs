@@ -13,6 +13,7 @@ const DASHBOARD_SECONDS: u64 = 30;
 const WINDOW: Duration = Duration::from_secs(60);
 const REDIS_PATIENCE: Duration = Duration::from_millis(100);
 const REDIS_PAUSE: Duration = Duration::from_secs(2);
+const DELETE_AGAIN_AFTER: Duration = Duration::from_millis(500);
 
 const COUNT_REQUEST: &str = "local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
@@ -43,7 +44,13 @@ struct Link {
     client: Client,
     connection: AsyncMutex<Option<ConnectionManager>>,
     paused_until: Mutex<Option<Instant>>,
-    owed_deletes: Mutex<HashSet<String>>,
+    owed_deletes: Mutex<OwedDeletes>,
+}
+
+#[derive(Default)]
+struct OwedDeletes {
+    names: HashSet<String>,
+    is_retrying: bool,
 }
 
 #[derive(Clone)]
@@ -127,18 +134,42 @@ impl Cache {
         let Some(link) = self.link.as_ref() else {
             return true;
         };
+        if self.try_delete(link, name).await {
+            return true;
+        }
+        let mut owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
+        owed.names.insert(name.to_owned());
+        if !owed.is_retrying {
+            owed.is_retrying = true;
+            tokio::spawn(self.clone().delete_until_done(link.clone()));
+        }
+        false
+    }
+
+    async fn try_delete(&self, link: &Link, name: &str) -> bool {
         let deleted: Option<i64> = self
             .ask(true, async |mut c| {
                 redis::cmd("DEL").arg(name).query_async(&mut c).await
             })
             .await;
-        let mut owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
         if deleted.is_some() {
-            owed.remove(name);
-            true
-        } else {
-            owed.insert(name.to_owned());
-            false
+            let mut owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
+            owed.names.remove(name);
+        }
+        deleted.is_some()
+    }
+
+    async fn delete_until_done(self, link: Arc<Link>) {
+        loop {
+            tokio::time::sleep(DELETE_AGAIN_AFTER).await;
+            loop {
+                let Some(name) = link.next_owed_delete() else {
+                    return;
+                };
+                if !self.try_delete(&link, &name).await {
+                    break;
+                }
+            }
         }
     }
 
@@ -188,7 +219,7 @@ impl Cache {
     fn owes_delete(&self, name: &str) -> bool {
         self.link.as_ref().is_some_and(|link| {
             let owed = link.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
-            owed.contains(name)
+            owed.names.contains(name)
         })
     }
 
@@ -220,6 +251,13 @@ impl Cache {
 }
 
 impl Link {
+    fn next_owed_delete(&self) -> Option<String> {
+        let mut owed = self.owed_deletes.lock().unwrap_or_else(|e| e.into_inner());
+        let next = owed.names.iter().next().cloned();
+        owed.is_retrying = next.is_some();
+        next
+    }
+
     fn is_paused(&self) -> bool {
         let paused = self.paused_until.lock().unwrap_or_else(|e| e.into_inner());
         paused.is_some_and(|until| Instant::now() < until)
