@@ -56,8 +56,6 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
   for tests. No page uses them yet.
-- **Other shared packages:** the rest of `ui` (tables) is a place for parts that the staff and patient apps will
-  share. It is connected but still empty.
 
 ## Where the code is
 
@@ -69,6 +67,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
 | [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
+| [packages/ui/src/data](../../packages/ui/src/data/) | Tables, status labels, headings and the empty state |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
