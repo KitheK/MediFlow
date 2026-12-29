@@ -37,8 +37,8 @@ export function PeopleScreen({ client, hospitalId, role }: Props) {
     let staffItems: Member[] | null | undefined;
     try {
       [deptItems, staffItems] = await Promise.all([
-        allPages<Department>(async (after) => (await client.GET('/hospitals/{hospital_id}/departments', { params: { path, query: { after } } })).data as never),
-        allPages<Member>(async (after) => (await client.GET('/hospitals/{hospital_id}/staff', { params: { path, query: { after } } })).data as never),
+        allPages<Department>(async (after) => (await client.GET('/hospitals/{hospital_id}/departments', { params: { path: { hospital_id: hospitalId }, query: { after } } })).data as never),
+        allPages<Member>(async (after) => (await client.GET('/hospitals/{hospital_id}/staff', { params: { path: { hospital_id: hospitalId }, query: { after } } })).data as never),
       ]);
     } catch {
       deptItems = null;
