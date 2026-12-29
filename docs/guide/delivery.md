@@ -23,6 +23,7 @@ flowchart TD
 | --- | --- | --- |
 | Choose | [issue_map.json](../../issue_map.json) lists 102 issues, what each needs first and which files it may change | Code |
 | Test | Only the lanes a change touches run, all at once. A changed page also has the whole web app type-checked, linted and built. A change over 400 lines of code is refused | Code |
+| Picture | Each web page that changed is opened with made-up people, on a phone and on a computer. The pictures appear in one comment on the pull request, and stay there after it is merged. A page that doesn't open is refused | Code |
 | Review | Cursor sorts what it finds into blocking and non-blocking | AI. It reads the change and can't alter anything |
 | Merge | Both must pass. A failed check of which files changed stops it too. One goes in at a time, and `main` must pass before the next | Code |
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
@@ -71,6 +72,7 @@ tests on `main` fail, everything waits until you merge a fix.
 | [tools/merge.py](../../tools/merge.py) | Merging, starting reviews and releasing drafts |
 | [tools/review.py](../../tools/review.py), [review-prompt.md](../../.github/review-prompt.md) | The review, and what Cursor is told |
 | [tools/lanes.py](../../tools/lanes.py), [lanes](../../lanes/) | Which tests a change needs |
+| [tools/screenshots.py](../../tools/screenshots.py), [tools/take_screenshots.mjs](../../tools/take_screenshots.mjs) | Which pages to picture, and how |
 | [tools/loop.py](../../tools/loop.py), [tools/publish.py](../../tools/publish.py) | Building issues without a person |
 | [.github/workflows](../../.github/workflows/) | Where all of it runs |
 
@@ -80,11 +82,14 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 - To hold a pull request back, give it the label `hold`. To stop all merging, set the variable `AUTO_MERGE` to
   `false`. [The setup guide](../github-setup.md) shows where.
+- To judge a design, open a web pull request and look for the comment "What this looks like". Click a picture to enlarge it.
 - To watch it decide, open a run of **Build** under Actions and read the job `merge`.
 - `python3 tools/issue_map.py ready` lists what can be built now.
 
 ## Not built yet
 
+- Pictures show a page as it first opens. They don't show what appears after a click, an error, or a long list, unless that
+  view has its own address. They wait for nobody: a pull request still merges by itself.
 - The loop has been on since 28 December 2026 and starts issues by itself. The first pull request it built and repaired
   without a person was #164, a part of the patients contract. No new Rust code built this way has been merged yet.
 - No web issue has been built this way yet either. The web packages are installed before Claude begins, and if the
