@@ -272,3 +272,15 @@ test('moving to another patient drops the old record and form', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Bram Otherwell' })).toBeInTheDocument();
   expect(screen.queryByRole('form', { name: 'Edit details' })).toBeNull();
 });
+
+test('a failed search never leaves the patients of the search before it', async () => {
+  server.use(http.post(`${base}/patients/search`, () => HttpResponse.json({ items: [patient], next: null })));
+  list();
+  await userEvent.type(screen.getByLabelText('Last name'), 'Testwell');
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+  expect(await screen.findByRole('link', { name: 'Amara Testwell' })).toBeInTheDocument();
+  server.use(http.post(`${base}/patients/search`, () => HttpResponse.json({}, { status: 500 })));
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+  expect(await screen.findByText('The search did not work. Try again in a moment.')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Amara Testwell' })).toBeNull();
+});
