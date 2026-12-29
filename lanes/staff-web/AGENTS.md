@@ -62,6 +62,14 @@ The shared look, every staff page, and the web app that runs today.
 - `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
 - The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
 
+## Scan page
+
+- `staff/scan` calls `POST /scans` and `POST /scans/{scan_id}/confirm` through `createApiClient`, as Admissions does, never with `/api` paths. A confirm result counts only while its scan is still the current one, so a cancel or expiry during confirm can't open the view. Cancel is disabled while a confirm is sent, and the camera stops after its first decode. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
+- The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
+- The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
+- `app/pages.tsx` opens the page with `canOpenPatients` (nurses, doctors, admins). The contract lets only nurses and doctors scan, so the server refuses an admin.
+
 ## Admissions page
 
 - The page takes its hospital from `hospital_id` in `/session` and says so when there is none. It calls the contract through `createApiClient`, with the token added in a request middleware, because the old axios instance has no typed calls.
