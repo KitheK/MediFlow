@@ -2,14 +2,14 @@
 
 ## What it does
 
-Hospital staff sign in in a browser and see a menu of the pages their role can open. Every page is a placeholder
-for now, so staff can find their way around but no records are shown yet.
+Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
+for now. Admissions works and shows real beds and stays; the rest only let staff find their way around.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
 | Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
-| Admissions | The beds with their status, the patients now in a bed and how long each has stayed. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the bed, the length of stay and the reason, and nothing is sent until it is confirmed | Nurses, doctors and admins |
+| Admissions | The beds with their status, the patients now in a bed (by name and record number) and how long each has stayed. Every page of beds, stays and search results is read, so nothing past the first 20 is hidden. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the patient, the bed, the length of stay and the reason, and nothing is sent until it is confirmed. The reason for leaving goes back to "Went home" after each discharge | Nurses, doctors and admins |
 
 The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
 reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
@@ -29,8 +29,8 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
-  `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
-  others. The menu links to the staff ones listed under The menu, except Care decisions. They hold no records.
+  `/patient`. Each opens its own page, so each page can be built alone without touching the
+  others. Only Admissions shows records; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -41,12 +41,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
   a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
   screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
-  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. No page uses
-  them yet. Their tests include an automatic accessibility check.
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions uses
+  them. Their tests include an automatic accessibility check.
 - **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
   Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
   short messages. While a window is open the keyboard stays inside it, Escape closes it, and focus goes back to the
-  button that opened it. A success message is read out politely and an error message at once. No page uses them yet.
+  button that opened it. A success message is read out politely and an error message at once. Admissions uses them.
   Their tests include an automatic accessibility check.
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
@@ -56,13 +56,13 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
   with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
   the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
-  alone, and its colours pass the contrast test. Pages don't use them yet.
+  alone, and its colours pass the contrast test. Admissions uses the table, status label and heading.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
-  for tests. No page uses them yet.
+  for tests. Admissions uses the client.
 
 ## Where the code is
 

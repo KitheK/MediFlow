@@ -27,12 +27,14 @@ afterAll(() => server.close());
 
 function serve(extra: Parameters<typeof server.use> = [] as never) {
   server.use(
+    ...extra,
     http.get(`${base}/hospitals/:h/beds`, () =>
       HttpResponse.json({ items: [bed('b1', 'A-1', 'available'), bed('b2', 'A-2', 'occupied'), bed('b3', 'A-3', 'maintenance')], next: null })),
     http.get(`${base}/hospitals/:h/admissions`, () => HttpResponse.json({ items: [stay], next: null })),
+    http.get(`${base}/patients/:p`, () =>
+      HttpResponse.json({ id: 'p1', version: 1, first_name: 'Bram', last_name: 'Fakeman', medical_record_number: 'MRN-0042' })),
     http.post(`${base}/patients/search`, () =>
       HttpResponse.json({ items: [{ id: 'p9', version: 1, first_name: 'Amara', last_name: 'Testwell', birth_date: '1985-03-14', medical_record_number: 'MRN-0001', archived: false }], next: null })),
-    ...extra,
   );
 }
 
@@ -105,6 +107,7 @@ test('discharging asks first and shows the length of stay', async () => {
 
   const dialog = await screen.findByRole('alertdialog', { name: 'Discharge this patient?' });
   expect(within(dialog).getByText(/Length of stay: 4 days/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Fakeman, Bram \(MRN-0042\)/)).toBeInTheDocument();
   expect(posted).toHaveLength(0);
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Keep admitted' }));
@@ -122,4 +125,46 @@ test('a failed load says so', async () => {
     http.get(`${base}/hospitals/:h/admissions`, () => HttpResponse.json({ items: [], next: null })));
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+});
+
+test('the current stays name the patient', async () => {
+  serve();
+  show();
+  const table = await screen.findByRole('table', { name: 'Current stays' });
+  expect(await within(table).findByText('Fakeman, Bram (MRN-0042)')).toBeInTheDocument();
+});
+
+test('every page of beds, stays and search results is read', async () => {
+  const pageOf = (url: string, first: unknown[], second: unknown[]) =>
+    new URL(url).searchParams.get('after') === 'two' ? { items: second, next: null } : { items: first, next: 'two' };
+  serve([
+    http.get(`${base}/hospitals/:h/beds`, ({ request }) =>
+      HttpResponse.json(pageOf(request.url, [bed('b1', 'A-1', 'occupied')], [bed('b21', 'A-21', 'available')]))),
+    http.post(`${base}/patients/search`, ({ request }) =>
+      HttpResponse.json(pageOf(request.url,
+        [{ id: 'p8', first_name: 'One', last_name: 'Testwell', medical_record_number: 'MRN-1' }],
+        [{ id: 'p21', first_name: 'Last', last_name: 'Testwell', medical_record_number: 'MRN-21' }]))),
+  ]);
+  show();
+  await screen.findByRole('table', { name: 'Beds' });
+  expect(await within(screen.getByRole('combobox', { name: 'Bed' })).findByRole('option', { name: 'A-21' })).toBeInTheDocument();
+
+  await userEvent.type(screen.getByLabelText("Patient's last name"), 'Testwell');
+  await userEvent.click(screen.getByRole('button', { name: 'Find patient' }));
+  expect(await within(await screen.findByLabelText('Patient')).findByRole('option', { name: /Testwell, Last/ })).toBeInTheDocument();
+});
+
+test('the reason for leaving goes back to the first choice after a discharge', async () => {
+  serve([
+    http.post(`${base}/hospitals/:h/admissions/:a/discharge`, async ({ request }) => {
+      posted.push({ url: request.url, body: await request.json() });
+      return HttpResponse.json(stay);
+    }),
+  ]);
+  show();
+  await userEvent.selectOptions(await screen.findByLabelText('Reason for leaving'), 'deceased');
+  await userEvent.click(screen.getByRole('button', { name: 'Discharge from bed A-2' }));
+  await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discharge' }));
+  await screen.findByText('Patient discharged.');
+  expect(screen.getByLabelText('Reason for leaving')).toHaveValue('home');
 });

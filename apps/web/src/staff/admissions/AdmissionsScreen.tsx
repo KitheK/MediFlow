@@ -3,6 +3,7 @@ import type { createApiClient } from 'api-client';
 import { Button, SelectField, TextField } from 'ui/forms';
 import { DataTable, Heading, StatusLabel } from 'ui/data';
 import { ConfirmDialog, Toaster, notify } from 'ui/overlays';
+import { allPages } from './paging';
 import { dispositions, lengthOfStay, type Disposition } from './stay';
 
 type Client = ReturnType<typeof createApiClient>;
@@ -10,6 +11,7 @@ type Props = { client: Client; hospitalId: string; now?: () => Date };
 
 type Bed = { id: string; version: number; bed_number: string; status: 'available' | 'occupied' | 'maintenance' };
 type Stay = { id: string; version: number; patient_id: string; bed_id: string; admitted_at: string };
+type Person = { first_name: string; last_name: string; medical_record_number: string };
 type Found = { id: string; first_name: string; last_name: string; medical_record_number: string };
 
 const bedKind = { available: 'done', occupied: 'waiting', maintenance: 'attention' } as const;
@@ -26,22 +28,28 @@ export function AdmissionsScreen({ client, hospitalId, now = () => new Date() }:
   const [bedId, setBedId] = useState('');
   const [formError, setFormError] = useState('');
   const [disposition, setDisposition] = useState<Disposition>('home');
+  const [people, setPeople] = useState<Record<string, Person>>({});
   const [leaving, setLeaving] = useState<Stay | null>(null);
 
   const load = useCallback(async () => {
-    const [bedReply, stayReply] = await Promise.all([
-      client.GET('/hospitals/{hospital_id}/beds', { params: { path: { hospital_id: hospitalId } } }),
-      client.GET('/hospitals/{hospital_id}/admissions', {
-        params: { path: { hospital_id: hospitalId }, query: { open: true } },
-      }),
+    const [bedItems, stayItems] = await Promise.all([
+      allPages<Bed>(async (after) => (await client.GET('/hospitals/{hospital_id}/beds', { params: { path: { hospital_id: hospitalId }, query: { after } } })).data as never),
+      allPages<Stay>(async (after) => (await client.GET('/hospitals/{hospital_id}/admissions', { params: { path: { hospital_id: hospitalId }, query: { open: true, after } } })).data as never),
     ]);
-    if (!bedReply.data || !stayReply.data) {
+    if (!bedItems || !stayItems) {
       setFailed(true);
       return;
     }
     setFailed(false);
-    setBeds(bedReply.data.items as Bed[]);
-    setStays(stayReply.data.items as Stay[]);
+    setBeds(bedItems);
+    setStays(stayItems);
+    const entries = await Promise.all(
+      [...new Set(stayItems.map((stay) => stay.patient_id))].map(async (id) => {
+        const { data } = await client.GET('/patients/{patient_id}', { params: { path: { patient_id: id } } });
+        return [id, data as Person | undefined] as const;
+      }),
+    );
+    setPeople(Object.fromEntries(entries.filter((entry): entry is readonly [string, Person] => entry[1] !== undefined)));
   }, [client, hospitalId]);
 
   useEffect(() => {
@@ -51,9 +59,16 @@ export function AdmissionsScreen({ client, hospitalId, now = () => new Date() }:
   const freeBeds = beds.filter((bed) => bed.status === 'available');
   const bedName = (id: string) => beds.find((bed) => bed.id === id)?.bed_number ?? 'Unknown bed';
 
+  const personName = (id: string) => {
+    const person = people[id];
+    return person ? `${person.last_name}, ${person.first_name} (${person.medical_record_number})` : 'Unknown patient';
+  };
+
   const findPatients = async () => {
-    const { data } = await client.POST('/patients/search', { body: { last_name: search.trim(), include_archived: false } });
-    setFound((data?.items ?? []) as Found[]);
+    const items = await allPages<Found>(async (after) =>
+      (await client.POST('/patients/search', { params: { query: { after } }, body: { last_name: search.trim(), include_archived: false } })).data as never,
+    );
+    setFound(items ?? []);
     setPatientId('');
   };
 
@@ -88,7 +103,10 @@ export function AdmissionsScreen({ client, hospitalId, now = () => new Date() }:
       params: { path: { hospital_id: hospitalId, admission_id: stay.id } },
       body: { version: stay.version, discharged_at: now().toISOString(), discharge_disposition: disposition },
     });
-    if (response.ok) notify.success('Patient discharged.');
+    if (response.ok) {
+      notify.success('Patient discharged.');
+      setDisposition('home');
+    }
     else notify.error((error as { message?: string } | undefined)?.message ?? 'The patient could not be discharged.');
     await load();
   };
@@ -152,11 +170,12 @@ export function AdmissionsScreen({ client, hospitalId, now = () => new Date() }:
         />
         <DataTable
           caption="Current stays"
-          rowHeader="bed"
+          rowHeader="patient"
           rowKey={(stay) => stay.id}
           rows={stays}
           emptyTitle="Nobody is admitted"
           columns={[
+            { key: 'patient', header: 'Patient', render: (stay) => personName(stay.patient_id), sortValue: (stay) => personName(stay.patient_id) },
             { key: 'bed', header: 'Bed', render: (stay) => bedName(stay.bed_id), sortValue: (stay) => bedName(stay.bed_id) },
             { key: 'since', header: 'Stay so far', render: (stay) => lengthOfStay(stay.admitted_at, now()), sortValue: (stay) => stay.admitted_at },
             {
@@ -175,7 +194,7 @@ export function AdmissionsScreen({ client, hospitalId, now = () => new Date() }:
         title="Discharge this patient?"
         description={
           leaving
-            ? `Bed ${bedName(leaving.bed_id)} will be freed. Length of stay: ${lengthOfStay(leaving.admitted_at, now())}. Reason: ${dispositions.find((d) => d.value === disposition)?.label}.`
+            ? `${personName(leaving.patient_id)} in bed ${bedName(leaving.bed_id)} will be freed. Length of stay: ${lengthOfStay(leaving.admitted_at, now())}. Reason: ${dispositions.find((d) => d.value === disposition)?.label}.`
             : ''
         }
         confirmLabel="Discharge"
