@@ -122,6 +122,14 @@ After yes, the care view opens. It lists what is shown (allergies, current medic
 
 The page is ready, but a scan can't succeed yet. Nothing answers the Care Pass addresses: the pass server answers 501 and the Python server behind `make web-start` has no `/scans`.
 
+## Unsure patient matches
+
+Doctors and admins open `/staff/matches`. It lists records the system thinks may belong to the same person, with a score, and a Compare button on each. Compare loads both records and shows them side by side in a table: field, first record, second record and a Difference column. A field that differs says "Differs" and has a coloured row, and one that matches says "Same", so the difference is clear without colour. A missing value reads "Not recorded". Above the table, the page counts how many fields differ.
+
+Under the table the person chooses. Join records asks for confirmation first. Keep apart refuses the match. Decide later closes the comparison and sends nothing, so the match stays waiting. After a join, the match stays in the list as Joined with an Undo join button on the same page. If somebody else decided first, the page shows the server's message and loads the list again.
+
+The page is ready, but it can't succeed yet, because the matching server doesn't answer these addresses. A nurse can open the page, but the server refuses the list.
+
 ## Try it
 
 1. Run `make web-start`.
