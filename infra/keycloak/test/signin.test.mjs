@@ -74,7 +74,7 @@ async function startEnrolment(user, password, browser, expected = 302) {
   });
   assert.equal(submitted.status, expected);
   if (expected !== 302) {
-    return undefined;
+    return submitted.text();
   }
   cookieJar(submitted, jar);
   await browser.setCookies([...jar.values()]);
@@ -177,7 +177,9 @@ test('the password form refuses an account that already has a passkey', async ()
   const browser = await openBrowser();
   try {
     const patient = await registerPasskeyThroughCard(admin, accounts, browser, newCard(), true);
-    await startEnrolment(patient, patient.password, browser, 200);
+    const refusal = await startEnrolment(patient, patient.password, browser, 401);
+    assert.match(refusal, /access denied/i);
+    assert.doesNotMatch(refusal, /webauthn/i);
     const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
     assert.equal(clients[0].publicClient, false);
   } finally {
@@ -226,6 +228,19 @@ async function testClient(admin) {
   await api(admin, 'POST', '/clients', { clientId, publicClient: true, directAccessGrantsEnabled: true });
   return clientId;
 }
+
+test('no client that comes with the realm accepts a password in place of a passkey', async () => {
+  const admin = await adminToken();
+  const password = strongPassword();
+  const user = await userWithPassword(admin, password);
+  const { json: clients } = await api(admin, 'GET', '/clients?max=200');
+  const shipped = clients.filter((client) => !client.clientId.startsWith('test-'));
+  assert.ok(shipped.some((client) => client.clientId === 'mediflow-web'));
+  assert.deepEqual(shipped.filter((client) => client.directAccessGrantsEnabled).map((client) => client.clientId), []);
+  for (const client of shipped.filter((c) => c.publicClient)) {
+    assert.notEqual((await directLogin(client.clientId, user.username, password)).status, 200, client.clientId);
+  }
+});
 
 test('five wrong tries lock an account for 15 minutes', async () => {
   const admin = await adminToken();
