@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to everyone for now, because reading the sign-in token isn't built. Every other address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -16,7 +16,7 @@ The code is split into crates, which are Rust's packages.
 | --- | --- | --- |
 | `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
 | `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
-| `access` | Who is asking, and what they may do | Passes on who is asking. The rules work: they are read from `x-callers` in the contracts when the program is built. Reading the sign-in token is not built yet |
+| `access` | Who is asking, and what they may do | Works. It reads the sign-in token, and takes the rules from `x-callers` in the contracts when the program is built |
 | `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
 | `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
 
@@ -92,7 +92,14 @@ another hospital's staff opened the record, for example with a Care Pass, that i
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
-Reading the token isn't built, so for now nobody is known.
+
+It reads the sign-in token that Keycloak signed. The token counts only if one of Keycloak's current keys signed it, it came from
+the address in `SIGN_IN_URL`, it is meant for MediFlow, and it hasn't expired. The clocks may differ by 30 seconds. A person must
+have exactly one of the seven roles. A service is recognised by its own client name, which no person can sign in through.
+
+Keycloak's public keys are fetched when first needed and again after five minutes. If Keycloak can't be reached, the keys already
+held keep working, so people who are signed in can carry on. With no keys at all, a request with a readable token gets 503 instead of 401
+wherever sign-in is needed, because the person did nothing wrong. Addresses open to everyone still answer. A key nobody knows causes at most one new fetch every ten seconds.
 
 **What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. A reason sent with the request must not be blank, or the request is refused. A reason does not skip the hospital check, so emergency access at another hospital is refused, and `allow` logs nothing. Recording an emergency use stays with the handler, through `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
 
@@ -105,6 +112,8 @@ didn't answer.
 | `REGION` | `north`, `south` or `national` |
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
+| `SIGN_IN_URL` | Address of Keycloak's `mediflow` realm, as it appears in the tokens. It must be `https`, except on your own computer |
+| `SIGN_IN_KEYS_URL` | Optional. Where to fetch Keycloak's public keys, if the services reach it at another address |
 | `REDIS_URL` | Optional. Without it, the cache keeps nothing and each copy counts requests alone |
 | `LISTEN` | Address and port. Without it, port 8080. `gateway` reads only this and the two limit settings below |
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
@@ -188,6 +197,7 @@ things out.
 make db
 export REGION=north
 export PASS_PUBLIC_KEY=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=
+export SIGN_IN_URL=http://localhost:18080/realms/mediflow
 cargo run -p core-service
 ```
 
@@ -205,5 +215,6 @@ curl -i http://localhost:8080/nowhere
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what work (E2-3), but reading the sign-in token is still missing, and emergency access at another hospital is refused until its use can be saved in the patient's history.
+- Services asking for their own token before they call each other. Reading such a token works.
+- Emergency access at another hospital is refused until its use can be saved in the patient's history.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.

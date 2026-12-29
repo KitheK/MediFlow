@@ -16,6 +16,13 @@ pub struct Settings {
     pub pass_key: VerifyingKey,
     pub db_connections: u32,
     pub limits: Limits,
+    pub sign_in: SignIn,
+}
+
+#[derive(Clone)]
+pub struct SignIn {
+    pub issuer: String,
+    pub keys_url: String,
 }
 
 impl Settings {
@@ -34,6 +41,7 @@ impl Settings {
                 .context("PASS_PUBLIC_KEY is not a base64 Ed25519 public key")?,
             db_connections: number(get("DB_CONNECTIONS"), "DB_CONNECTIONS", 10)?,
             limits: read_limits(&get)?,
+            sign_in: read_sign_in(&get)?,
         })
     }
 }
@@ -52,6 +60,30 @@ fn read_limits(get: &impl Fn(&str) -> Option<String>) -> anyhow::Result<Limits> 
             defaults.request_timeout.as_secs(),
         )?),
     })
+}
+
+fn read_sign_in(get: &impl Fn(&str) -> Option<String>) -> anyhow::Result<SignIn> {
+    let issuer = get("SIGN_IN_URL").context("SIGN_IN_URL is not set")?;
+    let safe = ["https://", "http://localhost:", "http://127.0.0.1:"];
+    if !starts_with_one(&issuer, &safe) {
+        bail!("SIGN_IN_URL is not an https address");
+    }
+    let keys_url = get("SIGN_IN_KEYS_URL")
+        .unwrap_or_else(|| format!("{issuer}/protocol/openid-connect/certs"));
+    if !starts_with_one(&keys_url, &["https://", "http://"]) {
+        bail!("SIGN_IN_KEYS_URL is not a web address");
+    }
+    Ok(SignIn { issuer, keys_url })
+}
+
+fn starts_with_one(address: &str, starts: &[&str]) -> bool {
+    starts
+        .iter()
+        .any(|start| address.strip_prefix(start).is_some_and(|rest| !rest.is_empty()))
+}
+
+pub fn sign_in_from_env() -> anyhow::Result<SignIn> {
+    read_sign_in(&from_env)
 }
 
 pub fn limits_from_env() -> anyhow::Result<Limits> {
@@ -105,6 +137,7 @@ mod tests {
     use super::*;
 
     const KEY: &str = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+    const SIGN_IN: &str = "https://sign-in.test/realms/mediflow";
 
     fn read(changed: &str, value: Option<&str>) -> anyhow::Result<Settings> {
         Settings::read(|name| {
@@ -115,6 +148,7 @@ mod tests {
                 "REGION" => Some("north".into()),
                 "DATABASE_URL" => Some("postgres://localhost/mediflow".into()),
                 "PASS_PUBLIC_KEY" => Some(KEY.into()),
+                "SIGN_IN_URL" => Some(SIGN_IN.into()),
                 _ => None,
             }
         })
@@ -128,6 +162,31 @@ mod tests {
         assert!(settings.redis_url.is_none());
         assert_eq!(settings.limits, Limits::default());
         assert_eq!(settings.db_connections, 10);
+    }
+
+    #[test]
+    fn the_keys_are_beside_the_sign_in_address_unless_set() {
+        let keys_url = |value| read("SIGN_IN_KEYS_URL", value).unwrap().sign_in.keys_url;
+        assert_eq!(
+            keys_url(None),
+            format!("{SIGN_IN}/protocol/openid-connect/certs")
+        );
+        assert_eq!(
+            keys_url(Some("http://keycloak:8080/certs")),
+            "http://keycloak:8080/certs"
+        );
+    }
+
+    #[test]
+    fn a_sign_in_address_must_be_safe() {
+        for address in ["http://sign-in.test/realms/mediflow", "https://"] {
+            assert!(read("SIGN_IN_URL", Some(address)).is_err());
+        }
+        let local = "http://localhost:18080/realms/mediflow";
+        assert_eq!(
+            read("SIGN_IN_URL", Some(local)).unwrap().sign_in.issuer,
+            local
+        );
     }
 
     #[test]
@@ -161,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_missing_setting_is_named() {
-        for name in ["REGION", "DATABASE_URL", "PASS_PUBLIC_KEY"] {
+        for name in ["REGION", "DATABASE_URL", "PASS_PUBLIC_KEY", "SIGN_IN_URL"] {
             let error = read(name, None).err().unwrap();
             assert!(error.to_string().contains(name));
         }
@@ -169,7 +228,13 @@ mod tests {
 
     #[test]
     fn a_wrong_setting_is_refused_without_repeating_it() {
-        for name in ["REGION", "LISTEN", "PASS_PUBLIC_KEY"] {
+        for name in [
+            "REGION",
+            "LISTEN",
+            "PASS_PUBLIC_KEY",
+            "SIGN_IN_URL",
+            "SIGN_IN_KEYS_URL",
+        ] {
             let error = read(name, Some("nonsense")).err().unwrap();
             let message = format!("{error:#}");
             assert!(message.contains(name) && !message.contains("nonsense"));
