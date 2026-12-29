@@ -86,6 +86,11 @@ export async function openBrowser() {
     waitForElement: (selector) => waitFor(() => evaluate(`document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(selector)})`), selector),
     click: (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`),
     fill: (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; return true; })()`),
+    async run(expression) {
+      const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      return result.value;
+    },
     async close() {
       socket.close();
       child.kill();
