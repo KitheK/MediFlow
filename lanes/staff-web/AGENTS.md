@@ -69,3 +69,12 @@ The shared look, every staff page, and the web app that runs today.
 - The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
 - The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
 - The page opens for every staff role until `app/pages.tsx` can limit it to nurses and doctors, as `/scans` does. The server refuses the others.
+
+## Admissions page
+
+- The page takes its hospital from `hospital_id` in `/session` and says so when there is none. It calls the contract through `createApiClient`, with the token added in a request middleware, because the old axios instance has no typed calls.
+- Only beds with status `available` are options, so a taken bed can't be chosen. The server still refuses a bed taken a moment earlier with 409, and the page shows its message and loads the beds again.
+- Discharging always goes through `ConfirmDialog`, which names the bed and the length of stay in whole days, counted from `admitted_at`. The reason is chosen on the page before it, because the dialog holds only text.
+- There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
+
+- **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.

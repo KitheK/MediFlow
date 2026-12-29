@@ -2555,8 +2555,8 @@
         "Discharging asks first and shows the length of stay"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-admissions"
