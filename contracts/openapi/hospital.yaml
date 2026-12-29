@@ -547,6 +547,27 @@ paths:
     parameters:
       - $ref: '#/components/parameters/HospitalId'
       - $ref: '#/components/parameters/AdmissionId'
+    get:
+      operationId: get_outcome
+      summary: Open the outcome of one closed stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The outcome of the stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+              examples:
+                closed:
+                  $ref: '#/components/examples/OutcomeUnrated'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
     put:
       operationId: record_satisfaction
       summary: Record how satisfied the patient was with a closed stay
@@ -584,7 +605,7 @@ paths:
       summary: List the outcomes of closed stays, without patients
       description: An outcome names its stay but never the patient, so managers and analysts can read it.
       x-callers:
-        roles: [doctor, manager, analyst, admin]
+        roles: [nurse, doctor, manager, analyst, admin]
       parameters:
         - $ref: '#/components/parameters/HospitalId'
         - $ref: ../common.yaml#/components/parameters/Limit
@@ -779,10 +800,19 @@ components:
             discharged_at: null
             discharge_disposition: null
         next: null
-    OutcomeOne:
+    OutcomeUnrated:
       value:
         admission_id: '019b5a00-0000-7000-8000-000000000601'
         version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        discharge_disposition: home
+        length_of_stay_days: 4
+        is_return: false
+        satisfaction: null
+    OutcomeOne:
+      value:
+        admission_id: '019b5a00-0000-7000-8000-000000000601'
+        version: 2
         hospital_id: '019b5a00-0000-7000-8000-000000000001'
         discharge_disposition: home
         length_of_stay_days: 4

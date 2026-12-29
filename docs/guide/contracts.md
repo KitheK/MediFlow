@@ -177,8 +177,10 @@ them yet.
   against advice). The bed is freed in the same step. A stay can be closed once, and a second try answers 409
   `already_discharged`. A discharge dated before the admission is refused with 422
 - outcomes: a closed stay has an outcome with its length in days, whether it was a return and a satisfaction score from 1 to 5.
-  `is_return` is worked out by the server and can't be sent. Staff record the score with `record_satisfaction`. The
-  outcome list carries no patient, so managers and analysts may read it. Admissions name the patient, so only nurses,
+  `is_return` is worked out by the server and can't be sent. Staff record the score with `record_satisfaction`, which
+  needs the outcome's `version`. Nurses, doctors and admins open that outcome with `get_outcome` first (an open stay has
+  none and answers 404), and an outdated version answers 409. The outcome list carries no patient, so nurses, doctors,
+  managers and analysts may read it. Admissions name the patient, so only nurses,
   doctors and admins may use them
 - the hospitals themselves are in the identity contract
 
