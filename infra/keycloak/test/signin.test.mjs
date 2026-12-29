@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { openBrowser } from './browser.mjs';
 
 const base = process.env.KEYCLOAK_URL;
@@ -100,6 +100,13 @@ async function credentialTypes(admin, user) {
   const { json } = await api(admin, 'GET', `/users/${user.id}/credentials`);
   return json.map((credential) => credential.type);
 }
+
+before(async () => {
+  const admin = await adminToken();
+  const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
+  assert.equal(clients[0].enabled, false, 'the client that takes a password must be shipped switched off');
+  await api(admin, 'PUT', `/clients/${clients[0].id}`, { ...clients[0], enabled: true });
+});
 
 const issuedCards = new Map();
 
