@@ -23,7 +23,10 @@ pub fn key(day: NaiveDate) -> String {
 }
 
 pub async fn seal_day(db: &PgPool, store: &Store, day: NaiveDate) -> anyhow::Result<bool> {
-    chain::extend(db, 1000).await?;
+    chain::extend_all(db).await?;
+    if chain::unchained_before(db, day + chrono::Days::new(1)).await? > 0 {
+        return Ok(false);
+    }
     let last: Option<(i64, Vec<u8>)> = sqlx::query_as(
         "select c.position, c.hash from worker.chain c join audit.entries e on e.position = c.position \
          where e.at < ($1::date + 1)::timestamp at time zone 'UTC' order by c.position desc limit 1",
@@ -60,17 +63,22 @@ pub async fn seal_day(db: &PgPool, store: &Store, day: NaiveDate) -> anyhow::Res
 }
 
 pub async fn check_seals(db: &PgPool, store: &Store) -> anyhow::Result<usize> {
-    let listed = store
+    let mut names = Vec::new();
+    let mut pages = store
         .client
         .list_objects_v2()
         .bucket(&store.bucket)
         .prefix("seals/")
-        .send()
-        .await
-        .context("the seals could not be listed")?;
+        .into_paginator()
+        .send();
+    while let Some(page) = pages.next().await {
+        let page = page.context("the seals could not be listed")?;
+        for object in page.contents() {
+            names.push(object.key().context("a seal has no name")?.to_owned());
+        }
+    }
     let mut checked = 0;
-    for object in listed.contents() {
-        let name = object.key().context("a seal has no name")?;
+    for name in &names {
         let bytes = store
             .client
             .get_object()

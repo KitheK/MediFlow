@@ -14,13 +14,13 @@ async fn run(app: App, national: Option<National>) {
     }
 }
 
-async fn keep(app: App, store: Store) {
+async fn keep(app: App, store: Option<Store>) {
     loop {
         let yesterday = chrono::Utc::now().date_naive().pred_opt();
         let outcome = async {
-            worker::chain::extend(&app.db, 1000).await?;
-            if let Some(day) = yesterday {
-                worker::seal::seal_day(&app.db, &store, day).await?;
+            worker::chain::extend_all(&app.db).await?;
+            if let (Some(store), Some(day)) = (&store, yesterday) {
+                worker::seal::seal_day(&app.db, store, day).await?;
             }
             anyhow::Ok(())
         };
@@ -50,12 +50,11 @@ async fn main() -> anyhow::Result<()> {
     if env::args().nth(1).is_some_and(|word| word == "check") {
         return check(&app).await;
     }
-    match Store::from_env()? {
-        Some(store) => {
-            tokio::spawn(keep(app.clone(), store));
-        }
-        None => tracing::warn!("the history is not sealed, SEAL_BUCKET is not set"),
+    let store = Store::from_env()?;
+    if store.is_none() {
+        tracing::warn!("the history is chained but not sealed, SEAL_BUCKET is not set");
     }
+    tokio::spawn(keep(app.clone(), store));
     let national = env::var("NATIONAL_URL")
         .ok()
         .filter(|url| !url.is_empty())
