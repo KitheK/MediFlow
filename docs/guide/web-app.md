@@ -3,7 +3,7 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. The table says what each finished page does. Three things wait for servers that aren't built: finishing a scan at `/staff/scan`, making a sign-in card, and using one at `/patient/join`.
+for now. The table says what each finished staff page does, and the sections further down do the same for the patient pages. Three things wait for servers that aren't built: finishing a scan at `/staff/scan`, making a sign-in card, and using one at `/patient/join`.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
