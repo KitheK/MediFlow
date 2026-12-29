@@ -7,6 +7,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 CACHE=${KEYCLOAK_CACHE:-$HOME/.cache/mediflow-keycloak}
 PORT=${KEYCLOAK_PORT:-18080}
 
+node "$HERE/test/browser.test.mjs"
+
 mkdir -p "$CACHE"
 if [ ! -d "$CACHE/keycloak-$VERSION" ]; then
   curl -fsSL -o "$CACHE/kc.zip" "https://github.com/keycloak/keycloak/releases/download/$VERSION/keycloak-$VERSION.zip"

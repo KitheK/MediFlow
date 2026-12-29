@@ -83,7 +83,7 @@ export async function openBrowser() {
       }
     },
     clearCookies: () => send('Network.clearBrowserCookies'),
-    waitForElement: (selector) => waitFor(() => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), selector),
+    waitForElement: (selector) => waitFor(() => evaluate(`document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(selector)})`), selector),
     click: (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`),
     fill: (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; return true; })()`),
     async close() {
