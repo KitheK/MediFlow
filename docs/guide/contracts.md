@@ -105,21 +105,25 @@ pass code and the signed permission are built in later issues.
 ### The visits contract
 
 [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
-opened, confirmed and marked arrived:
+confirmed, moved, arrived, completed and cancelled:
 
-- A patient asks for an appointment at `/my/appointments` and opens it there. The patient is the one signed in, never
-  a field of the request.
+- A patient asks for an appointment at `/my/appointments`, lists their own there and opens one. The patient is the one
+  signed in, never a field of the request.
 - Each appointment names a `procedure_type` (day surgery, MRI with contrast, blood test, vaccination or other). It
   decides which sections the Care Pass shows.
 - Staff confirm a request and write `how_to_prepare`, one line the patient sees. Staff can then mark the patient
-  arrived.
+  arrived, and later mark the appointment completed.
+- A patient can cancel their own appointment. Staff turn a request down with a reason, which the patient sees in
+  `decline_reason`. The appointment is then `cancelled`.
+- A patient asks to move an appointment by sending a new time. It waits in `proposed_starts_at`, the status becomes
+  `moved` and `starts_at` keeps the original time. Staff confirm the move, and only then does `starts_at` change and
+  the status return to `confirmed`.
 - An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
-- A patient's new time for a move will wait in `proposed_starts_at`, so `starts_at` keeps the original time.
 
-Moving, declining, completing and cancelling, the patient's list of appointments, the care pass service's own
-operations, proposed treatments with their answers, and the waiting list are still to come, as later parts of the
-same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
+Staff's list of appointments, the care pass service's own operations, proposed treatments with their answers, and the
+waiting list are still to come, as later parts of the same issue. No server enforces any of this yet, and Kithe still
+has to approve the whole contract.
 
 ### The national contract and the events
 
@@ -169,8 +173,23 @@ them yet.
 - beds: list, add and change. A bed has a department, a number and a status. A manager or admin can only mark a bed
   available or in maintenance. `occupied` appears only when an admission takes the bed, so no one can type it in
 
-Admissions, discharges and outcomes are still to come, as a later part of the same issue, so the hospital contract is
-not finished yet.
+- admissions: list (`open=true` shows only stays without a discharge), admit and open one. Admitting sends only a
+  `patient_id` and a `bed_id`; the server sets the time. The bed becomes occupied in the same step. A bed that is taken
+  or in maintenance answers 409 `bed_unavailable`, and a patient who already has an open stay answers 409
+  `patient_already_admitted`
+- discharge: sends the `version`, the time and where the patient went (home, transfer, rehabilitation, deceased or left
+  against advice). The bed is freed in the same step. A stay can be closed once, and a second try answers 409
+  `already_discharged`. A discharge dated before the admission is refused with 422
+- outcomes: a closed stay has an outcome with its length in days, whether it was a return and a satisfaction score from 1 to 5.
+  `is_return` is worked out by the server and can't be sent. Staff record the score with `record_satisfaction`, which
+  needs the outcome's `version`. Nurses, doctors and admins open that outcome with `get_outcome` first (an open stay has
+  none and answers 404), and an outdated version answers 409. The outcome list carries no patient, so nurses, doctors,
+  managers and analysts may read it. Admissions name the patient, so only nurses,
+  doctors and admins may use them
+- the hospitals themselves are in the identity contract
+
+No server answers any of this yet, and Kithe still has to approve the contract. The 30-day return rule and the
+refusal of a discharge before its admission are for the servers to enforce; the contract only names the answers.
 
 ## Where the code is
 
@@ -205,6 +224,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 - The rest of the patients contract, as listed above.
 - The rest of the hospital contract, as listed above.
+- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.

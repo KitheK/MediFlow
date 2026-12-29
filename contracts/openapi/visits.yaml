@@ -4,6 +4,54 @@ info:
   version: 1.0.0
 paths:
   /my/appointments:
+    get:
+      operationId: list_my_appointments
+      summary: List the patient's own appointments
+      description: >-
+        Newest start first. Cancelled appointments are listed too, so a patient can see that a request was turned down.
+      x-callers:
+        roles:
+          - patient
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of the patient's appointments
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Appointment'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000201
+                        version: 2
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        hospital_id: 019b5a00-0000-7000-8000-000000000001
+                        procedure_type: blood_test
+                        status: confirmed
+                        starts_at: '2026-12-30T09:00:00Z'
+                        proposed_starts_at: null
+                        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+                        decline_reason: null
+                        created_at: '2026-12-26T10:00:00Z'
+                        changed_at: '2026-12-26T11:00:00Z'
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
     post:
       operationId: request_appointment
       summary: Ask for an appointment
@@ -141,6 +189,233 @@ paths:
               examples:
                 arrived:
                   $ref: '#/components/examples/Arrived'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/appointments/{appointment_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: cancel_my_appointment
+      summary: Cancel one of the patient's own appointments
+      description: >-
+        A request or a confirmed appointment can be cancelled before the patient arrives. The patient may act only on their own.
+      x-callers:
+        roles:
+          - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The appointment, now cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                cancelled:
+                  $ref: '#/components/examples/Cancelled'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/appointments/{appointment_id}/move:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: request_appointment_move
+      summary: Ask to move an appointment to another time
+      description: >-
+        The new time waits in `proposed_starts_at` and the status becomes `moved`. `starts_at` keeps the original time until staff confirm the move.
+      x-callers:
+        roles:
+          - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+                - proposed_starts_at
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                proposed_starts_at:
+                  $ref: ../common.yaml#/components/schemas/Time
+      responses:
+        '200':
+          description: The appointment, with the new time waiting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                moverequested:
+                  $ref: '#/components/examples/MoveRequested'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /appointments/{appointment_id}/confirm-move:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: confirm_appointment_move
+      summary: Confirm the move a patient asked for
+      description: >-
+        The proposed time becomes `starts_at`, `proposed_starts_at` is cleared and the status returns to `confirmed`.
+      x-callers:
+        roles:
+          - nurse
+          - doctor
+          - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The appointment at its new time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                moveconfirmed:
+                  $ref: '#/components/examples/MoveConfirmed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /appointments/{appointment_id}/decline:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: decline_appointment
+      summary: Turn down a request, with a reason
+      description: >-
+        Only a request that is not yet confirmed can be turned down. The reason is kept in `decline_reason` and the patient sees it.
+      x-callers:
+        roles:
+          - nurse
+          - doctor
+          - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+                - reason
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+      responses:
+        '200':
+          description: The appointment, now cancelled with the reason
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                declined:
+                  $ref: '#/components/examples/Declined'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /appointments/{appointment_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      operationId: complete_appointment
+      summary: Mark an arrived appointment as completed
+      x-callers:
+        roles:
+          - nurse
+          - doctor
+          - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The appointment, now completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+              examples:
+                completed:
+                  $ref: '#/components/examples/Completed'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
@@ -299,3 +574,73 @@ components:
         decline_reason: null
         created_at: '2026-12-26T10:00:00Z'
         changed_at: '2026-12-31T08:55:00Z'
+    Cancelled:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 3
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: cancelled
+        starts_at: '2026-12-30T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-27T08:00:00Z'
+    MoveRequested:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 3
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: moved
+        starts_at: '2026-12-30T09:00:00Z'
+        proposed_starts_at: '2026-12-31T09:00:00Z'
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-27T08:00:00Z'
+    MoveConfirmed:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 4
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: confirmed
+        starts_at: '2026-12-31T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-27T09:00:00Z'
+    Declined:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 2
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: cancelled
+        starts_at: '2026-12-30T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: null
+        decline_reason: Nobody is free at that time. Please ask for another day.
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T11:00:00Z'
+    Completed:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000201
+        version: 6
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        procedure_type: blood_test
+        status: completed
+        starts_at: '2026-12-31T09:00:00Z'
+        proposed_starts_at: null
+        how_to_prepare: Do not eat for eight hours before you come. Water is fine.
+        decline_reason: null
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-31T09:30:00Z'
