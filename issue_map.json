@@ -107,8 +107,7 @@
         "The review rules and the scope tools are read from main, not from the pull request",
         "Pull requests open ready for review, not as drafts",
         "A denial starts the fixer within two minutes",
-        "Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it",
-        "A pull request that changes a web page gets pictures of it on a phone and on a computer, made by CI with made-up people"
+        "Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it"
       ],
       "replaces": null,
       "status": "done",
@@ -936,6 +935,7 @@
       "depends_on": [
         "E1-3",
         "E2-1",
+        "E2-2",
         "E3-1",
         "E3-2",
         "E4-1",
@@ -957,6 +957,8 @@
       "what": "Check the token, the role and the hospital. This includes Keycloak's address in the settings, the hospital in the token, and an identity for each service. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.",
       "acceptance": [
         "$ cargo test -p access",
+        "$ cargo test -p platform",
+        "$ make keycloak-test",
         "An operation with no rule is refused",
         "A nurse at one hospital cannot open a record at another",
         "Emergency access without a reason is refused",

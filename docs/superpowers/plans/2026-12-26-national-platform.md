@@ -619,7 +619,6 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 - [ ] Pull requests open ready for review, not as drafts
 - [ ] A denial starts the fixer within two minutes
 - [ ] Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it
-- [ ] A pull request that changes a web page gets pictures of it on a phone and on a computer, made by CI with made-up people
 
 ### E0-3 Kithe: turn on the merge rules and try one issue
 
@@ -970,13 +969,15 @@ Keycloak settings kept as files. Staff and patients sign in with a passkey. On a
 
 Check the token, the role and the hospital. This includes Keycloak's address in the settings, the hospital in the token, and an identity for each service. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.
 
-- **Needs first:** E1-3, E2-1, E3-1, E3-2, E4-1, E5-1, E6-1, E7-1
+- **Needs first:** E1-3, E2-1, E2-2, E3-1, E3-2, E4-1, E5-1, E6-1, E7-1
 - **Labels:** read-closely, size:M
 - **Files:** `crates/access/**`, `crates/platform/**`, `infra/keycloak/**`
 
 **Done when**
 
 - [ ] `cargo test -p access`
+- [ ] `cargo test -p platform`
+- [ ] `make keycloak-test`
 - [ ] An operation with no rule is refused
 - [ ] A nurse at one hospital cannot open a record at another
 - [ ] Emergency access without a reason is refused
