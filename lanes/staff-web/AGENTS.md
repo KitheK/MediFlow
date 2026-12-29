@@ -17,7 +17,7 @@ The shared look, every staff page, and the web app that runs today.
 - `src/app` holds what every page shares: the routes, the sign-in state, the role rules and the connection to the server. `src/old` holds today's pages, menu and styles, and goes away in E8-19.
 - Each new page fills one folder, `src/staff/<page>` or `src/patient/<page>`, by replacing what its `index.tsx` exports. `app/pages.tsx` already gives it every address below `/staff/<page>` or `/patient/<page>`, so a page adds its own sub-pages without touching the routes. Until then it says that it isn't built.
 - A new page that shows patients opens only for the roles that can open Patients today. `patient/join` is the only new page that opens signed out. `clinic-code` has no menu, because it fills a screen at the front desk.
-- The patient pages ask only for a signed-in person, because no account has a patient role yet. E8-7 adds that rule.
+- Staff pages open only for staff roles and patient pages only for the `patient` role. `Audience` sends a person who opens the other kind to their own home (`homeFor`: `/patient/home` or `/staff/dashboard`), so a patient never sees a staff page.
 - `ui` has no single entry point, so a page loads only the folders it names.
 - A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
 - `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
@@ -42,10 +42,15 @@ The shared look, every staff page, and the web app that runs today.
 
 ## The web app that runs today
 
+- Sign-in is Keycloak through `oidc-client-ts` (authority `VITE_OIDC_AUTHORITY`, client `VITE_OIDC_CLIENT_ID`, defaulting to the realm `mediflow` on the page's own address and `mediflow-web`). The signed-in person lives in an `InMemoryWebStorage`, and `session.ts` holds the access token for `http.ts`, so a token is never in `localStorage` or `sessionStorage`. Only the library's short-lived sign-in state (a code verifier) uses `sessionStorage`. The price is that a reload signs in again, which Keycloak's own session makes instant. The role comes from `/session`, or `/my/session` when the first answer is 403, never from the token's own claims.
+- After Keycloak returns to `/auth/callback`, the page the person wanted comes back as the OIDC `state`. Only an address that starts with a single `/` is followed.
+- The Python server doesn't accept Keycloak tokens, so the old pages in `src/old` can't load data until the gateway is in front of them. `login` still accepts the old form's two fields only because the old `Login` page, which goes in E8-19, calls it.
+- **The menu** is `app/menu.ts`, drawn by `app/StaffFrame.tsx`. It has the groups Care, Hospital and Insight from the approved mock-up, and a page only appears if `allowed` lets the role open it. Care decisions is left out of the list until E8-16 works, so add it there then. Settings and Sign out sit at the bottom beside the person's name. There is one `nav`, and on a phone the menu button (`aria-expanded`) shows or hides it with `data-open`, because a second copy would double every link for screen readers. It closes on Escape and when a page is chosen. The current page has `aria-current` and a teal background, so it is not marked by colour alone. Staff pages use `src/old` styles only through `NotBuilt`.
+- **Old addresses** (`/dashboard`, `/patients`, `/doctors`, `/resources` and the rest) are listed in `oldAddresses` and redirect to the new pages. Any other unknown address goes to `homeFor(role)`. The old pages in `src/old` are no longer routed and go in E8-19.
 - `app/permissions.ts` only hides what a role can't open. The server enforces the same rules in `permissions.py`, and `fakeServer.ts` copies them for the tests.
 - An empty `REACT_APP_API_URL` means the same address as the page, and `make web-start` forwards `/api` to the server. Set it when they are hosted apart. The name is from the old build tool and stays, so nobody's setup breaks. Newer settings start with `VITE_`.
-- Signing out clears the loaded data, because the next person may not be allowed to see it.
-- An expired session signs the person out through `AuthContext`, which also shows sign-in errors.
+- Signing out clears the loaded data and the token, then ends the Keycloak session, because the next person may not be allowed to see it.
+- An expired session (a 401) signs the person out through `AuthContext`.
 - Pages with no server side yet show `SampleDataNotice`.
 - The utility classes come last in `index.css`, so that they win over the styles above them.
 - `setupTests.ts` adds what the test browser lacks: the charts measure their own size, and the pop-up messages ask about reduced motion.

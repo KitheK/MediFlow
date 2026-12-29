@@ -2,32 +2,38 @@
 
 ## What it does
 
-Hospital staff sign in and work with patients, beds, staff, equipment and reports in a browser. What someone
-sees depends on their role.
+Hospital staff sign in in a browser and see a menu of the pages their role can open. Every page is a placeholder
+for now, so staff can find their way around but no records are shown yet.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
-| Dashboard, Analytics | Figures and charts from the server | All staff. Money only for managers, analysts and admins |
-| Patients | The patient list | Nurses, doctors and admins |
-| Resources | Departments, beds, staff and equipment | All staff |
-| Appointments, Doctors | Sample data, marked as such. The server has nothing for them yet | All staff |
+| Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
+| Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
+
+The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
+reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
 
 ## How it works
 
 It is a React app in TypeScript, built with Vite. In development, Vite serves the page on port 3000 and passes
 every request under `/api` to the Python server on port 8000. So the browser talks to one address only.
 
-- **Signing in:** the server returns a token, and the app sends it with each request. When it expires, the app
-  signs the person out and clears the data it had loaded.
-- **Roles:** the app hides what a role can't open, but that is only for convenience. The server checks every
-  request itself.
+- **Signing in:** the sign-in page says that every patient is made up, and its button goes to Keycloak, which asks for
+  a passkey. On a computer the browser may show a QR code, and the page tells the person to scan it only if they have
+  just seen it on their own screen. Keycloak returns to `/auth/callback` and the person lands on the page they first
+  asked for. The token is kept in the page's memory only and never in browser storage, so a reload signs in again,
+  which Keycloak makes quick. When the token expires, the app signs the person out and clears the data it had loaded.
+  Keycloak isn't set up in this repository yet, so signing in works only where it is.
+- **Roles:** the app asks the server who is signed in. A patient who opens a staff address is sent to their own home
+  page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
+  The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
-  others. No menu links to them. They hold no records, so for now any signed-in person can open the patient ones.
+  others. The menu links to the staff ones listed under The menu, except Care decisions. They hold no records.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
-  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
-  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so
+  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
+  pages, which no address reaches now, don't. The lettering files come from the installed package, so
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
@@ -63,7 +69,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
 | [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
-| [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
+| [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
 | [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
@@ -73,15 +79,21 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
 [#118](https://github.com/KitheK/MediFlow/pull/118) added the places for the new pages. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
 
+## The menu
+
+Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hospital (Staff, Beds and equipment; the approved mock-up also lists Departments, Beds and Equipment as separate pages, which don't exist yet) and Insight (Analytics). Settings and Sign out sit at the bottom, beside the person's name and role. A role sees only the pages it can open, so a manager has no Patients or Appointments. Care decisions is not in the menu until that page works.
+
+The page you are on is highlighted and announced as the current page. On a phone the menu hides behind a button at the top. It closes when you pick a page or press Escape.
+
+The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
+
 ## Try it
 
-1. Run `make server-admin` once to create your account.
-2. Run `make server-start`, and `make web-start` in a second terminal.
-3. Open <http://localhost:3000> and sign in.
+1. Run `make web-start`.
+2. Open <http://localhost:3000>. Signing in needs a Keycloak, set with `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`.
 
 `make web-test` runs the tests and checks that the app builds.
 
 ## Not built yet
 
 - What goes in the 21 new pages, and the phone app.
-- The edit button on the Patients page does nothing.
