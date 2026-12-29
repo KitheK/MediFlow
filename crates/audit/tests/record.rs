@@ -8,11 +8,13 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
 
+const HOSPITAL: Uuid = Uuid::from_u128(1);
+
 fn doctor() -> Actor {
     Actor {
         person: Uuid::now_v7(),
         role: Role::Doctor,
-        hospital: None,
+        hospital: Some(HOSPITAL),
         emergency_reason: None,
     }
 }
@@ -207,6 +209,8 @@ async fn only_nurses_doctors_and_admins_may_list(db: PgPool) {
         let mut actor = doctor();
         actor.role = role;
         let uri = format!("/history/records/{}", Uuid::now_v7());
+        let page = audit::page(&db, &actor, Uuid::now_v7(), None, None).await;
+        assert!(matches!(page, Err(audit::Refusal::Denied)), "{role:?}");
         let (status, _) = ask(db.clone(), Some(actor), uri).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{role:?}");
     }
@@ -283,5 +287,35 @@ async fn a_secret_in_the_reason_is_refused(db: PgPool) {
 async fn a_bad_cursor_is_refused(db: PgPool) {
     let refused = audit::page(&db, &doctor(), Uuid::now_v7(), Some("x"), None).await;
     assert!(matches!(refused, Err(audit::Refusal::Unreadable)));
+    assert_eq!(count(&db).await, 0);
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn staff_never_see_entries_of_another_hospital(db: PgPool) {
+    let subject = Uuid::now_v7();
+    let mut tx = db.begin().await.unwrap();
+    record(&mut tx, entry(&doctor(), Action::Changed, subject, &["a"]))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let mut elsewhere = doctor();
+    elsewhere.hospital = Some(Uuid::from_u128(2));
+    let page = audit::page(&db, &elsewhere, subject, None, None)
+        .await
+        .unwrap();
+    assert!(page.items.is_empty());
+    let own = audit::page(&db, &doctor(), subject, None, None)
+        .await
+        .unwrap();
+    assert_eq!(own.items.len(), 1);
+    assert_eq!(own.items[0].fields[0], "a");
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn staff_without_a_hospital_are_refused(db: PgPool) {
+    let mut actor = doctor();
+    actor.hospital = None;
+    let page = audit::page(&db, &actor, Uuid::now_v7(), None, None).await;
+    assert!(matches!(page, Err(audit::Refusal::Denied)));
     assert_eq!(count(&db).await, 0);
 }
