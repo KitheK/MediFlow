@@ -90,3 +90,13 @@ The Rust version must match these rules.
 - Ids, times, tokens, last-sign-in days and trend dates are masked, because they change on every run. Everything else is compared.
 - Every operation needs a success and a refusal. `/` and `/health` answer everybody, so all they can refuse is a wrong method, and that 405 is their recorded refusal.
 - Cases are read from the Rust side too, so a role is named in the case and a runner seeds `<role>-user` with the fixed password before the steps.
+
+## Pictures of web pages
+
+- `tools/screenshots.py` chooses the pages from the changed files, so the same change always gives the same pages. A shared part (`packages/ui`, `packages/tokens`, `app`, `old`) shows every built page. Tests alone show none.
+- `tools/take_screenshots.mjs` serves the real build and answers it with the first good example of each contract operation. It pretends to be Keycloak too, so the real sign-in code runs. An address without an example gets a 404 and is listed in the log. The pretend token has no real signature and no nonce, and that is enough. The app uses the code flow, where `oidc-client-ts` 3.5.0 decodes the ID token without checking its signature and never fetches `/certs`. It sends and compares a nonce only when the app passes one to `signinRedirect`, and `AuthContext.tsx` passes only `state`. If that changes, the pretend Keycloak has to return the nonce. The clock stands at 28 December 2026, 09:00 UTC, because the examples are dated around then.
+- Staff pages are opened as an admin, who may open all of them, and patient pages as a patient.
+- The job that opens the pages runs the pull request's code, so it can only read. A second workflow, from `main`, posts the pictures. It runs none of that code and accepts only real PNG files with plain names.
+- Pictures are kept under `refs/screenshots/<pull request>/<commit>`, not on a branch. A normal clone or fetch doesn't download them, and they stay after a merge.
+- `ci` needs the pictures, so a web change can't merge if a page doesn't open.
+- A change to the camera, the API client or another shared part photographs every built page. That is the camera's own test: its pull request passes only if every staff and patient page opens after signing in, in CI. The first such run opened all 15 pages on both sizes.
