@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to anyone not signed in and 403 to everyone else until the access rules are connected. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -18,7 +18,19 @@ The code is split into crates, which are Rust's packages.
 | `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
-| `matching` | Finding records of the same person | Empty |
+| `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
+
+**How matching decides.** `matching` compares two records (given name, family name, birth date, address), after removing case, accents and
+extra spaces, and tries the two names in both orders. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`.
+- Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
+- If the given and family names were entered the wrong way round, both must be exactly the same once swapped back.
+- Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
+  does a real person whose given name was mistyped once, because the two look the same.
+- Two newborns with one family name and no given name yet also go to a person.
+- A birth date with one field wrong never joins. It goes to a person only when the names and address agree closely. A day and
+  month swapped can still join.
+- A new address costs little, because people move.
+- Two different people whose names, birth date and address are all the same would be joined. Nothing in those four fields can tell them apart.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
@@ -28,7 +40,7 @@ The code is split into crates, which are Rust's packages.
 | --- | --- | --- |
 | `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
-| `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
+| `worker` | Sends each event to every module and the national service | Can do so in a loop, in order, but only when `DELIVER_EVENTS=1`. By default it starts, and warns that events are saved but not sent |
 | `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
 | `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
@@ -44,9 +56,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
-far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, answers 404, "not found".
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` is built. The others are empty so
+far: their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
+every event. Any other address in `core`, except `/health/live` and the history of a record, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -65,8 +77,18 @@ every event. Any other address in `core`, except `/health/live`, answers 404, "n
 | `reports` | Reports, kept away from the live tables | E7-6 |
 | `exchange` | Sharing records with other systems in the FHIR format | E7-7 |
 
-Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
-fails, so no module can save a change without it.
+Every change must be written to the history in the same transaction, and so must every view of a record. `audit`
+keeps that history in its own table. A module calls `audit::record` inside the transaction that makes the change, so
+if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
+(viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
+holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+In a typed reason, any word that mixes letters and digits, or has six or more digits, is saved as `[removed]`. An emergency reason
+is never refused, so it can't hold up care: if it mentions a password, passcode, secret or token, the whole text is saved as
+`[removed]`. A password made only of letters, with nothing to say it is one, can't be recognised.
+The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
+record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
+refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
+another hospital's staff opened the record, for example with a Care Pass, that isn't in the list yet.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
@@ -86,6 +108,8 @@ didn't answer.
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
 | `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+| `DELIVER_EVENTS` | Worker only. Set to `1` to send events. Without it, the worker sends nothing |
+| `NATIONAL_URL` | Worker only, optional. Address of the national service. Without it, events go to the modules only |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
@@ -113,7 +137,12 @@ sequenceDiagram
 ```
 
 The rule is that an event carries IDs, never a name or a medical detail. Each keeps its position and its
-transaction number, so the worker, once it sends them, can't skip one that finished late.
+transaction number, so the worker can't skip one that finished late.
+
+**The worker** can send events in order. It stays off unless `DELIVER_EVENTS` is `1`, because every module's `on_event` still refuses, so the first event would stop the queue for good. Once on, it calls every module's `on_event`, and `POST /internal/events` of the national
+service when `NATIONAL_URL` is set, with the event and the worker's `region` as the contract's envelope. It notes each target that took an event and only then moves on, so stopping it at
+any moment loses no event and repeats none, except that a call that finished just before a crash is made once more, which
+the receivers must accept. A target that fails holds back every later event until it works.
 
 ## Where the code is
 
@@ -156,9 +185,11 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
-- What the modules do. The issue that builds each one is in the table above.
+- Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
+- What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
-- What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
+- What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
+- The worker chaining the history, checking it and sealing each day (the rest of E7-3).
 - Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.

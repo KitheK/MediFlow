@@ -537,7 +537,7 @@ These numbers are my proposals, so change any you disagree with. The issue besid
 | Data lost if a database dies | 5 minutes at most | E1-9 |
 | Time to restore it | Under 30 minutes | E1-9 |
 | One region goes down | The other keeps working | E11-5 |
-| Matching the same person | Wrong matches under 1 in 10,000, missed matches under 2% | E7-4 |
+| Matching the same person | Wrong matches under 1 in 10,000, missed matches under 2%. Possible twins go to a person | E7-4 |
 | Every role on every operation | No unexpected access | E2-6 |
 | Redis stops | Reports slow down, with no errors and no wrong answers | E11-5 |
 
@@ -1018,6 +1018,7 @@ Staff print a card. The patient scans it, enters their date of birth and sets up
 - [ ] Only a scrambled copy of the code is stored
 - [ ] A wrong code and a wrong date of birth give the same message
 - [ ] Signing in with a new card ends the old passkeys, sessions and passes
+- [ ] `save_passkey` refuses a used or late token, another challenge, another address or site, and a passkey made without the screen lock, and a saved one signs in through Keycloak
 
 ### E2-6 Try every address as every role
 
@@ -1428,7 +1429,8 @@ Compare names, birth dates and addresses with typing mistakes and moves. Pure co
 **Done when**
 
 - [ ] `cargo test -p matching`
-- [ ] On an answer key this issue makes in crates/matching/tests, wrong matches are under 1 in 10,000 and missed matches under 2%
+- [ ] On an answer key this issue makes in crates/matching/tests, wrong matches are under 1 in 10,000, missed matches (scored NoMatch) under 2%, and under 20% of same-person pairs are left to a person
+- [ ] Two people with one birth date and family name but different given names always go to a person (decided by Kithe, 2026-12-29)
 - [ ] A million candidate pairs are scored in under 2 seconds on the build machine
 
 ### E7-5 Run the national patient index
