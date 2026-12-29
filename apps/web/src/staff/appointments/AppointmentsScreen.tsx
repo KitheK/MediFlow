@@ -35,7 +35,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
     }
     if (!lists[0] || !lists[1]) {
       setFailed(true);
-      return;
+      return undefined;
     }
     setFailed(false);
     setWaiting(lists[0]);
@@ -52,6 +52,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       }),
     );
     setPeople(Object.fromEntries(entries.filter((entry): entry is readonly [string, Person] => entry[1] !== undefined)));
+    return lists[0];
   }, [client, hospitalId]);
 
   useEffect(() => {
@@ -73,6 +74,14 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
     setError('');
   };
 
+  const refreshAnswering = (fresh: Appointment[] | undefined) => {
+    if (!fresh) return;
+    setAnswering((current) => {
+      const latest = current && fresh.find((a) => a.id === current.appointment.id);
+      return current && latest ? { ...current, appointment: latest } : current;
+    });
+  };
+
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!answering) return;
@@ -89,7 +98,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       notify.success('Appointment confirmed.');
       close();
     } else setError(failure(refusal, 'The appointment could not be confirmed.'));
-    await load();
+    refreshAnswering(await load());
   };
 
   const askToDecline = (event: React.FormEvent) => {
@@ -114,7 +123,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       notify.success('Request turned down.');
       close();
     } else setError(failure(refusal, 'The request could not be turned down.'));
-    await load();
+    refreshAnswering(await load());
   };
 
   const advance = async (appointment: Appointment) => {

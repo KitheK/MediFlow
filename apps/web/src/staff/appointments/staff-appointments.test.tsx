@@ -108,6 +108,22 @@ test('a refusal is shown on the form', async () => {
   expect(await screen.findByText('Somebody else changed this.')).toBeInTheDocument();
 });
 
+test('after a refusal the next send uses the newest version', async () => {
+  let version = 1;
+  serve([
+    record('confirm', { code: 'outdated_version', message: 'Somebody else changed this.' }, 409),
+    http.get(`${base}/hospitals/:h/waiting-list`, () => HttpResponse.json({ items: [appointment('a1', 'requested', { version: version++ })], next: null })),
+  ]);
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm Ada Example' }));
+  await userEvent.type(screen.getByLabelText('How to prepare'), 'Water only.');
+  await userEvent.click(screen.getByRole('button', { name: 'Send confirmation' }));
+  await screen.findByText('Somebody else changed this.');
+  await userEvent.click(screen.getByRole('button', { name: 'Send confirmation' }));
+  await screen.findByText('Somebody else changed this.');
+  expect(sent.map((s) => (s.body as { version: number }).version)).toEqual([1, 2]);
+});
+
 test('later steps send the version', async () => {
   serve([record('arrived', appointment('a2', 'arrived')), record('confirm-move', appointment('a3', 'confirmed')), record('complete', appointment('a4', 'completed'))]);
   show();
