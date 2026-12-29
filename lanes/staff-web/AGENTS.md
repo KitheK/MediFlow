@@ -61,3 +61,28 @@ The shared look, every staff page, and the web app that runs today.
 - `api-client/scripts/generate.mjs` writes `src/generated` from `contracts/openapi`: one types file for each contract, a merged `paths` type and the JSON examples that `fakeHandlers` serves. The folder is ignored by git. `test` and `typecheck` generate first, so they work before any install runs `prepare`.
 - `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
 - The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
+
+## Scan page
+
+- `staff/scan` calls `POST /scans` and `POST /scans/{scan_id}/confirm` through `createApiClient`, as Admissions does, never with `/api` paths. A confirm result counts only while its scan is still the current one, so a cancel or expiry during confirm can't open the view. Cancel is disabled while a confirm is sent, and the camera stops after its first decode. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
+- The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
+- The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
+- `app/pages.tsx` opens the page with `canOpenPatients` (nurses, doctors, admins). The contract lets only nurses and doctors scan, so the server refuses an admin.
+
+## Admissions page
+
+- The page takes its hospital from `hospital_id` in `/session` and says so when there is none. It calls the contract through `createApiClient`, with the token added in a request middleware, because the old axios instance has no typed calls.
+- Only beds with status `available` are options, so a taken bed can't be chosen. The server still refuses a bed taken a moment earlier with 409, and the page shows its message and loads the beds again.
+- Discharging always goes through `ConfirmDialog`, which names the bed and the length of stay in whole days, counted from `admitted_at`. The reason is chosen on the page before it, because the dialog holds only text.
+- There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
+
+- **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.
+
+## Staff and departments page
+
+- `staff/people` reads every page of departments and staff through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. It uses the list without salaries, because nothing on the page shows pay.
+- `canEditPeople` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
+- The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
+- The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
