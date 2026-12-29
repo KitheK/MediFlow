@@ -23,3 +23,13 @@ export const birthDay = (iso: string) =>
 
 export const refusal = (error: unknown) =>
   (error as { message?: string } | undefined)?.message ?? 'That could not be saved. Please try again.';
+
+export interface MyContact {
+  id: string;
+  version: number;
+  name: string;
+  relationship: string;
+  phone: string | null;
+  email: string | null;
+  emergency: boolean;
+}

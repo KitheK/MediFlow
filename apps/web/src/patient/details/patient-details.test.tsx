@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { HttpResponse, http } from 'msw';
@@ -22,6 +22,7 @@ function serve(history: () => Record<string, unknown> = () => ({ items: [], next
   server.use(
     http.get(`${base}/my/patient`, () => HttpResponse.json(mine())),
     http.get(`${base}/my/history`, () => HttpResponse.json(history())),
+    http.get(`${base}/my/contacts`, () => HttpResponse.json({ items: [], next: null })),
   );
 }
 
@@ -104,4 +105,50 @@ test('a lost connection while saving shows a message and frees the button', asyn
   expect(await screen.findByRole('alert')).toHaveTextContent("MediFlow couldn't be reached");
   expect(screen.getByRole('button', { name: 'Save my details' })).toBeEnabled();
   expect(historyCalls).toBe(2);
+});
+
+const contact = (over = {}) => ({
+  id: 'c1', version: 1, name: 'Kofi Testwell', relationship: 'spouse', phone: '+000 555 0102', email: null, emergency: false, ...over,
+});
+
+test('a contact change saves at once with only the changed field and the version, then the history reloads', async () => {
+  let body: unknown;
+  let historyCalls = 0;
+  serve(() => { historyCalls += 1; return { items: [], next: null }; });
+  server.use(
+    http.get(`${base}/my/contacts`, () => HttpResponse.json({ items: [contact()], next: null })),
+    http.patch(`${base}/my/contacts/c1`, async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json(contact({ version: 2, emergency: true }));
+    }),
+  );
+  show();
+  expect(await screen.findByText('Kofi Testwell (spouse)')).toBeInTheDocument();
+  const before = historyCalls;
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Emergency contact' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save Kofi Testwell' }));
+  expect(await screen.findByText('Saved Kofi Testwell.')).toBeInTheDocument();
+  expect(body).toEqual({ version: 1, emergency: true });
+  await waitFor(() => expect(historyCalls).toBeGreaterThan(before));
+});
+
+test('a refused contact save shows the server message and keeps what was typed', async () => {
+  serve();
+  server.use(
+    http.get(`${base}/my/contacts`, () => HttpResponse.json({ items: [contact()], next: null })),
+    http.patch(`${base}/my/contacts/c1`, () => HttpResponse.json({ code: 'outdated_version', message: 'Somebody else changed this. Open it again, then make your change.' }, { status: 409 })),
+  );
+  show();
+  const email = await screen.findByRole('textbox', { name: 'Email for Kofi Testwell' });
+  await userEvent.type(email, 'kofi@example.test');
+  await userEvent.click(screen.getByRole('button', { name: 'Save Kofi Testwell' }));
+  expect(await screen.findByText(/Somebody else changed this/)).toBeInTheDocument();
+  expect(email).toHaveValue('kofi@example.test');
+});
+
+test('a patient with no contacts sees a line saying so', async () => {
+  serve();
+  server.use(http.get(`${base}/my/contacts`, () => HttpResponse.json({ items: [], next: null })));
+  show();
+  expect(await screen.findByText('No contacts are on file.')).toBeInTheDocument();
 });
