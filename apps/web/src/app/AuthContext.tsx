@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { isAxiosError } from 'axios';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { authApi, setSessionExpiredHandler } from './http';
-import toast from 'react-hot-toast';
+import type { SignInManager } from './oidc';
+import { isSafeAddress } from './permissions';
+import { sessionApi, setSessionExpiredHandler } from './http';
+import { setAccessToken } from './session';
 
 interface User {
   id: string;
@@ -11,16 +12,13 @@ interface User {
   first_name: string;
   last_name: string;
   role: string;
-  department_id?: string;
-  is_active: boolean;
 }
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => void;
-  isLoading: boolean;
+  login: (returnTo?: string, ...oldFormFields: string[]) => Promise<void>;
+  completeSignIn: () => Promise<string | null>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,78 +32,53 @@ export const useAuth = () => {
 };
 
 interface AuthProviderProps {
+  manager: SignInManager;
   children: ReactNode;
 }
 
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+export const AuthProvider: React.FC<AuthProviderProps> = ({ manager, children }) => {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
-  const [isLoading, setIsLoading] = useState(true);
+  const pending = useRef<Promise<string | null> | null>(null);
 
-  useEffect(() => {
-    setSessionExpiredHandler(() => {
-      localStorage.removeItem('token');
-      queryClient.clear();
-      setToken(null);
-      setUser(null);
-    });
+  const forget = useCallback(() => {
+    setAccessToken(null);
+    queryClient.clear();
+    setUser(null);
   }, [queryClient]);
 
   useEffect(() => {
-    const initAuth = async () => {
-      const storedToken = localStorage.getItem('token');
-      if (storedToken) {
-        try {
-          const userData = await authApi.getCurrentUser(storedToken);
-          setUser(userData);
-          setToken(storedToken);
-        } catch {
-          localStorage.removeItem('token');
-          setToken(null);
-        }
-      }
-      setIsLoading(false);
-    };
+    setSessionExpiredHandler(forget);
+  }, [forget]);
 
-    initAuth();
-  }, []);
+  const login = (returnTo?: string) => manager.signinRedirect({ state: returnTo });
 
-  const login = async (username: string, password: string) => {
-    try {
-      const response = await authApi.login(username, password);
-      const { access_token } = response;
-      
-      localStorage.setItem('token', access_token);
-      setToken(access_token);
-      
-      const userData = await authApi.getCurrentUser(access_token);
-      setUser(userData);
-      
-      toast.success('Login successful!');
-    } catch (error) {
-      const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
-      toast.error(detail || 'Sign-in failed. Check that the MediFlow server is running.');
-      throw error;
-    }
+  const completeSignIn = useCallback(() => {
+    pending.current ??= (async () => {
+      const result = await manager.signinRedirectCallback();
+      setAccessToken(result.access_token);
+      const session = await sessionApi.current();
+      const profile = result.profile as Record<string, unknown>;
+      setUser({
+        id: session.person_id,
+        role: session.role,
+        username: text(profile.preferred_username),
+        email: text(profile.email),
+        first_name: text(profile.given_name),
+        last_name: text(profile.family_name),
+      });
+      return isSafeAddress(result.state) ? result.state : null;
+    })();
+    return pending.current;
+  }, [manager]);
+
+  const logout = async () => {
+    forget();
+    await manager.removeUser();
+    await manager.signoutRedirect();
   };
 
-  const logout = () => {
-    localStorage.removeItem('token');
-    queryClient.clear();
-    setToken(null);
-    setUser(null);
-    toast.success('Logged out successfully');
-  };
-
-  const value = {
-    user,
-    token,
-    login,
-    logout,
-    isLoading,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, completeSignIn, logout }}>{children}</AuthContext.Provider>;
 };
-
