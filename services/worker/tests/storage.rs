@@ -1,10 +1,11 @@
 use aws_sdk_s3::Client;
+use chrono::NaiveDate;
 use sqlx::PgPool;
 use testcontainers::{GenericImage, ImageExt, core::ContainerPort, runners::AsyncRunner};
 use worker::seal::{Store, key};
 
 #[sqlx::test(migrations = false)]
-async fn a_sealed_day_cannot_be_rewritten_or_deleted(db: PgPool) {
+async fn a_sealed_day_cannot_be_rewritten_deleted_or_hidden(db: PgPool) {
     audit::MIGRATOR.run(&db).await.unwrap();
     worker::MIGRATOR.run(&db).await.unwrap();
     sqlx::query(
@@ -57,34 +58,68 @@ async fn a_sealed_day_cannot_be_rewritten_or_deleted(db: PgPool) {
         client,
         bucket: "seals".into(),
     };
-    let day = chrono::Utc::now().date_naive() - chrono::Days::new(3);
+    let today = chrono::Utc::now().date_naive();
+    let [first, second, yesterday] = [3, 2, 1].map(|days| today - chrono::Days::new(days));
+    assert!(problem(&db, &store).await.contains("no day is sealed"));
     let mut sealed = false;
     for _ in 0..100 {
-        sealed = worker::seal::seal_day(&db, &store, day).await.unwrap();
+        sealed = worker::seal::seal_day(&db, &store, first).await.unwrap();
         if sealed {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     assert!(sealed);
-    assert!(!worker::seal::seal_day(&db, &store, day).await.unwrap());
-    let head = store
-        .client
-        .head_object()
-        .bucket("seals")
-        .key(key(day))
-        .send()
+    assert!(
+        !worker::seal::seal_day(&db, &store, first)
+            .await
+            .unwrap()
+    );
+    let missing = format!("{second} has no seal");
+    assert!(problem(&db, &store).await.contains(&missing));
+
+    let original = read(&store, first, None).await;
+    let unlocked = write(&store, second, original.1.clone()).await;
+    assert!(problem(&db, &store).await.contains("is not locked"));
+    remove(&store, second, Some(unlocked)).await.unwrap();
+
+    worker::seal::seal_missing(&db, &store, yesterday)
         .await
         .unwrap();
-    let version = head.version_id().unwrap().to_owned();
-    let deleted = store
-        .client
-        .delete_object()
-        .bucket("seals")
-        .key(key(day))
-        .version_id(version)
-        .send()
-        .await;
-    assert!(deleted.is_err(), "a sealed day was deleted");
-    assert_eq!(worker::seal::check_seals(&db, &store).await.unwrap(), 1);
+    assert_eq!(worker::seal::check_seals(&db, &store).await.unwrap(), 3);
+
+    let locked = Some(original.0.clone());
+    assert!(remove(&store, first, locked.clone()).await.is_err());
+    write(&store, first, b"{}".to_vec()).await;
+    assert!(problem(&db, &store).await.contains("was written over"));
+    remove(&store, second, None).await.unwrap();
+    assert!(problem(&db, &store).await.contains("was deleted"));
+    assert_eq!(read(&store, first, locked).await, original);
+}
+
+async fn problem(db: &PgPool, store: &Store) -> String {
+    let outcome = worker::seal::check_seals(db, store).await;
+    outcome.unwrap_err().to_string()
+}
+
+async fn read(store: &Store, day: NaiveDate, version: Option<String>) -> (String, Vec<u8>) {
+    let request = store.client.get_object().bucket("seals").key(key(day));
+    let found = request.set_version_id(version).send().await.unwrap();
+    let id = found.version_id().unwrap().to_owned();
+    let body = found.body.collect().await.unwrap().into_bytes();
+    (id, body.to_vec())
+}
+
+async fn write(store: &Store, day: NaiveDate, body: Vec<u8>) -> String {
+    let request = store.client.put_object().bucket("seals").key(key(day));
+    let written = request.body(body.into()).send().await.unwrap();
+    written.version_id().unwrap().to_owned()
+}
+
+async fn remove(store: &Store, day: NaiveDate, version: Option<String>) -> Result<(), String> {
+    let request = store.client.delete_object().bucket("seals").key(key(day));
+    let outcome = request.set_version_id(version).send().await;
+    outcome
+        .map(|_| ())
+        .map_err(|error| format!("{error:?}"))
 }
