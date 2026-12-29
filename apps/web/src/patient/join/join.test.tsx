@@ -1,10 +1,16 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { createApiClient } from 'api-client';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
 import { MemoryRouter } from 'react-router-dom';
 import { axe } from 'vitest-axe';
-import api from '../../app/http';
-import JoinPage from './index';
+import { JoinScreen } from './JoinScreen';
+
+const base = 'http://fake.test';
+const server = setupServer();
+beforeAll(() => server.listen());
+afterAll(() => server.close());
 
 const REFUSED = "That code and date of birth don't match. Check the card, or ask the ward or reception for a new one.";
 const seen: { url?: string; body?: string; address?: string }[] = [];
@@ -38,20 +44,28 @@ beforeEach(() => {
       ? { status: 200, data: START }
       : { status: 403, data: { code: 'code_refused' } };
   save = () => ({ status: 204 });
-  api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-    seen.push({ url: config.url, body: config.data, address: window.location.href });
-    const result = config.url === '/api/passkeys' ? save() : answer(JSON.parse(config.data));
-    if (result === 'offline') throw new AxiosError('offline', undefined, config);
-    const { status, data } = result;
-    const response = { status, data, statusText: '', headers: new AxiosHeaders(), config };
-    if (status < 400) return response;
-    throw new AxiosError('failed', undefined, config, null, response);
+  const reply = (result: Answer | 'offline') => {
+    if (result === 'offline') return HttpResponse.error();
+    if (result.status === 204) return new HttpResponse(null, { status: 204 });
+    return HttpResponse.json(result.data ?? {}, { status: result.status });
   };
+  const note = async (request: Request) => {
+    const body = await request.text();
+    seen.push({ url: request.url.replace(base, ''), body, address: window.location.href });
+    return JSON.parse(body);
+  };
+  server.resetHandlers(
+    http.post(`${base}/sign-in-code/redeem`, async ({ request }) => reply(answer(await note(request)))),
+    http.post(`${base}/passkeys`, async ({ request }) => {
+      await note(request);
+      return reply(save());
+    }),
+  );
 });
 
 function open(hash = '') {
   window.history.pushState({}, '', `/patient/join${hash}`);
-  return render(<MemoryRouter><JoinPage /></MemoryRouter>);
+  return render(<MemoryRouter><JoinScreen client={createApiClient(base)} /></MemoryRouter>);
 }
 
 async function fill(code: string | null, day: string, month: string, year: string) {
@@ -75,7 +89,7 @@ test('the code and the birth date are sent in the body, never in the address', a
   await fill(null, '9', '3', '1980');
 
   expect(await screen.findByRole('heading', { name: 'Your sign-in is ready' })).toBeInTheDocument();
-  expect(seen[0].url).toBe('/api/sign-in-code/redeem');
+  expect(seen[0].url).toBe('/sign-in-code/redeem');
   expect(JSON.parse(seen[0].body!)).toEqual({ code: 'K7M2Q9XA', birth_date: '1980-03-09' });
   expect(seen[0].address).not.toContain('K7M2Q9XA');
   expect(seen[0].address).not.toContain('1980');
@@ -132,7 +146,7 @@ test('the passkey answers the challenge from the server and is sent to be saved'
   expect(publicKey.rp.id).toBe('clinic.example');
   expect(publicKey.pubKeyCredParams).toEqual([{ type: 'public-key', alg: -7 }]);
   expect(publicKey.authenticatorSelection).toEqual({ residentKey: 'required', userVerification: 'required' });
-  expect(seen[1].url).toBe('/api/passkeys');
+  expect(seen[1].url).toBe('/passkeys');
   expect(JSON.parse(seen[1].body!)).toEqual({
     passkey_token: 'opaque',
     client_data: '-_8B',
@@ -176,7 +190,7 @@ test('a passkey that could not be made says so and lets the person try again', a
   expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't make your passkey/i);
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { name: 'Your sign-in is ready' })).toBeInTheDocument();
-  expect(seen.map((request) => request.url)).toEqual(['/api/sign-in-code/redeem', '/api/passkeys']);
+  expect(seen.map((request) => request.url)).toEqual(['/sign-in-code/redeem', '/passkeys']);
 });
 
 test('the page has no accessibility violations', async () => {
