@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HttpResponse, http } from 'msw';
@@ -114,4 +116,16 @@ test('every page is read, even past twenty', async () => {
 
 test('a visit the patient asked to move says a move is waiting', () => {
   expect(statusNote('moved')).toBe('You asked to move this visit. Waiting for the hospital to confirm.');
+});
+
+test('visits are ordered by their real time, including fractional seconds', () => {
+  const list = [visit('b', 'confirmed', '2999-01-01T10:00:00.5Z'), visit('a', 'confirmed', '2999-01-01T10:00:00Z')] as never;
+  expect(nextAppointment(list, new Date())?.id).toBe('a');
+});
+
+test('the action controls can shrink and wrap so they never outgrow a 320 pixel screen', () => {
+  const css = readFileSync(join(__dirname, 'home.css'), 'utf8');
+  const action = css.match(/\.mf-home-action \{[^}]*\}/)?.[0] ?? '';
+  expect(action).toContain('max-width: 100%');
+  expect(action).toContain('overflow-wrap: anywhere');
 });

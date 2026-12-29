@@ -18,7 +18,7 @@ export const nextAppointment = <T extends HomeAppointment>(appointments: T[], no
   appointments
     .filter((appointment) => appointment.status !== 'cancelled' && appointment.status !== 'completed')
     .filter((appointment) => new Date(appointment.starts_at).getTime() >= now.getTime())
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0];
 
 const procedureNames: Record<string, string> = {
   day_surgery: 'Day surgery',

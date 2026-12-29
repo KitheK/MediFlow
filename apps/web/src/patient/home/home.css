@@ -75,6 +75,8 @@
   text-align: center;
   text-decoration: none;
   align-self: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .mf-home-marigold {
