@@ -34,7 +34,7 @@ sequenceDiagram
 
 - **One realm, `mediflow`,** with the seven roles from the contract.
 - **What a sign-in token says.** Keycloak signs who the person is, their role and their hospital, and that the token is for
-  MediFlow. The hospital is a field on the person's account that only an administrator can change. `core`, `pass` and `mpi` check it, as [the Rust base](rust-base.md) explains. The `worker` answers only health checks so far, so it checks none.
+  MediFlow. The hospital is a field on the person's account that only an administrator can change. `core`, `pass` and `mpi` read and check it, as [the Rust base](rust-base.md) explains. The `worker` has no address that asks who is calling, so it doesn't.
 - **Services have their own sign-in.** `core`, `pass`, `mpi` and `worker` each have a client that nobody can sign in through as a
   person. Keycloak makes their secrets when it first starts, so none is in the code.
 - **Passkey-only sign-in.** The normal login page has only "Sign in with Passkey". It needs the fingerprint, face or screen lock.
