@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { createApiClient } from 'api-client';
+import { Button, SelectField, TextField } from 'ui/forms';
+import { ConfirmDialog } from 'ui/overlays';
+import { Icon } from 'ui/icons';
+import {
+  canCancel, canMove, dayAndTime, hospitalToUse, isBooked, isRequest, procedureLabel, procedureOptions, requestNote, toUtc,
+  type Visit,
+} from './visits';
+import './appointments.css';
+
+type Client = ReturnType<typeof createApiClient>;
+type Page = { items: Visit[]; next: string | null };
+
+const failure = (error: unknown, fallback: string) => (error as { message?: string } | undefined)?.message ?? fallback;
+
+async function everyVisit(client: Client): Promise<Visit[]> {
+  const all: Visit[] = [];
+  let after: string | undefined;
+  do {
+    const result = (await client.GET('/my/appointments', { params: { query: { after } } })).data as Page | undefined;
+    if (!result) throw new Error('load failed');
+    all.push(...result.items);
+    after = result.next ?? undefined;
+  } while (after);
+  return all;
+}
+
+export function AppointmentsScreen({ client, hospitalId }: { client: Client; hospitalId: string | null }) {
+  const [visits, setVisits] = useState<Visit[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [procedure, setProcedure] = useState('');
+  const [wanted, setWanted] = useState('');
+  const [moving, setMoving] = useState<{ id: string; when: string } | null>(null);
+  const [cancelling, setCancelling] = useState<Visit | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setVisits(await everyVisit(client));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, [client]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const act = async (send: () => Promise<{ data?: unknown; error?: unknown }>, fallback: string) => {
+    if (busy) return false;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await send();
+      if (result.error || !result.data) {
+        setError(failure(result.error, fallback));
+        return false;
+      }
+      await load();
+      return true;
+    } catch {
+      setError(fallback);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hospital = visits ? hospitalToUse(visits, hospitalId) : null;
+
+  const request = async () => {
+    const startsAt = toUtc(wanted);
+    if (!procedure || !startsAt || !hospital) {
+      setError('Choose the kind of visit and a time.');
+      return;
+    }
+    const sent = await act(
+      () => client.POST('/my/appointments', { body: { hospital_id: hospital, procedure_type: procedure, starts_at: startsAt } as never }),
+      'We could not send your request. Please try again.',
+    );
+    if (sent) {
+      setProcedure('');
+      setWanted('');
+    }
+  };
+
+  const move = async (visit: Visit) => {
+    const proposed = moving ? toUtc(moving.when) : null;
+    if (!proposed) {
+      setError('Choose the new time.');
+      return;
+    }
+    const sent = await act(
+      () => client.POST('/my/appointments/{appointment_id}/move', { params: { path: { appointment_id: visit.id } }, body: { version: visit.version, proposed_starts_at: proposed } as never }),
+      'We could not send your request to move. Please try again.',
+    );
+    if (sent) setMoving(null);
+  };
+
+  const cancel = async () => {
+    const visit = cancelling;
+    if (!visit) return;
+    await act(
+      () => client.POST('/my/appointments/{appointment_id}/cancel', { params: { path: { appointment_id: visit.id } }, body: { version: visit.version } as never }),
+      'We could not cancel. Please try again.',
+    );
+    setCancelling(null);
+  };
+
+  const requests = visits?.filter(isRequest) ?? [];
+  const booked = visits?.filter(isBooked) ?? [];
+  const past = visits?.filter((visit) => !isRequest(visit) && !isBooked(visit)) ?? [];
+
+  const actions = (visit: Visit) => (
+    <div className="mf-visits-actions">
+      {canMove(visit) && (
+        <Button disabled={busy} onClick={() => setMoving({ id: visit.id, when: '' })}>
+          Ask to move
+        </Button>
+      )}
+      {canCancel(visit) && (
+        <Button disabled={busy} onClick={() => setCancelling(visit)}>
+          <Icon name="cancelVisit" /> Cancel
+        </Button>
+      )}
+    </div>
+  );
+
+  const moveForm = (visit: Visit) =>
+    moving?.id === visit.id && (
+      <div className="mf-visits-move">
+        <TextField label="New time" type="datetime-local" value={moving.when} onChange={(event) => setMoving({ id: visit.id, when: event.target.value })} />
+        <Button variant="primary" disabled={busy} onClick={() => void move(visit)}>
+          Send request to move
+        </Button>
+        <Button onClick={() => setMoving(null)}>Keep this time</Button>
+      </div>
+    );
+
+  return (
+    <div className="mf-visits">
+      <h1>Visits</h1>
+      {failed && <p role="alert" className="mf-visits-error">We couldn't load your visits. Please try again in a moment.</p>}
+      {!failed && !visits && <p role="status">Loading your visits.</p>}
+      {error && <p role="alert" className="mf-visits-error">{error}</p>}
+
+      {visits && (
+        <section aria-labelledby="visits-new" className="mf-visits-form">
+          <h2 id="visits-new">Request an appointment</h2>
+          {hospital ? (
+            <>
+              <SelectField label="Kind of visit" options={procedureOptions} placeholder="Choose" value={procedure} onChange={(event) => setProcedure(event.target.value)} />
+              <TextField label="Time you would like" type="datetime-local" value={wanted} onChange={(event) => setWanted(event.target.value)} />
+              <Button variant="primary" disabled={busy} onClick={() => void request()}>
+                Send request
+              </Button>
+            </>
+          ) : (
+            <p>We can't tell which hospital to ask yet. Please contact the hospital to book your first visit.</p>
+          )}
+        </section>
+      )}
+
+      {visits && requests.length > 0 && (
+        <section aria-labelledby="visits-requests">
+          <h2 id="visits-requests">Requests waiting for the hospital</h2>
+          {requests.map((visit) => (
+            <article key={visit.id} className="mf-visit mf-visit-request">
+              <p className="mf-visit-tag"><Icon name="waiting" size={20} /> Request, not confirmed</p>
+              <p className="mf-visit-when">{dayAndTime(visit.proposed_starts_at ?? visit.starts_at)}</p>
+              <p>{procedureLabel(visit.procedure_type)}</p>
+              <p className="mf-visit-note">{requestNote(visit)}</p>
+              {visit.status === 'moved' && <p>Current time: {dayAndTime(visit.starts_at)}</p>}
+              {actions(visit)}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {visits && (
+        <section aria-labelledby="visits-booked">
+          <h2 id="visits-booked">Confirmed times</h2>
+          {booked.length === 0 && <p>You have no confirmed appointment.</p>}
+          {booked.map((visit) => (
+            <article key={visit.id} className="mf-visit mf-visit-booked">
+              <p className="mf-visit-tag"><Icon name="done" size={20} /> Confirmed</p>
+              <p className="mf-visit-when">{dayAndTime(visit.starts_at)}</p>
+              <p>{procedureLabel(visit.procedure_type)}</p>
+              {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
+              {moveForm(visit)}
+              {actions(visit)}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {visits && past.length > 0 && (
+        <section aria-labelledby="visits-past">
+          <h2 id="visits-past">Earlier and cancelled</h2>
+          {past.map((visit) => (
+            <article key={visit.id} className="mf-visit mf-visit-past">
+              <p className="mf-visit-tag">{visit.status === 'cancelled' ? 'Cancelled' : 'Done'}</p>
+              <p>{dayAndTime(visit.starts_at)}, {procedureLabel(visit.procedure_type)}</p>
+              {visit.decline_reason && <p>The hospital said: {visit.decline_reason}</p>}
+            </article>
+          ))}
+        </section>
+      )}
+
+      <ConfirmDialog
+        open={cancelling !== null}
+        title="Cancel this appointment?"
+        description={cancelling ? `${procedureLabel(cancelling.procedure_type)}, ${dayAndTime(cancelling.starts_at)}. You would need to ask again to get a new time.` : ''}
+        confirmLabel="Yes, cancel it"
+        cancelLabel="No, keep it"
+        danger
+        onConfirm={() => void cancel()}
+        onCancel={() => setCancelling(null)}
+      />
+    </div>
+  );
+}

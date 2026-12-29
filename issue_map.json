@@ -2978,8 +2978,8 @@
         "Cancelling asks first"
       ],
       "replaces": 18,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #18.",
       "router": [
         "patient-appointments"
