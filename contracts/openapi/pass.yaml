@@ -263,6 +263,142 @@ paths:
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
           $ref: ../common.yaml#/components/responses/NotAllowed
+  /hospitals/{hospital_id}/clinic-code:
+    parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    get:
+      operationId: show_clinic_code
+      summary: Get the current clinic code for the front desk screen
+      description: >-
+        For the screen at the clinic. The code carries the place and a step, never a name, and changes
+        every 30 seconds, and expires_at is when the screen should fetch the next code. Check-in still accepts a code for two minutes, so a photo of the screen is useless soon after.
+        The staff member must work at that hospital.
+      x-callers:
+        roles: [nurse, doctor, manager, admin]
+      responses:
+        '200':
+          description: The code to show now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicCode'
+              examples:
+                current:
+                  value:
+                    code: MFC1.AAECAwQFBgcICQoLDA0ODw.58112.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+                    expires_at: '2026-12-26T09:00:30Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /my/check-ins:
+    post:
+      operationId: check_in_with_clinic_code
+      summary: Check in by scanning the clinic code
+      description: >-
+        The patient is the one signed in. The code must be at most two minutes old, and the patient must have
+        an appointment at that place today. An old code, an unknown code and a place without an appointment
+        today all answer the same 404, so an answer shows nothing about who has appointments. If the patient has more than one appointment
+        there today, the one that starts soonest and has not ended is returned. The answer
+        holds only the patient's own appointment and how to prepare.
+      x-callers:
+        roles: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '200':
+          description: The patient's own appointment at this place and how to prepare
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckIn'
+              examples:
+                checked_in:
+                  value:
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    starts_at: '2026-12-26T09:30:00Z'
+                    preparation:
+                      - Bring your medicine list.
+                      - Do not eat for two hours before blood tests.
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /receipts:
+    post:
+      operationId: save_receipt
+      summary: Save the receipt for an opened record
+      description: >-
+        Core must get a saved receipt before it shows the care view, because pass and core keep separate databases and cannot share one transaction. A retry is safe: the second save returns the first receipt with 200. The receipt names the signed
+        permission, and pass fills in who looked, where, how and the reason from that permission, so core
+        cannot change them. Saving the same permission twice returns the first receipt, so one opening
+        makes one receipt. A permission pass did not sign answers 422.
+      x-callers:
+        services: [core]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewReceipt'
+      responses:
+        '200':
+          description: The receipt already saved for this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              examples:
+                repeat:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000901
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    how: scan
+                    display_name: Doctor Example
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    opened_at: '2026-12-26T09:03:00Z'
+                    sections: [allergies, medicines, safety_notes, visits]
+                    hidden_count: 3
+        '201':
+          description: The saved receipt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              examples:
+                saved:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000901
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    how: scan
+                    display_name: Doctor Example
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    opened_at: '2026-12-26T09:03:00Z'
+                    sections: [allergies, medicines, safety_notes, visits]
+                    hidden_count: 3
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
 components:
   schemas:
     PassStatus:
@@ -356,6 +492,50 @@ components:
         permission:
           type: string
           description: Signed by pass. Core checks the signature, the time and the staff member before it shows anything.
+    ClinicCode:
+      type: object
+      required: [code, expires_at]
+      properties:
+        code:
+          type: string
+          description: MFC1.<place label>.<step>.<proof>. It holds no name and no patient detail.
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    CheckInRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 100
+    CheckIn:
+      type: object
+      required: [appointment_id, hospital_id, starts_at, preparation]
+      properties:
+        appointment_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        starts_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        preparation:
+          type: array
+          items:
+            type: string
+    NewReceipt:
+      type: object
+      required: [permission, sections, hidden_count]
+      properties:
+        permission:
+          type: string
+          description: The signed permission core was given. Pass reads who, where, how and why from it.
+        sections:
+          type: array
+          items:
+            type: string
+        hidden_count:
+          type: integer
+          minimum: 0
     Receipt:
       type: object
       description: The patient sees the reason whenever the record was opened without a scan.

@@ -24,7 +24,7 @@ and works without a signal. The clinic code works the other way and is refused a
    ends after two minutes and opens nothing.
 3. `confirm_scan` returns a permission signed by `pass`: one appointment, one staff member, 15 minutes.
 4. `core` checks the signature, the time, the staff member and that the appointment is still on, then shows the view.
-   In the same transaction `core` saves the receipt.
+   Before showing it, `core` saves the receipt and shows the view only once the save succeeded.
 5. The patient reads the receipt in `list_my_receipts`: who looked, where, when, which sections, and how many were
    left out.
 
@@ -81,6 +81,16 @@ and works without a signal. The clinic code works the other way and is refused a
   same 404, so an answer shows nothing (the clinic code's version of R4), and tries are rate limited (R8).
 - **Reading another patient's appointment.** Check-in shows only the signed-in patient's own (R10).
 
+## Misuse of the receipt
+
+- **Core saves a receipt that hides who looked.** `save_receipt` takes only the signed permission, the sections and
+  the count. Pass fills in who, where, how and the reason from the permission (R3, R9).
+- **Core never saves a receipt.** Core shows the view only after `pass` returns a saved receipt, and a retry returns the first receipt, so a view
+  without a receipt does not happen (R9).
+- **One opening saved twice, or a receipt invented.** Saving a permission twice returns the first receipt, and a
+  permission pass did not sign is refused (R3).
+- **A receipt that leaks.** It holds no code, secret or permission (R12), and only the patient reads it (R10).
+
 ## When staff may open a record without a scan
 
 Only when the patient has an appointment today at the staff member's own hospital and cannot show a pass: no phone,
@@ -101,9 +111,9 @@ from the list, and `core` receives the same signed 15-minute permission for that
 
 ## Not decided here
 
-- The contract so far covers the passes, the scan, opening without a scan and the patient's receipts. The address core
-  uses to save a receipt, and the two clinic-code addresses (showing the code and checking in), are the next part of
-  this issue.
+- The contract covers the passes, the scan, opening without a scan, the receipts, the clinic code (`show_clinic_code`),
+  check-in (`check_in_with_clinic_code`) and the address core uses to save a receipt (`save_receipt`).
+- Sign-in by QR code is not misuse of the Care Pass and is covered in [sign-in.md](sign-in.md).
 - Which sections each procedure shows is E6-5, and the profiles are marked as not reviewed by a clinician.
 - How core checks the permission and holds the care view is E6-6.
 - How long a scan or a permission stays recorded is up to the history issue.

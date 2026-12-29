@@ -1582,8 +1582,8 @@
         "It says when staff may open a record without a scan, and what the patient sees when they do"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-pass"
@@ -1617,8 +1617,8 @@
         "Changing any one character is refused"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "pass-code"
@@ -2312,8 +2312,8 @@
         "A patient who opens a staff address is sent to their own home page"
       ],
       "replaces": 8,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #8.",
       "router": [
         "web-frame"
@@ -2454,8 +2454,8 @@
         "Only managers and admins see the add and edit buttons"
       ],
       "replaces": 11,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #11.",
       "router": [
         "staff-people"
@@ -2555,8 +2555,8 @@
         "Discharging asks first and shows the length of stay"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-admissions"
@@ -2656,8 +2656,8 @@
         "The view closes itself after 15 minutes"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-scan"
