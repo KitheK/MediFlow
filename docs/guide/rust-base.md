@@ -72,7 +72,7 @@ fails, so no module can save a change without it.
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
 Reading the token isn't built, so for now nobody is known.
 
-**What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. Emergency access skips the hospital check but needs a reason that isn't blank, and the operation's role list still applies. Each emergency use is logged with the person and operation, never the reason. The handler must also write the reason to the history with `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
+**What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. A reason sent with the request must not be blank, or the request is refused. A reason does not skip the hospital check, so emergency access at another hospital is refused, and `allow` logs nothing. Recording an emergency use stays with the handler, through `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
 
 **Settings** come from the environment. A missing or wrong one stops the program. The error names the setting but
 never repeats its value, because it could be a password. With a wrong `DATABASE_URL`, it says only that the database

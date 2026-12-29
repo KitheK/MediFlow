@@ -10,6 +10,9 @@ fn main() {
         .filter(|path| path.extension().is_some_and(|ext| ext == "yaml"))
         .collect();
     files.sort();
+    for path in &files {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
     let items: String = files
         .iter()
         .map(|path| format!("include_str!({:?}),\n", path.canonicalize().unwrap()))

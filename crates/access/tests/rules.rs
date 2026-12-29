@@ -33,9 +33,11 @@ fn a_nurse_with_no_hospital_cannot_open_a_hospital_record() {
 #[test]
 fn emergency_access_needs_a_reason() {
     for reason in ["", "   "] {
-        let mut doctor = staff(Role::Doctor, Uuid::now_v7());
+        let here = Uuid::now_v7();
+        let mut doctor = staff(Role::Doctor, here);
+        assert!(allow(&doctor, "get_patient", Some(here)).is_ok());
         doctor.emergency_reason = Some(reason.into());
-        assert!(allow(&doctor, "get_patient", Some(Uuid::now_v7())).is_err());
+        assert!(allow(&doctor, "get_patient", Some(here)).is_err());
     }
 }
 
