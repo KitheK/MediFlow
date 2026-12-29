@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to anyone not signed in and 403 to everyone else until the access rules are connected. Every other address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to everyone for now, because reading the sign-in token isn't built. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -16,9 +16,21 @@ The code is split into crates, which are Rust's packages.
 | --- | --- | --- |
 | `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
 | `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
-| `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
+| `access` | Who is asking, and what they may do | Passes on who is asking. The rules work: they are read from `x-callers` in the contracts when the program is built. Reading the sign-in token is not built yet |
 | `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
-| `matching` | Finding records of the same person | Empty |
+| `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
+
+**How matching decides.** `matching` compares two records (given name, family name, birth date, address), after removing case, accents and
+extra spaces, and tries the two names in both orders. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`.
+- Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
+- If the given and family names were entered the wrong way round, both must be exactly the same once swapped back.
+- Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
+  does a real person whose given name was mistyped once, because the two look the same.
+- Two newborns with one family name and no given name yet also go to a person.
+- A birth date with one field wrong never joins. It goes to a person only when the names and address agree closely. A day and
+  month swapped can still join.
+- A new address costs little, because people move.
+- Two different people whose names, birth date and address are all the same would be joined. Nothing in those four fields can tell them apart.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
@@ -74,13 +86,15 @@ In a typed reason, any word that mixes letters and digits, or has six or more di
 is never refused, so it can't hold up care: if it mentions a password, passcode, secret or token, the whole text is saved as
 `[removed]`. A password made only of letters, with nothing to say it is one, can't be recognised.
 The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
-record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
+record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (a wrong role or a blank emergency reason gets 403), and opening that list is itself recorded. Anyone else is
 refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
 another hospital's staff opened the record, for example with a Care Pass, that isn't in the list yet.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
-Sign-in isn't built, so for now nobody is known.
+Reading the token isn't built, so for now nobody is known.
+
+**What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. A reason sent with the request must not be blank, or the request is refused. A reason does not skip the hospital check, so emergency access at another hospital is refused, and `allow` logs nothing. Recording an emergency use stays with the handler, through `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
 
 **Settings** come from the environment. A missing or wrong one stops the program. The error names the setting but
 never repeats its value, because it could be a password. With a wrong `DATABASE_URL`, it says only that the database
@@ -183,9 +197,10 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
+- Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
 - What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
+- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what work (E2-3), but reading the sign-in token is still missing, and emergency access at another hospital is refused until its use can be saved in the patient's history.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.

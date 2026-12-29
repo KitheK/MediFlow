@@ -1,10 +1,6 @@
 use aws_sdk_s3::Client;
 use sqlx::PgPool;
-use testcontainers::{
-    GenericImage, ImageExt,
-    core::{ContainerPort, WaitFor},
-    runners::AsyncRunner,
-};
+use testcontainers::{GenericImage, ImageExt, core::ContainerPort, runners::AsyncRunner};
 use worker::seal::{Store, key};
 
 #[sqlx::test(migrations = false)]
@@ -18,16 +14,15 @@ async fn a_sealed_day_cannot_be_rewritten_or_deleted(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
-    let container = GenericImage::new("quay.io/minio/minio", "RELEASE.2025-04-22T22-12-26Z")
-        .with_exposed_port(ContainerPort::Tcp(9000))
-        .with_wait_for(WaitFor::message_on_stdout("API:"))
-        .with_env_var("MINIO_ROOT_USER", "sealuser")
-        .with_env_var("MINIO_ROOT_PASSWORD", "sealpassword")
-        .with_cmd(["server", "/data"])
+    let container = GenericImage::new("chrislusf/seaweedfs", "4.59")
+        .with_exposed_port(ContainerPort::Tcp(8333))
+        .with_env_var("AWS_ACCESS_KEY_ID", "sealuser")
+        .with_env_var("AWS_SECRET_ACCESS_KEY", "sealpassword")
+        .with_cmd(["mini", "-s3.port=8333"])
         .start()
         .await
         .unwrap();
-    let port = container.get_host_port_ipv4(9000).await.unwrap();
+    let port = container.get_host_port_ipv4(8333).await.unwrap();
     let config = aws_sdk_s3::Config::builder()
         .behavior_version_latest()
         .region(aws_sdk_s3::config::Region::new("us-east-1"))
@@ -42,13 +37,22 @@ async fn a_sealed_day_cannot_be_rewritten_or_deleted(db: PgPool) {
         .force_path_style(true)
         .build();
     let client = Client::from_conf(config);
-    client
-        .create_bucket()
-        .bucket("seals")
-        .object_lock_enabled_for_bucket(true)
-        .send()
-        .await
-        .unwrap();
+    let mut made = Err("the storage never started".to_owned());
+    for _ in 0..60 {
+        made = client
+            .create_bucket()
+            .bucket("seals")
+            .object_lock_enabled_for_bucket(true)
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(|error| format!("{error:?}"));
+        if made.is_ok() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+    made.unwrap();
     let store = Store {
         client,
         bucket: "seals".into(),
