@@ -52,9 +52,7 @@ function OnePatient({ id, client, hospitalId }: { id: string; client: Client; ho
     setReloads((n) => n + 1);
   }, [client, id]);
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  useEffect(() => void reload(), [reload]);
 
   const clinical = (kind: Kind) => () =>
     allPages<Entry>(async (after) => (await client.GET('/patients/{patient_id}/clinical/{kind}', { params: { path: { ...path, kind }, query: { after } } })).data as never);

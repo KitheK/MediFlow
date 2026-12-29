@@ -21,12 +21,10 @@ export default function PatientsPage() {
   }, []);
 
   useEffect(() => {
-    sessionApi
-      .current()
+    sessionApi.current()
       .then((session) => setHospitalId((session as { hospital_id?: string | null }).hospital_id ?? null))
       .catch(() => setHospitalId(null));
   }, []);
-
   if (hospitalId === undefined) return <p role="status">Loading patients.</p>;
   return (
     <Routes>
