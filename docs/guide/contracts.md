@@ -264,7 +264,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 - A server for the Care Pass contract. Nothing answers its addresses yet.
 - The rest of the other contracts. Each area writes its own first; the visits contract is written.
-- The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.

@@ -16,7 +16,7 @@ The code is split into crates, which are Rust's packages.
 | --- | --- | --- |
 | `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
 | `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
-| `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
+| `access` | Who is asking, and what they may do | Passes on who is asking. The rules work: they are read from `x-callers` in the contracts when the program is built. Reading the sign-in token is not built yet |
 | `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
 | `matching` | Finding records of the same person | Empty |
 
@@ -70,7 +70,9 @@ fails, so no module can save a change without it.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
-Sign-in isn't built, so for now nobody is known.
+Reading the token isn't built, so for now nobody is known.
+
+**What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. Emergency access skips the hospital check but needs a reason that isn't blank, and the operation's role list still applies. Each emergency use is logged with the person and operation, never the reason. The handler must also write the reason to the history with `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
 
 **Settings** come from the environment. A missing or wrong one stops the program. The error names the setting but
 never repeats its value, because it could be a password. With a wrong `DATABASE_URL`, it says only that the database
