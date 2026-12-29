@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -95,7 +95,22 @@ test('a refused cancel shows the server message', async () => {
   show();
   await userEvent.click(await screen.findByRole('button', { name: /Cancel/ }));
   await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, cancel it' }));
-  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Somebody changed this first.');
+});
+
+test('a request can be cancelled after asking', async () => {
+  const sent: unknown[] = [];
+  serve([visit('a', 'requested', '2999-01-01T09:00:00Z')]);
+  server.use(http.post(`${base}/my/appointments/a/cancel`, async ({ request }) => {
+    sent.push(await request.json());
+    current = [];
+    return HttpResponse.json(visit('a', 'cancelled', '2999-01-01T09:00:00Z'));
+  }));
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: /Cancel/ }));
+  expect(sent).toEqual([]);
+  await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, cancel it' }));
+  await waitFor(() => expect(sent).toEqual([{ version: 2 }]));
 });
 
 test('a failed load says so', async () => {
@@ -114,6 +129,7 @@ test('without a known hospital the request form explains instead of guessing', a
 test('the hospital comes from the session, else the newest visit', () => {
   expect(hospitalToUse([visit('a', 'confirmed', 'x')] as never, null)).toBe(hospital);
   expect(hospitalToUse([], 'h')).toBe('h');
+  expect(hospitalToUse([visit('a', 'cancelled', 'x', { hospital_id: 'far' }), visit('b', 'confirmed', 'x')] as never, null)).toBe(hospital);
   expect(hospitalToUse([], null)).toBeNull();
 });
 

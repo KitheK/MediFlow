@@ -41,6 +41,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
       setVisits(await everyVisit(client));
       setFailed(false);
     } catch {
+      setVisits(null);
       setFailed(true);
     }
   }, [client]);

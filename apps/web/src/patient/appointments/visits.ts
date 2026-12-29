@@ -28,7 +28,7 @@ export const canMove = (visit: Visit) => visit.status === 'confirmed';
 export const requestNote = (visit: Visit) =>
   visit.status === 'moved' ? 'You asked to move this visit. The old time stays until the hospital confirms.' : 'This is a request. It is not booked until the hospital confirms it.';
 
-export const hospitalToUse = (visits: Visit[], sessionHospital: string | null) => sessionHospital ?? visits[0]?.hospital_id ?? null;
+export const hospitalToUse = (visits: Visit[], sessionHospital: string | null) => sessionHospital ?? visits.find((visit) => visit.status !== 'cancelled')?.hospital_id ?? null;
 
 export const toUtc = (local: string) => {
   const time = new Date(local);
