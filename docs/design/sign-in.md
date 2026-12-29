@@ -2,7 +2,7 @@
 
 Every patient in MediFlow is made up. The contract is [identity.yaml](../../contracts/openapi/identity.yaml). It holds the session, hospitals, staff,
 patient accounts (`/my/account`), sign-in cards (`issue_sign_in_code`, `redeem_sign_in_code`) and staff setup codes
-(`issue_setup_code`, `redeem_setup_code`).
+(`issue_setup_code`, `redeem_setup_code`), and saving the passkey made after either one (`save_passkey`).
 Keycloak does the signing in. MediFlow decides what a signed-in person may do.
 
 ## Roles
@@ -74,6 +74,26 @@ the Keycloak setup in E2-2, and never through the web.
 - **Misuse, by an admin:** an admin makes a code for a colleague's account and uses it. Issuing and using a code are
   both recorded with the admin's name, and the colleague's own passkeys stop working, so they notice.
 
+### Saving the passkey
+
+Kinds 3 and 4 end the same way. Kithe chose MediFlow's own step for this on 29 December 2026, over sending the person to
+Keycloak's page. Using a code gives the browser a token and a challenge, a random value made for this passkey only. The
+browser makes the passkey on MediFlow's page and sends it to `save_passkey`. MediFlow checks it and stores it in Keycloak,
+which does every sign-in after that.
+
+- **Misuse, replay:** someone sends a passkey made earlier or for another person. The challenge belongs to one token, and
+  the token stops working once a passkey is saved or after ten minutes.
+- **Misuse, a fake site:** a copy of MediFlow tricks a person into making a passkey there. The browser writes the real
+  address into its answer, and the server refuses any address but MediFlow's.
+- **Misuse, a stolen token:** whoever holds the token can save their own passkey. It lasts ten minutes, travels only in
+  the body of a request, and is never logged or put in an address.
+- **Misuse, no screen lock:** a passkey made without a fingerprint, face or screen lock is refused.
+- **Misuse, a made-up passkey:** most phones send no signature when a passkey is made, and the WebAuthn standard allows
+  that, so MediFlow accepts it. Where there is a signature, it must verify. Whoever holds the token could always make a
+  real passkey of their own, so a signature wouldn't stop them. The code, the date of birth and the token's ten minutes do.
+- **Failing halfway:** the old passkeys are already gone when the new one is made. If the ten minutes run out first, the
+  person asks for a new code. Keeping the old ones would leave a stolen phone signed in.
+
 ### 5. Services
 
 `pass`, `mpi`, `worker` and `core` call each other with their own identity, never a person's. An operation listing
@@ -92,7 +112,7 @@ A doctor or nurse may open a record at another hospital by giving a reason.
 ## Rules that follow from this
 
 - Patient addresses start with `/my` and never take a patient number, so a patient can't ask for another patient.
-- Only the two addresses that take a code, a patient's or a staff member's, are public. Everything else needs a
+- Only three addresses are public: the two that take a code, a patient's or a staff member's, and the one that saves the passkey. Everything else needs a
   sign-in and a role.
 - Every change to an account is recorded, and a save with an outdated `version` returns 409.
 - Five wrong tries lock a code, and a locked code gets the same 403 as any other refusal. Too many requests get 429. The exact rate limits and session lengths are set in the Keycloak and gateway issues.

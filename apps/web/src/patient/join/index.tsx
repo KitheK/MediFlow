@@ -1,5 +1,9 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { useMemo } from 'react';
+import { createApiClient } from 'api-client';
+import api from '../../app/http';
+import { JoinScreen } from './JoinScreen';
 
 export default function JoinPage() {
-  return <NotBuilt page="Set up your sign-in" />;
+  const client = useMemo(() => createApiClient(api.defaults.baseURL || window.location.origin), []);
+  return <JoinScreen client={client} />;
 }
