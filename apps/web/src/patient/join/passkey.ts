@@ -10,6 +10,7 @@ export interface MadePasskey {
   client_data: string;
   attestation: string;
   transports: string[];
+  discoverable: boolean;
 }
 
 function toBytes(text: string) {
@@ -31,6 +32,7 @@ export async function makePasskey(start: PasskeyStart): Promise<MadePasskey> {
       user: { id: toBytes(start.user_handle), name: 'MediFlow patient', displayName: 'MediFlow patient' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      extensions: { credProps: true },
       timeout: 120000,
     },
   })) as PublicKeyCredential | null;
@@ -41,5 +43,6 @@ export async function makePasskey(start: PasskeyStart): Promise<MadePasskey> {
     client_data: toText(response.clientDataJSON),
     attestation: toText(response.attestationObject),
     transports: response.getTransports?.() ?? [],
+    discoverable: made.getClientExtensionResults().credProps?.rk !== false,
   };
 }

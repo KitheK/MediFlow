@@ -20,6 +20,7 @@ const START = {
 };
 const MADE = {
   id: 'credential',
+  getClientExtensionResults: () => ({ credProps: { rk: true } }),
   response: {
     clientDataJSON: new Uint8Array([251, 255, 1]).buffer,
     attestationObject: new Uint8Array([7, 8, 9]).buffer,
@@ -137,6 +138,7 @@ test('the passkey answers the challenge from the server and is sent to be saved'
     client_data: '-_8B',
     attestation: 'BwgJ',
     transports: ['internal'],
+    discoverable: true,
   });
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
 });
