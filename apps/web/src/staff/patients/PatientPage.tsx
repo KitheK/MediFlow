@@ -6,7 +6,7 @@ import { Heading, StatusLabel } from 'ui/data';
 import { ConfirmDialog, Toaster, notify } from 'ui/overlays';
 import { allPages } from '../admissions/paging';
 import { PatientForm, type Outcome } from './PatientForm';
-import { changedValues, failure, fieldMessages, historyLabel, textFields, valuesOf, when, type Patient, type Values } from './fields';
+import { UNREACHABLE, changedValues, failure, fieldMessages, historyLabel, textFields, valuesOf, when, type Patient, type Values } from './fields';
 
 type Client = ReturnType<typeof createApiClient>;
 type Stay = { id: string; patient_id: string; admitted_at: string; discharged_at: string | null; discharge_disposition: string | null };
@@ -47,8 +47,10 @@ function OnePatient({ id, client, hospitalId }: { id: string; client: Client; ho
   const [reloads, setReloads] = useState(0);
 
   const reload = useCallback(async () => {
-    const { data } = await client.GET('/patients/{patient_id}', { params: { path: { patient_id: id } } });
-    setPatient((data as Patient | undefined) ?? 'failed');
+    const data = await client
+      .GET('/patients/{patient_id}', { params: { path: { patient_id: id } } })
+      .then((answer) => answer.data as Patient | undefined, () => undefined);
+    setPatient(data ?? 'failed');
     setReloads((n) => n + 1);
   }, [client, id]);
 
@@ -74,7 +76,11 @@ function OnePatient({ id, client, hospitalId }: { id: string; client: Client; ho
   const save = async (values: Values): Promise<Outcome> => {
     if (patient === null || patient === 'failed') return undefined;
     const body = changedValues(valuesOf(patient), values);
-    const { response, error } = await client.PATCH('/patients/{patient_id}', { params: { path }, body: { version: patient.version, ...body } as never });
+    const answer = await client
+      .PATCH('/patients/{patient_id}', { params: { path }, body: { version: patient.version, ...body } as never })
+      .catch(() => undefined);
+    if (!answer) return { errors: { first_name: UNREACHABLE } };
+    const { response, error } = answer;
     const errors = fieldMessages((error as { fields?: { field: string; code: string }[] } | undefined)?.fields);
     if (Object.keys(errors).length) return { errors };
     if (response.ok) notify.success('Details saved.');
@@ -86,7 +92,14 @@ function OnePatient({ id, client, hospitalId }: { id: string; client: Client; ho
   const archive = async () => {
     if (patient === null || patient === 'failed') return;
     setAsking(false);
-    const { response, error } = await client.POST('/patients/{patient_id}/archive', { params: { path }, body: { version: patient.version } });
+    const answer = await client
+      .POST('/patients/{patient_id}/archive', { params: { path }, body: { version: patient.version } })
+      .catch(() => undefined);
+    if (!answer) {
+      setProblem(UNREACHABLE);
+      return;
+    }
+    const { response, error } = answer;
     if (response.ok) notify.success('Patient archived.');
     else setProblem(failure(error, 'The patient could not be archived.'));
     await reload();

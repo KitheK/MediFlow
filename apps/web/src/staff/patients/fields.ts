@@ -1,3 +1,5 @@
+export const UNREACHABLE = 'We could not reach the server. Nothing was confirmed as saved. Check your connection and try again.';
+
 export const sexes = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },

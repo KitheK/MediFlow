@@ -6,7 +6,7 @@ import { DataTable, Heading } from 'ui/data';
 import { Toaster, notify } from 'ui/overlays';
 import { allPages } from '../admissions/paging';
 import { PatientForm, type Outcome } from './PatientForm';
-import { failure, fieldMessages, newPatientBody, type Values } from './fields';
+import { UNREACHABLE, failure, fieldMessages, newPatientBody, type Values } from './fields';
 
 type Client = ReturnType<typeof createApiClient>;
 type Summary = { id: string; first_name: string; last_name: string; birth_date: string; medical_record_number: string | null; archived: boolean };
@@ -40,9 +40,11 @@ export function PatientList({ client }: { client: Client }) {
   };
 
   const register = async (values: Values, confirmDuplicate: boolean): Promise<Outcome> => {
-    const { response, data, error } = await client.POST('/patients', {
-      body: { ...newPatientBody(values), ...(confirmDuplicate ? { confirm_duplicate: true } : {}) } as never,
-    });
+    const answer = await client
+      .POST('/patients', { body: { ...newPatientBody(values), ...(confirmDuplicate ? { confirm_duplicate: true } : {}) } as never })
+      .catch(() => undefined);
+    if (!answer) return { errors: { first_name: UNREACHABLE } };
+    const { response, data, error } = answer;
     if (response.ok && data) {
       notify.success('Patient registered.');
       setAdding(false);
