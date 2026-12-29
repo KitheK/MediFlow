@@ -18,7 +18,19 @@ The code is split into crates, which are Rust's packages.
 | `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
 | `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
-| `matching` | Finding records of the same person | Empty |
+| `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
+
+**How matching decides.** `matching` compares two records (given name, family name, birth date, address), after removing case, accents and
+extra spaces, and tries the two names in both orders. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`.
+- Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
+- If the given and family names were entered the wrong way round, both must be exactly the same once swapped back.
+- Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
+  does a real person whose given name was mistyped once, because the two look the same.
+- Two newborns with one family name and no given name yet also go to a person.
+- A birth date with one field wrong never joins. It goes to a person only when the names and address agree closely. A day and
+  month swapped can still join.
+- A new address costs little, because people move.
+- Two different people whose names, birth date and address are all the same would be joined. Nothing in those four fields can tell them apart.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
@@ -173,6 +185,7 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
+- Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
 - What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
