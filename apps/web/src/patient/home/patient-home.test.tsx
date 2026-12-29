@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { createApiClient } from 'api-client';
 import { HomeScreen } from './HomeScreen';
-import { nextAppointment, waitingTreatments } from './home';
+import { nextAppointment, statusNote, waitingTreatments } from './home';
 
 const base = 'http://fake.test';
 const soon = (days: number) => new Date(Date.now() + days * 86400000).toISOString();
@@ -96,4 +96,22 @@ test('a failed load says so instead of showing an empty home', async () => {
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your page.");
   expect(screen.queryByText('No appointment is booked.')).toBeNull();
+});
+
+test('every page is read, even past twenty', async () => {
+  server.use(
+    http.get(`${base}/my/treatments`, ({ request }) => {
+      const after = Number(new URL(request.url).searchParams.get('after') ?? 0);
+      return after === 24
+        ? HttpResponse.json({ items: [treatment('last', 'proposed', 'On the last page.')], next: null })
+        : HttpResponse.json({ items: [treatment(`t${after}`, 'accepted', 'x')], next: String(after + 1) });
+    }),
+    http.get(`${base}/my/appointments`, () => HttpResponse.json({ items: [], next: null })),
+  );
+  show();
+  expect(await screen.findByText('On the last page.')).toBeInTheDocument();
+});
+
+test('a visit the patient asked to move says a move is waiting', () => {
+  expect(statusNote('moved')).toBe('You asked to move this visit. Waiting for the hospital to confirm.');
 });

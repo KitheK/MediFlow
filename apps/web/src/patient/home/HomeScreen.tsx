@@ -11,18 +11,15 @@ import './home.css';
 type Client = ReturnType<typeof createApiClient>;
 type Page<T> = { items: T[]; next: string | null };
 
-const MAX_PAGES = 20;
-
 async function everything<T>(read: (after?: string) => Promise<Page<T> | undefined>): Promise<T[]> {
   const all: T[] = [];
   let after: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  do {
     const result = await read(after);
     if (!result) throw new Error('load failed');
     all.push(...result.items);
-    if (!result.next) return all;
-    after = result.next;
-  }
+    after = result.next ?? undefined;
+  } while (after);
   return all;
 }
 

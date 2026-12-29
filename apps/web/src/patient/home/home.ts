@@ -37,4 +37,4 @@ export const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export const statusNote = (status: string) =>
-  status === 'requested' ? 'Waiting for the hospital to confirm.' : status === 'moved' ? 'The hospital moved this visit.' : '';
+  status === 'requested' ? 'Waiting for the hospital to confirm.' : status === 'moved' ? 'You asked to move this visit. Waiting for the hospital to confirm.' : '';

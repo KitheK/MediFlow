@@ -1,7 +1,8 @@
 .mf-pframe {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   background: var(--color-mist);
   color: var(--color-ink-900);
   font-family: var(--font-family);
@@ -10,6 +11,7 @@
 }
 
 .mf-pframe-bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -37,13 +39,14 @@
 
 .mf-pframe-page {
   flex: 1;
+  min-height: 0;
   min-width: 0;
+  overflow-y: auto;
   padding: var(--space-6) var(--space-4);
 }
 
 .mf-pframe-menu {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
   background: var(--color-paper);

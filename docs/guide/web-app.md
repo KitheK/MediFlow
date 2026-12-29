@@ -34,7 +34,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens its own page, so each page can be built alone without touching the
-  others. Admissions, Staff and departments, and Beds and equipment show records, and the scan page is built but loads none. The sign-in card page is ready, but can't make a card until the accounts server issues codes; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
+  others. Admissions, Staff and departments, and Beds and equipment show records, and the scan page is built but loads none. The sign-in card page is ready, but can't make a card until the accounts server issues codes; the other staff pages and the patient pages other than Home say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -73,7 +73,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions, the sign-in card (`staff/invite`), `staff/scan`, Staff and departments (`staff/people`) and Beds and equipment (`staff/beds`) |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except patient frame and home, staff admissions, the sign-in card (`staff/invite`), `staff/scan`, Staff and departments (`staff/people`) and Beds and equipment (`staff/beds`) |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
@@ -94,11 +94,11 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 
 ## The patient pages
 
-A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Visits, Decisions, Record and Details still say they aren't built yet.
+A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Home and the frame are built; Visits, Decisions, Record and Details still say they aren't built yet. The frame fills the screen height: the top bar and the menu stay in place and only the page between them scrolls, so the menu is always in view.
 
-Home greets the patient by first name. Anything waiting for their answer comes first, in a marigold box titled "Waiting for your answer", with the doctor's suggestion and a Read and answer button that goes to Decisions. A treatment counts as waiting only while it is proposed; once the patient has answered it, it is no longer shown. When nothing is waiting, the box is not shown. Below it, Next appointment shows the soonest visit that is still ahead, with its day, time and kind, and a note when the hospital has not confirmed it yet or has moved it. Without one it says "No appointment is booked." Request an appointment goes to Visits. Every page of the patient's treatments and appointments is read, so nothing is missed. If the page can't load, it says so instead of showing an empty home.
+Home greets the patient by first name. Anything waiting for their answer comes first, in a marigold box titled "Waiting for your answer", with the doctor's suggestion and a Read and answer button that goes to Decisions. A treatment counts as waiting only while it is proposed; once the patient has answered it, it is no longer shown. When nothing is waiting, the box is not shown. Below it, Next appointment shows the soonest visit that is still ahead, with its day, time and kind, and a note when the hospital has not confirmed it yet or when the patient has asked to move it and the hospital has not answered. Without one it says "No appointment is booked." Request an appointment goes to Visits. Every page of the patient's treatments and appointments is read, until the server says there are no more. Their data cannot load yet, because the scheduling and decisions servers do not answer; until they do, Home shows that it can't load. If the page can't load, it says so instead of showing an empty home.
 
-The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: nothing has a fixed height and long words wrap. Move and Cancel, shown on the mock-up, wait for the Visits page.
+The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: no text box has a fixed height, long words wrap, and the page scrolls between the bar and the menu. The 44 pixel Sign out button is the only fixed size. Move and Cancel, shown on the mock-up, wait for the Visits page.
 
 ## Scanning a Care Pass
 
@@ -125,5 +125,5 @@ The code is shown once. Close card removes it from the screen for good, and the 
 
 ## Not built yet
 
-- What goes in the other new pages, and the phone app.
+- What goes in the patient pages other than Home, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
