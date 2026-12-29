@@ -71,7 +71,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions and `staff/scan` |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions, `staff/scan` and Staff and departments (`staff/people`) |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |

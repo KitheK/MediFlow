@@ -137,3 +137,12 @@ test('a failed load says so', async () => {
   show('admin');
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
 });
+
+test('a failed load shows the load error', async () => {
+  server.use(
+    http.get(`${base}/hospitals/:h/departments`, () => HttpResponse.error()),
+    http.get(`${base}/hospitals/:h/staff`, () => HttpResponse.error()),
+  );
+  show('manager');
+  expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+});

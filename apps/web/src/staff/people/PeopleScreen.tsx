@@ -33,10 +33,16 @@ export function PeopleScreen({ client, hospitalId, role }: Props) {
   const [formError, setFormError] = useState('');
 
   const load = useCallback(async () => {
-    const [deptItems, staffItems] = await Promise.all([
-      allPages<Department>(async (after) => (await client.GET('/hospitals/{hospital_id}/departments', { params: { path, query: { after } } })).data as never),
-      allPages<Member>(async (after) => (await client.GET('/hospitals/{hospital_id}/staff', { params: { path, query: { after } } })).data as never),
-    ]);
+    let deptItems: Department[] | null | undefined;
+    let staffItems: Member[] | null | undefined;
+    try {
+      [deptItems, staffItems] = await Promise.all([
+        allPages<Department>(async (after) => (await client.GET('/hospitals/{hospital_id}/departments', { params: { path, query: { after } } })).data as never),
+        allPages<Member>(async (after) => (await client.GET('/hospitals/{hospital_id}/staff', { params: { path, query: { after } } })).data as never),
+      ]);
+    } catch {
+      deptItems = null;
+    }
     if (!deptItems || !staffItems) {
       setFailed(true);
       return;
