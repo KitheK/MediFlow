@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers people who are signed in. Every other address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
