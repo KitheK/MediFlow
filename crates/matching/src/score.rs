@@ -12,7 +12,6 @@ const MATCH_AT: f64 = 0.93;
 const UNSURE_AT: f64 = 0.80;
 const MIN_FAMILY_FOR_MATCH: f64 = 0.90;
 const IDENTICAL: f64 = 1.0;
-const SAME_ADDRESS: f64 = 0.95;
 const BIRTH_EXACT: f64 = 1.0;
 const BIRTH_DAY_MONTH_SWAPPED: f64 = 0.85;
 const BIRTH_ONE_FIELD_OFF: f64 = 0.6;
@@ -105,7 +104,7 @@ pub fn score(a: &Prepared, b: &Prepared) -> Score {
         + BIRTH_WEIGHT * birth
         + ADDRESS_WEIGHT * address;
     let families_agree = family >= MIN_FAMILY_FOR_MATCH;
-    let possible_twins = families_agree && birth == BIRTH_EXACT && address >= SAME_ADDRESS;
+    let possible_twins = families_agree && birth == BIRTH_EXACT;
     let verdict = if families_agree && given == IDENTICAL && value >= MATCH_AT {
         Verdict::Match
     } else if possible_twins || value >= UNSURE_AT {

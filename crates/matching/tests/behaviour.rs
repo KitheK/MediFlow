@@ -120,6 +120,13 @@ fn twins_who_moved_apart_are_not_joined() {
 }
 
 #[test]
+fn possible_twins_without_an_address_go_to_a_person() {
+    let a = person("Aisha", "Novak", (2010, 5, 17), "");
+    let b = person("Cyrus", "Novak", (2010, 5, 17), "");
+    assert_eq!(verdict(&a, &b), Verdict::Unsure);
+}
+
+#[test]
 fn two_unnamed_newborns_go_to_a_person() {
     let a = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");
     let b = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");

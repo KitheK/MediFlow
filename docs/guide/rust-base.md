@@ -25,10 +25,11 @@ extra spaces, and tries the two names in both orders. The answer is `Match` (joi
 - Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
 - Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
   does a real person whose given name was mistyped once, because the two look the same.
-- Two newborns with no given name yet, at one address, also go to a person.
+- Two newborns with one family name and no given name yet also go to a person.
 - A birth date with one field wrong never joins. It goes to a person only when the names and address agree closely. A day and
   month swapped can still join.
 - A new address costs little, because people move.
+- Two different people whose names, birth date and address are all the same would be joined. Nothing in those four fields can tell them apart.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 

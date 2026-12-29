@@ -191,6 +191,9 @@ fn other_person_like(rng: &mut Rng, original: &Record) -> Record {
             other.family_name = original.family_name.clone();
             other.address = original.address.clone();
             other.birth_date = original.birth_date;
+            while other.given_name == original.given_name {
+                other.given_name = rng.pick(&GIVEN).to_string();
+            }
         }
         2 => {
             other.given_name = original.given_name.clone();
@@ -213,12 +216,6 @@ fn other_person_like(rng: &mut Rng, original: &Record) -> Record {
             }
         }
         _ => other.birth_date = original.birth_date,
-    }
-    if other.given_name == original.given_name
-        && other.family_name == original.family_name
-        && other.birth_date == original.birth_date
-    {
-        other.birth_date = other.birth_date + chrono::Days::new(400);
     }
     other
 }
