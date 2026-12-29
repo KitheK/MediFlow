@@ -112,6 +112,7 @@ didn't answer.
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
 | `DELIVER_EVENTS` | Worker only. Set to `1` to send events. Without it, the worker sends nothing |
 | `NATIONAL_URL` | Worker only, optional. Address of the national service. Without it, events go to the modules only |
+| `SEAL_BUCKET` | Worker only, optional. Bucket for the daily seals, created with object lock on. Needs `SEAL_ACCESS_KEY` and `SEAL_SECRET_KEY`; `SEAL_ENDPOINT` and `SEAL_REGION` are optional. Without it, nothing is sealed |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
@@ -145,6 +146,18 @@ transaction number, so the worker can't skip one that finished late.
 service when `NATIONAL_URL` is set, with the event and the worker's `region` as the contract's envelope. It notes each target that took an event and only then moves on, so stopping it at
 any moment loses no event and repeats none, except that a call that finished just before a crash is made once more, which
 the receivers must accept. A target that fails holds back every later event until it works.
+
+The worker also guards the national history. From the moment it starts, it adds each entry to a chain in which every
+hash covers the one before, so changing or removing one old entry breaks the chain from there on. It waits until an entry is
+older than a minute and every transaction that began before it has finished, so an entry that commits late is not skipped.
+`worker check` chains whatever is still waiting, recomputes the chain and names the first entry that was changed or removed;
+it fails if an old entry could not be chained. When `SEAL_BUCKET` is set, the worker also writes a seal once a day (day, last
+position, hash) to a bucket with object lock, once and with a lock that cannot be shortened, and only after every entry of
+that day is chained. The storage then refuses to
+remove what was written. A newer version or a delete mark can still be put on top of it, so `worker check` looks at every version
+of every seal, and fails if one was written over, deleted, not locked, or doesn't match the chain. That catches a chain that was
+rewritten whole. It also fails if a day after the first seal has none, or if nothing is sealed yet although the history is two days
+old. The two newest days may still be waiting. If the worker was stopped, it seals the days it missed when it starts again.
 
 ## Where the code is
 
@@ -192,6 +205,5 @@ curl -i http://localhost:8080/nowhere
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- The worker chaining the history, checking it and sealing each day (the rest of E7-3).
 - Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what work (E2-3), but reading the sign-in token is still missing, and emergency access at another hospital is refused until its use can be saved in the patient's history.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.

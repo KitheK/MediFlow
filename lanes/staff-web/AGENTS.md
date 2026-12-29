@@ -134,3 +134,8 @@ The shared look, every staff page, and the web app that runs today.
 - The screen draws only the QR code (`qrPath` from the sign-in card page). The code is not also written out, and the page shows no name or patient detail, because anyone in the waiting room can read it.
 - A failed request removes the old code and shows that it is trying again every 5 seconds, so a stale code is never left on the screen.
 - QR colours are black on white and not from the tokens, so any scanner reads them.
+
+## Settings page
+
+- Only what works is on the page: the signed-in person's name, username, email and role as read-only text (from `useAuth`, which reads them from the Keycloak profile), and Change password. The old Profile save, Notifications switches and System figures had no server behind them and are gone, so nothing is invented. Add a section only when a contract makes it work.
+- Change password calls `authApi.changePassword` as before. The browser checks only what the server would refuse anyway (an empty current password, fewer than 8 characters, a mismatch) so a typing slip sends nothing. The server's own `detail` is shown when it refuses, and what was typed stays. The passwords are cleared only after success and are never stored or logged. Problems show as an `alert` under the fields and success as a `status`, not as toasts, so the form is testable without the Toaster. The old Python server doesn't accept Keycloak tokens yet, so the call works only behind the gateway (see E8-19).

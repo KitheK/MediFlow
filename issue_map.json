@@ -1905,8 +1905,8 @@
         "The file storage refuses to change or delete a sealed day"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "worker-service"
@@ -2523,8 +2523,8 @@
         "Changing the password still works"
       ],
       "replaces": 12,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #12.",
       "router": [
         "staff-settings"
