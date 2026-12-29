@@ -65,8 +65,14 @@ every event. Any other address in `core`, except `/health/live`, answers 404, "n
 | `reports` | Reports, kept away from the live tables | E7-6 |
 | `exchange` | Sharing records with other systems in the FHIR format | E7-7 |
 
-Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
-fails, so no module can save a change without it.
+Every change must be written to the history in the same transaction, and so must every view of a record. `audit`
+keeps that history in its own table. A module calls `audit::record` inside the transaction that makes the change, so
+if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
+(viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
+holds the values, and a field whose name contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+The database refuses to update, delete or truncate an entry. `GET /audit/{record}` lists the newest entries for one
+record, up to 200, and opening that list is itself recorded. Until sign-in and the access rules are built, nobody
+is known and every request to it is refused.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".

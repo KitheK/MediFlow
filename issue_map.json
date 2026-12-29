@@ -1870,8 +1870,8 @@
         "The recent changes to one record can be listed for staff"
       ],
       "replaces": 15,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #15.",
       "router": [
         "audit"
