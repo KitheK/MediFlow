@@ -62,13 +62,23 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
   for tests. No page uses them yet.
+- **Setting up a sign-in from a card:** `/patient/join` is open to a signed-out person. A patient scans the QR code on
+  their printed card, which opens the page with the code after the `#` in the address. A browser never sends that part
+  to a server, so no server logs it, and the page removes it from the address bar as soon as it opens. The patient
+  enters their date of birth as day, month and year, and the page sends the two together in the body of
+  `redeem_sign_in_code`, never in an address. A wrong code, a wrong date of birth, an impossible date, and an expired or
+  locked code all show the same message, so nobody can learn which one was wrong. Too many tries shows a different
+  message that asks the person to wait. On success the page asks the browser to make a passkey that needs the screen
+  lock, then links to the sign-in page. If the browser refuses, a Try again button repeats only the passkey step. The
+  contract has no operation that hands the new passkey to the server, so the passkey is made in the browser but isn't
+  yet linked to the account.
 
 ## Where the code is
 
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except `patient/join` |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
@@ -96,4 +106,4 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 
 ## Not built yet
 
-- What goes in the 21 new pages, and the phone app.
+- What goes in the 20 other new pages, the server step that links the new passkey to the account, and the phone app.

@@ -2945,8 +2945,8 @@
         "The code travels after the # in the address, so no server ever logs it, and it leaves the address bar as soon as the page opens"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "patient-join"
