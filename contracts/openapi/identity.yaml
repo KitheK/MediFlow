@@ -352,7 +352,8 @@ paths:
       summary: Use a sign-in card to start making a passkey
       description: >-
         A wrong code, a wrong date of birth, an expired code and a used code all give the same 403 answer. Five
-        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success ends the patient's old passkeys, sessions and passes.
+        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success uses the code up. The patient's old
+        passkeys, sessions and passes end when `save_passkey` succeeds, so a failed try locks nobody out.
       x-callers:
         public: The patient has no passkey yet, so they can't be signed in. The code and the date of birth are the proof.
       requestBody:
@@ -363,7 +364,7 @@ paths:
               $ref: '#/components/schemas/RedeemSignInCode'
       responses:
         '200':
-          description: A short-lived token that lets the patient make a passkey
+          description: What the browser needs to make the passkey, for ten minutes
           content:
             application/json:
               schema:
@@ -429,7 +430,7 @@ paths:
               $ref: '#/components/schemas/RedeemSetupCode'
       responses:
         '200':
-          description: A short-lived token that lets the person make a passkey
+          description: What the browser needs to make the passkey, for ten minutes
           content:
             application/json:
               schema:
@@ -439,6 +440,40 @@ paths:
                   $ref: '#/components/examples/PasskeyStart'
         '403':
           $ref: '#/components/responses/CodeRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /passkeys:
+    post:
+      operationId: save_passkey
+      summary: Check a new passkey and save it
+      description: >-
+        The last step after `redeem_sign_in_code` or `redeem_setup_code`. The server checks that the token is unused and in time, and that the passkey
+        answers this token's challenge, comes from MediFlow's own address, belongs to `passkey_site` and used the
+        screen lock. It then ends the account's old passkeys, sessions and passes, saves the new passkey and uses the
+        token up. If saving fails, the old ones stay. A refused try may be repeated until the token expires.
+        Every refusal gives the same 403 `passkey_refused`. Saving is recorded.
+      x-callers:
+        public: The person has no passkey yet, so they can't be signed in. The token from the code is the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavePasskey'
+            examples:
+              made:
+                value:
+                  passkey_token: opaque-short-lived-token
+                  client_data: eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0
+                  attestation: o2NmbXRkbm9uZQ
+                  transports: [internal]
+      responses:
+        '204':
+          description: Saved. The person can now sign in with it
+        '403':
+          $ref: '#/components/responses/PasskeyRefused'
         '422':
           $ref: ../common.yaml#/components/responses/Invalid
         '429':
@@ -482,6 +517,17 @@ components:
               value:
                 code: code_refused
                 message: This code can't be used. Ask for a new one.
+    PasskeyRefused:
+      description: The passkey can't be saved
+      content:
+        application/json:
+          schema:
+            $ref: ../common.yaml#/components/schemas/Error
+          examples:
+            refused:
+              value:
+                code: passkey_refused
+                message: This passkey can't be saved. Try again, or ask for a new code.
   schemas:
     StaffRole:
       type: string
@@ -574,12 +620,37 @@ components:
           type: string
     PasskeyStart:
       type: object
-      required: [passkey_token, expires_at]
+      required: [passkey_token, expires_at, challenge, user_handle, passkey_site]
       properties:
         passkey_token:
           type: string
+        challenge:
+          type: string
+          description: Random bytes for this token only, in base64url
+        user_handle:
+          type: string
+          description: The account's handle in the sign-in server, in base64url. It holds no name or patient number
+        passkey_site:
+          type: string
+          description: The domain the passkey belongs to, shared by MediFlow and its sign-in server
         expires_at:
           $ref: ../common.yaml#/components/schemas/Time
+    SavePasskey:
+      type: object
+      required: [passkey_token, client_data, attestation, transports]
+      properties:
+        passkey_token:
+          type: string
+        client_data:
+          type: string
+          description: The browser's `clientDataJSON`, in base64url
+        attestation:
+          type: string
+          description: The browser's `attestationObject`, in base64url
+        transports:
+          type: array
+          items:
+            type: string
     PatientAccount:
       type: object
       required: [id, version, patient_id, status, changed_at]
@@ -600,6 +671,9 @@ components:
       value:
         passkey_token: opaque-short-lived-token
         expires_at: '2026-12-26T09:40:00Z'
+        challenge: 3q2-7wABAgMEBQYHCAkKCwwNDg8
+        user_handle: OGYwYzY4YjgtNGE1Yi00
+        passkey_site: mediflow.example
     Riverside:
       value:
         id: 019b5a00-0000-7000-8000-000000000001
