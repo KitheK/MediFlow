@@ -1,5 +1,6 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { usePatientClient } from '../record/client';
+import { DetailsScreen } from './DetailsScreen';
 
 export default function DetailsPage() {
-  return <NotBuilt page="My details" />;
+  return <DetailsScreen client={usePatientClient()} />;
 }

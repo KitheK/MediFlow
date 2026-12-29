@@ -108,9 +108,13 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 
 ## The patient pages
 
-A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Home and the frame are built; Visits, Decisions, Record and Details still say they aren't built yet. The frame fills the screen height: the top bar and the menu stay in place and only the page between them scrolls, so the menu is always in view.
+A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Home, the frame, Record and Details are built; Visits and Decisions still say they aren't built yet. The frame fills the screen height: the top bar and the menu stay in place and only the page between them scrolls, so the menu is always in view.
 
 Home greets the patient by first name. Anything waiting for their answer comes first, in a marigold box titled "Waiting for your answer", with the doctor's suggestion and a Read and answer button that goes to Decisions. A treatment counts as waiting while it is proposed, and again when the patient asked a question and the doctor has replied. While the doctor still has to reply, or once the patient has accepted or declined, it is not shown. When nothing is waiting, the box is not shown. Below it, Next appointment shows the soonest visit that is still ahead, with its day, time and kind, and a note when the hospital has not confirmed it yet or when the patient has asked to move it and the hospital has not answered. Without one it says "No appointment is booked." Request an appointment goes to Visits. Every page of the patient's treatments and appointments is read, until the server says there are no more. Their data cannot load yet, because the scheduling and decisions servers do not answer; until they do, Home shows that it can't load. If the page can't load, it says so instead of showing an empty home.
+
+My record (`/patient/record`) lists, newest first, every time the patient's record was looked at or changed, in plain words such as "A change was made to your details (phone)". It names what was touched, never the old or new values and never which member of staff. It shows the first page and a Show older entries button reads the next. A failed load says so instead of showing an empty list.
+
+My details (`/patient/details`) shows name, date of birth, insurance provider and insurance number as read-only text, with a line saying to show papers at the hospital's reception desk to correct them. Phone, email and address can be edited, and Save my details sends at once, only the fields that changed, with the version. If somebody else saved first, the server's message is shown and what was typed stays. After a save, the list of recent changes and views below reloads, so the change appears in it. These pages need the patients and history servers, which do not answer yet, so for now they show that they can't load.
 
 The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: no text box has a fixed height, long words wrap, and the page scrolls between the bar and the menu. The 44 pixel Sign out button is the only fixed size. Move and Cancel, shown on the mock-up, wait for the Visits page.
 
@@ -139,5 +143,5 @@ The code is shown once. Close card removes it from the screen for good, and the 
 
 ## Not built yet
 
-- What goes in the patient pages other than Home, and the phone app.
+- Editing the patient's other contacts (such as the emergency contact) on My details, the Visits and Decisions patient pages, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
