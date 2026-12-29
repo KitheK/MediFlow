@@ -190,8 +190,8 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
               header: 'Answer',
               render: (a: Appointment) => (
                 <>
-                  <Button onClick={() => open(a, 'confirm')}>{`Confirm ${personName(a.patient_id)}`}</Button>
-                  <Button onClick={() => open(a, 'decline')}>{`Turn down ${personName(a.patient_id)}`}</Button>
+                  <Button disabled={busy} onClick={() => open(a, 'confirm')}>{`Confirm ${personName(a.patient_id)}`}</Button>
+                  <Button disabled={busy} onClick={() => open(a, 'decline')}>{`Turn down ${personName(a.patient_id)}`}</Button>
                 </>
               ),
             },
