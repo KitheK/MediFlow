@@ -242,9 +242,28 @@ async fn without_any_keys_a_token_gets_503_and_an_open_address_still_works(db: P
     let token = signed("one", 1, &claims(json!({})));
     let status = ask(&routes, "/person", &token).await.0;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    let open = Request::get("/open").body(Body::empty()).unwrap();
-    assert_eq!(
-        routes.clone().oneshot(open).await.unwrap().status(),
-        StatusCode::OK
-    );
+    assert_eq!(ask(&routes, "/open", &token).await.0, StatusCode::OK);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_old_token_does_not_close_an_open_address(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    let old = signed("one", 1, &claims(json!({ "exp": in_minutes(-60) })));
+    assert_eq!(ask(&routes, "/open", &old).await.0, StatusCode::OK);
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_word_bearer_may_be_in_any_case(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    let token = signed("one", 1, &claims(json!({})));
+    for word in ["bearer", "BEARER"] {
+        let request = Request::get("/person")
+            .header("authorization", format!("{word} {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let answer = routes.clone().oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+    }
 }
