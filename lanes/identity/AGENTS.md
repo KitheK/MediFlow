@@ -33,5 +33,5 @@ Sign-in, passkeys, roles, patient accounts and sign-in cards.
 - `access::protect` reads `SIGN_IN_URL` itself through `platform::sign_in_from_env`, as `serve` does with its limits, because `App` is a shared shape that other lanes build. `Settings` checks the same value, so a service with a wrong one doesn't start. Without it nobody is known, never everybody. `protect_with` takes the address directly and is for tests.
 - Only RS256 and EdDSA are accepted, so a token signed with a public key as a shared secret is refused. Keys not marked `sig` are ignored, and so is a kind of key the library doesn't know.
 - A token with two of the seven roles is refused, because no rule says which one counts.
-- A bad token doesn't stop the request: the handler that asks for an `Actor` answers 401. The three public addresses must work even if a browser sends an old token.
+- A bad token doesn't stop the request: the handler that asks for an `Actor` answers 401. The three public addresses must work even if a browser sends an old token, and even when Keycloak is down. Then `identify` leaves a `NoKeys` on the request, and only a handler that asks who is there answers 503.
 - The lock around the keys is held during a fetch, at most two seconds, so a hundred requests at once make one fetch.

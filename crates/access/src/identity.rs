@@ -5,13 +5,13 @@ use axum::{
     extract::{FromRequestParts, Request, State},
     http::{StatusCode, header::AUTHORIZATION, request::Parts},
     middleware::{Next, from_fn_with_state},
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use platform::{App, SignIn};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::token::{Identity, Tokens};
+use crate::token::{Identity, NoKeys, Tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -57,8 +57,9 @@ async fn identify(
     let token = request
         .headers()
         .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
-        .map(str::to_owned);
+        .and_then(|value| value.to_str().ok()?.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token.to_owned());
     if let Some(token) = token {
         match tokens.read(&token).await {
             Ok(Some(Identity::Person(actor))) => {
@@ -68,7 +69,9 @@ async fn identify(
                 request.extensions_mut().insert(service);
             }
             Ok(None) => {}
-            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            Err(no_keys) => {
+                request.extensions_mut().insert(no_keys);
+            }
         }
     }
     next.run(request).await
@@ -91,9 +94,9 @@ impl FromRequestParts<App> for Service {
 }
 
 fn identified<T: Clone + Send + Sync + 'static>(parts: &Parts) -> Result<T, StatusCode> {
-    parts
-        .extensions
-        .get()
-        .cloned()
-        .ok_or(StatusCode::UNAUTHORIZED)
+    let missing = match parts.extensions.get::<NoKeys>() {
+        Some(_) => StatusCode::SERVICE_UNAVAILABLE,
+        None => StatusCode::UNAUTHORIZED,
+    };
+    parts.extensions.get().cloned().ok_or(missing)
 }

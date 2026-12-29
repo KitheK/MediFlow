@@ -31,6 +31,7 @@ pub enum Identity {
     Service(Service),
 }
 
+#[derive(Clone)]
 pub struct NoKeys;
 
 #[derive(Deserialize)]

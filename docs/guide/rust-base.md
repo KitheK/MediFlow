@@ -98,8 +98,8 @@ the address in `SIGN_IN_URL`, it is meant for MediFlow, and it hasn't expired. T
 have exactly one of the seven roles. A service is recognised by its own client name, which no person can sign in through.
 
 Keycloak's public keys are fetched when first needed and again after five minutes. If Keycloak can't be reached, the keys already
-held keep working, so people who are signed in can carry on. With no keys at all, a request with a readable token gets 503 instead of 401,
-because the person did nothing wrong. A key nobody knows causes at most one new fetch every ten seconds.
+held keep working, so people who are signed in can carry on. With no keys at all, a request with a readable token gets 503 instead of 401
+wherever sign-in is needed, because the person did nothing wrong. Addresses open to everyone still answer. A key nobody knows causes at most one new fetch every ten seconds.
 
 **What a person may do** comes from `access::allow`. An operation with no rule is refused. A role not in the contract's list is refused. Staff can open only records of their own hospital, and only an admin is exempt. A reason sent with the request must not be blank, or the request is refused. A reason does not skip the hospital check, so emergency access at another hospital is refused, and `allow` logs nothing. Recording an emergency use stays with the handler, through `audit::record`. A service passes `access::allow_service` only for an operation whose contract names it.
 
