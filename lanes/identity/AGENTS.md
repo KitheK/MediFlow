@@ -26,4 +26,8 @@ Sign-in, passkeys, roles, patient accounts and sign-in cards.
 - `access` reads every `contracts/openapi/*.yaml` at build time (`build.rs` lists the files), so a new contract or operation needs no edit there. Rules are keyed by `operationId`.
 - Hospital check: when an operation names a hospital, the person's hospital must be the same one, and a person with no hospital is refused. Only `admin` is exempt. Emergency access does not skip this check: other-hospital emergency access is refused until its use can be recorded. A blank reason is refused.
 - `access` can't call `audit` (audit depends on access, and `record` needs the handler's transaction), so `allow` logs nothing. The handler writes any emergency reason with `audit::record`.
-- Not built yet: reading the sign-in token (needs the Keycloak address, the role and hospital claims, and the service clients, none of which exist).
+- Access tokens carry `sub` (the person), `realm_access.roles`, `hospital_id` and the audience `mediflow`. The hospital is a user attribute that the user profile lets only an administrator see or change, so a person can't move themselves through Keycloak's account page. The mappers sit on each client, because naming `clientScopes` in the realm file would replace the ones Keycloak makes itself.
+- A service is recognised by `azp`, one of `mediflow-core`, `mediflow-mpi`, `mediflow-pass` or `mediflow-worker`. Those clients allow only the service's own sign-in, so no person's token can carry that `azp`.
+- The realm file names no secrets. Keycloak makes one for each service client at the first import, and whoever sets up the servers reads it from there.
+- The test browser waits up to 30 seconds for each command. Five was too short on a busy CI machine and turned `main` red.
+- Not built yet: reading the token in `access`.

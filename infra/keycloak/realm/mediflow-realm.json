@@ -39,6 +39,11 @@
     { "alias": "webauthn-register-passwordless", "name": "Webauthn Register Passwordless", "providerId": "webauthn-register-passwordless", "enabled": true, "defaultAction": false, "priority": 30 },
     { "alias": "delete_credential", "name": "Delete Credential", "providerId": "delete_credential", "enabled": true, "defaultAction": false, "priority": 40 }
   ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      { "providerId": "declarative-user-profile", "config": { "kc.user.profile.config": ["{\"attributes\":[{\"name\":\"username\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]}},{\"name\":\"email\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]}},{\"name\":\"firstName\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]}},{\"name\":\"lastName\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]}},{\"name\":\"hospital_id\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$\",\"error-message\":\"A hospital ID is needed\"}}}]}"] } }
+    ]
+  },
   "roles": {
     "realm": [
       { "name": "patient" },
@@ -59,7 +64,11 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": ["http://localhost:3000/*"],
       "webOrigins": ["http://localhost:3000"],
-      "attributes": { "pkce.code.challenge.method": "S256" }
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        { "name": "for-mediflow", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": { "included.custom.audience": "mediflow", "access.token.claim": "true", "id.token.claim": "false" } },
+        { "name": "hospital", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper", "config": { "user.attribute": "hospital_id", "claim.name": "hospital_id", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false" } }
+      ]
     },
     {
       "clientId": "mediflow-enrol",
@@ -86,6 +95,42 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "optionalClientScopes": ["kc-admin-api"]
+    },
+    {
+      "clientId": "mediflow-core",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{ "name": "for-mediflow", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": { "included.custom.audience": "mediflow", "access.token.claim": "true", "id.token.claim": "false" } }]
+    },
+    {
+      "clientId": "mediflow-mpi",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{ "name": "for-mediflow", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": { "included.custom.audience": "mediflow", "access.token.claim": "true", "id.token.claim": "false" } }]
+    },
+    {
+      "clientId": "mediflow-pass",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{ "name": "for-mediflow", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": { "included.custom.audience": "mediflow", "access.token.claim": "true", "id.token.claim": "false" } }]
+    },
+    {
+      "clientId": "mediflow-worker",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [{ "name": "for-mediflow", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": { "included.custom.audience": "mediflow", "access.token.claim": "true", "id.token.claim": "false" } }]
     }
   ],
   "users": [
