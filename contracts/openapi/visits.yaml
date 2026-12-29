@@ -436,9 +436,9 @@ paths:
     post:
       operationId: propose_treatment
       summary: Propose a treatment to a patient
+      description: A doctor works only with patients of their own hospital. Any other patient answers 404.
       x-callers:
-        roles:
-          - doctor
+        roles: [doctor]
       requestBody:
         required: true
         content:
@@ -572,9 +572,9 @@ paths:
     get:
       operationId: get_treatment
       summary: Open a treatment with its current version and every answer
+      description: A doctor opens only treatments of their own hospital. Any other treatment answers 404.
       x-callers:
-        roles:
-          - doctor
+        roles: [doctor]
       responses:
         '200':
           description: The treatment
@@ -597,9 +597,9 @@ paths:
     post:
       operationId: reply_to_treatment_question
       summary: Reply to a patient's question about a treatment
+      description: A doctor replies only to treatments of their own hospital. Any other treatment answers 404.
       x-callers:
-        roles:
-          - doctor
+        roles: [doctor]
       requestBody:
         required: true
         content:
@@ -646,7 +646,7 @@ paths:
       description: >-
         After this, the patient's answer can no longer change. Allowed only when the status is
         `accepted`. A treatment in any other status answers 409 with `step_refused`. A doctor works only on treatments of
-        their own hospital.
+        their own hospital. Any other treatment answers 404.
       x-callers:
         roles:
           - doctor
