@@ -113,7 +113,7 @@ staff member's own hospital, and the patient sees it in their receipts, marked a
 ### The visits contract
 
 [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
-confirmed, moved, arrived, completed and cancelled:
+confirmed, moved, arrived, completed and cancelled, and how a treatment is proposed and answered:
 
 - A patient asks for an appointment at `/my/appointments`, lists their own there and opens one. The patient is the one
   signed in, never a field of the request.
@@ -129,9 +129,15 @@ confirmed, moved, arrived, completed and cancelled:
 - An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
 
-Staff's list of appointments, the care pass service's own operations, proposed treatments with their answers, and the
-waiting list are still to come, as later parts of the same issue. No server enforces any of this yet, and Kithe still
-has to approve the whole contract.
+- A doctor proposes a treatment to a patient at `/patients/{patient_id}/treatments`, and writes the reply to a patient's
+  question. A doctor opens one at `/treatments/{treatment_id}` to see its current `version` and every answer. A patient lists their own treatments at `/my/treatments` and answers one: accepted, declined or a question.
+- Every answer is a new entry in the treatment's `answers`, and none is overwritten. The patient can answer again until a
+  doctor marks the treatment started, and not after. A doctor can start only an accepted treatment. A reply leaves the status unchanged. A patient sees and answers only their own treatments. A doctor proposes,
+  opens, replies to and starts only treatments of their own hospital. A patient gets 404 for
+  another patient's treatment, a doctor gets 404 for another hospital's, and a wrong role gets 403. An outdated `version` answers 409 with `outdated_version`, and a refused step with `step_refused`.
+
+Staff's list of appointments, the care pass service's own operation and the waiting list are still to come, as a later
+part of the same issue. No server enforces any of this yet, and the contract is checked by `make contracts-check`.
 
 ### The national contract and the events
 

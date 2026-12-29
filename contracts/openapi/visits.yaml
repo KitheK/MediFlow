@@ -426,10 +426,272 @@ paths:
           $ref: '#/components/responses/StepRefused'
         '422':
           $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/treatments:
+    parameters:
+      - name: patient_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: propose_treatment
+      summary: Propose a treatment to a patient
+      description: A doctor works only with patients of their own hospital. Any other patient answers 404.
+      x-callers:
+        roles: [doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - summary
+              additionalProperties: false
+              properties:
+                summary:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '201':
+          description: The proposed treatment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                proposed:
+                  $ref: '#/components/examples/Proposed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/treatments:
+    get:
+      operationId: list_my_treatments
+      summary: List the signed-in patient's own treatments, with every answer given
+      x-callers:
+        roles:
+          - patient
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of treatments, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Treatment'
+              examples:
+                last_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000301
+                        version: 1
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        hospital_id: 019b5a00-0000-7000-8000-000000000001
+                        summary: A course of physiotherapy, twice a week for six weeks.
+                        status: proposed
+                        answers: []
+                        created_at: '2026-12-26T10:00:00Z'
+                        changed_at: '2026-12-26T10:00:00Z'
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/treatments/{treatment_id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/TreatmentId'
+    post:
+      operationId: answer_treatment
+      summary: Accept, decline or ask about a proposed treatment
+      description: >-
+        Every answer is a new entry and none is overwritten. A patient may answer again until the treatment has
+        started, and not after. The signed-in patient may answer only their own treatments. Any other treatment
+        answers 404. A `question` answer should carry a `note`.
+      x-callers:
+        roles:
+          - patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+                - choice
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                choice:
+                  $ref: '#/components/schemas/AnswerChoice'
+                note:
+                  type: string
+                  maxLength: 300
+      responses:
+        '201':
+          description: The treatment with the new answer added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                answered:
+                  $ref: '#/components/examples/Answered'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /treatments/{treatment_id}:
+    parameters:
+      - $ref: '#/components/parameters/TreatmentId'
+    get:
+      operationId: get_treatment
+      summary: Open a treatment with its current version and every answer
+      description: A doctor opens only treatments of their own hospital. Any other treatment answers 404.
+      x-callers:
+        roles: [doctor]
+      responses:
+        '200':
+          description: The treatment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                answered:
+                  $ref: '#/components/examples/Answered'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /treatments/{treatment_id}/reply:
+    parameters:
+      - $ref: '#/components/parameters/TreatmentId'
+    post:
+      operationId: reply_to_treatment_question
+      summary: Reply to a patient's question about a treatment
+      description: A doctor replies only to treatments of their own hospital. Any other treatment answers 404.
+      x-callers:
+        roles: [doctor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+                - reply
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                reply:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: The treatment with the reply added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                replied:
+                  $ref: '#/components/examples/Replied'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /treatments/{treatment_id}/start:
+    parameters:
+      - $ref: '#/components/parameters/TreatmentId'
+    post:
+      operationId: start_treatment
+      summary: Mark that a treatment has started
+      description: >-
+        After this, the patient's answer can no longer change. Allowed only when the status is
+        `accepted`. A treatment in any other status answers 409 with `step_refused`. A doctor works only on treatments of
+        their own hospital. Any other treatment answers 404.
+      x-callers:
+        roles:
+          - doctor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              additionalProperties: false
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The treatment, now started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                started:
+                  $ref: '#/components/examples/Started'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: '#/components/responses/StepRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
 components:
   parameters:
     AppointmentId:
       name: appointment_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    TreatmentId:
+      name: treatment_id
       in: path
       required: true
       schema:
@@ -527,6 +789,80 @@ components:
             - string
             - 'null'
           maxLength: 300
+        created_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    AnswerChoice:
+      type: string
+      enum:
+        - accepted
+        - declined
+        - question
+    Treatment:
+      type: object
+      required:
+        - id
+        - version
+        - patient_id
+        - hospital_id
+        - summary
+        - status
+        - answers
+        - created_at
+        - changed_at
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        summary:
+          type: string
+          maxLength: 500
+        status:
+          type: string
+          enum:
+            - proposed
+            - accepted
+            - declined
+            - question
+            - started
+          description: Follows the newest patient answer, and a doctor's reply leaves it unchanged. `started` ends any change of answer.
+        answers:
+          type: array
+          description: Every answer and reply in order. None is ever overwritten.
+          items:
+            type: object
+            required:
+              - id
+              - by
+              - choice
+              - note
+              - created_at
+            properties:
+              id:
+                $ref: ../common.yaml#/components/schemas/Id
+              by:
+                type: string
+                enum:
+                  - patient
+                  - doctor
+              choice:
+                oneOf:
+                  - $ref: '#/components/schemas/AnswerChoice'
+                  - type: 'null'
+                description: Null for a doctor's reply.
+              note:
+                type:
+                  - string
+                  - 'null'
+                maxLength: 500
+              created_at:
+                $ref: ../common.yaml#/components/schemas/Time
         created_at:
           $ref: ../common.yaml#/components/schemas/Time
         changed_at:
@@ -644,3 +980,67 @@ components:
         decline_reason: null
         created_at: '2026-12-26T10:00:00Z'
         changed_at: '2026-12-31T09:30:00Z'
+    Proposed:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 1
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        summary: A course of physiotherapy, twice a week for six weeks.
+        status: proposed
+        answers: []
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T10:00:00Z'
+    Answered:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 2
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        summary: A course of physiotherapy, twice a week for six weeks.
+        status: accepted
+        answers:
+          - id: 019b5a00-0000-7000-8000-000000000401
+            by: patient
+            choice: accepted
+            note: null
+            created_at: '2026-12-26T12:00:00Z'
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T12:00:00Z'
+    Replied:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 3
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        summary: A course of physiotherapy, twice a week for six weeks.
+        status: question
+        answers:
+          - id: 019b5a00-0000-7000-8000-000000000402
+            by: patient
+            choice: question
+            note: Can the sessions be in the evening?
+            created_at: '2026-12-26T12:00:00Z'
+          - id: 019b5a00-0000-7000-8000-000000000403
+            by: doctor
+            choice: null
+            note: Yes, evening slots are available.
+            created_at: '2026-12-26T13:00:00Z'
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T13:00:00Z'
+    Started:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 3
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        summary: A course of physiotherapy, twice a week for six weeks.
+        status: started
+        answers:
+          - id: 019b5a00-0000-7000-8000-000000000401
+            by: patient
+            choice: accepted
+            note: null
+            created_at: '2026-12-26T12:00:00Z'
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-27T09:00:00Z'
