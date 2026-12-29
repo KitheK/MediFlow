@@ -2923,8 +2923,8 @@
         "Name, date of birth and insurance are read-only, with a line on how to correct them"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "patient-record",

@@ -114,7 +114,7 @@ Home greets the patient by first name. Anything waiting for their answer comes f
 
 My record (`/patient/record`) lists, newest first, every time the patient's record was looked at or changed, in plain words such as "A change was made to your details (phone)". It names what was touched, never the old or new values and never which member of staff. It shows the first page and a Show older entries button reads the next. A failed load says so instead of showing an empty list.
 
-My details (`/patient/details`) shows name, date of birth, insurance provider and insurance number as read-only text, with a line saying to show papers at the hospital's reception desk to correct them. Phone, email and address can be edited, and Save my details sends at once, only the fields that changed, with the version. If somebody else saved first, the server's message is shown and what was typed stays. After a save, the list of recent changes and views below reloads, so the change appears in it. If the connection drops during a save, the page says MediFlow couldn't be reached and the button works again. Show older entries is disabled while it loads. These pages need the patients and history servers, which do not answer yet, so for now they show that they can't load.
+My details (`/patient/details`) shows name, date of birth, insurance provider and insurance number as read-only text, with a line saying to show papers at the hospital's reception desk to correct them. Phone, email and address can be edited, and Save my details sends at once, only the fields that changed, with the version. If somebody else saved first, the server's message is shown and what was typed stays. Below it, Your contacts lists the contacts on file, each with its phone, email and an Emergency contact box; Save for one contact sends at once, only what changed, with that contact's version. A refusal shows the server's message and keeps what was typed. After a save, the list of recent changes and views below reloads, so the change appears in it. If the connection drops during a save, the page says MediFlow couldn't be reached and the button works again. Show older entries is disabled while it loads. These pages need the patients and history servers, which do not answer yet, so for now they show that they can't load.
 
 The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: no text box has a fixed height, long words wrap, and the page scrolls between the bar and the menu. The 44 pixel Sign out button is the only fixed size. Move and Cancel, shown on the mock-up, wait for the Visits page.
 
@@ -143,5 +143,5 @@ The code is shown once. Close card removes it from the screen for good, and the 
 
 ## Not built yet
 
-- Editing the patient's other contacts (such as the emergency contact) on My details, the Visits and Decisions patient pages, and the phone app.
+- The Visits and Decisions patient pages, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
