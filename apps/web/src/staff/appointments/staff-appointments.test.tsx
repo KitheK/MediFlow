@@ -143,3 +143,20 @@ test('a failed load says so', async () => {
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
 });
+
+test('while an answer is being sent, no other request can be opened', async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  serve([http.post(`${base}/appointments/:id/confirm`, async () => {
+    await held;
+    return HttpResponse.json(appointment('a1', 'confirmed') as never);
+  })]);
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm Ada Example' }));
+  await userEvent.type(screen.getByLabelText('How to prepare'), 'Water only.');
+  await userEvent.click(screen.getByRole('button', { name: 'Send confirmation' }));
+  expect(screen.getByRole('button', { name: 'Confirm Ada Example' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Turn down Ada Example' })).toBeDisabled();
+  release();
+  await screen.findByText('Appointment confirmed.');
+});
