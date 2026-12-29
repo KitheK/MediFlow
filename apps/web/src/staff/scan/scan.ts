@@ -1,4 +1,6 @@
+import { createApiClient } from 'api-client';
 import api from '../../app/http';
+import { getAccessToken } from '../../app/session';
 
 export interface Scan {
   scan_id: string;
@@ -32,8 +34,26 @@ export const notShownSections = [
   { key: 'contact', label: 'Contact details' },
 ];
 
-export const scanCode = async (code: string): Promise<Scan> =>
-  (await api.post('/api/scans', { code: code.trim() })).data;
+const client = () => {
+  const made = createApiClient(api.defaults.baseURL || window.location.origin);
+  made.use({
+    onRequest: ({ request }) => {
+      const token = getAccessToken();
+      if (token) request.headers.set('Authorization', `Bearer ${token}`);
+      return request;
+    },
+  });
+  return made;
+};
 
-export const confirmScan = async (scanId: string): Promise<Grant> =>
-  (await api.post(`/api/scans/${scanId}/confirm`)).data;
+export const scanCode = async (code: string): Promise<Scan> => {
+  const { data } = await client().POST('/scans', { body: { code: code.trim() } });
+  if (!data) throw new Error('refused');
+  return data as Scan;
+};
+
+export const confirmScan = async (scanId: string): Promise<Grant> => {
+  const { data } = await client().POST('/scans/{scan_id}/confirm', { params: { path: { scan_id: scanId } } });
+  if (!data) throw new Error('refused');
+  return data as Grant;
+};

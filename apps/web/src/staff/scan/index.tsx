@@ -17,8 +17,10 @@ export default function ScanPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const current = useRef('');
 
   const reset = useCallback(() => {
+    current.current = '';
     setStep({ name: 'ready' });
     setCode('');
     setError('');
@@ -32,6 +34,7 @@ export default function ScanPage() {
     try {
       const scan = await scanCode(value);
       setCamera(false);
+      current.current = scan.scan_id;
       setStep({ name: 'confirm', scan });
     } catch {
       setError('This could not be opened.');
@@ -58,16 +61,21 @@ export default function ScanPage() {
   };
 
   const confirm = async (scan: Scan) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError('');
     try {
       await confirmScan(scan.scan_id);
+      if (current.current !== scan.scan_id) return;
       setStep({ name: 'view', scan });
     } catch {
+      if (current.current !== scan.scan_id) return;
       setError('This could not be opened.');
       setCode('');
       setStep({ name: 'ready' });
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -92,7 +100,7 @@ export default function ScanPage() {
         <Button variant="primary" disabled={busy} onClick={() => void confirm(scan)}>
           Yes, this is the patient
         </Button>
-        <Button onClick={reset}>No, cancel</Button>
+        <Button disabled={busy} onClick={reset}>No, cancel</Button>
       </section>
     );
   }

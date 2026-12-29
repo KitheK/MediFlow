@@ -36,11 +36,14 @@ export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
         if (!context) return;
         context.drawImage(element, 0, 0);
         const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        let code: string;
         try {
-          onCode(decodeQR({ width: frame.width, height: frame.height, data: frame.data }));
+          code = decodeQR({ width: frame.width, height: frame.height, data: frame.data });
         } catch {
           return;
         }
+        if (timer) clearInterval(timer);
+        onCode(code);
       }, 300);
     };
     void start();

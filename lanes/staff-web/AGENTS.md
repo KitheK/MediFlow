@@ -64,11 +64,11 @@ The shared look, every staff page, and the web app that runs today.
 
 ## Scan page
 
-- `staff/scan` asks `POST /scans` with the typed or scanned code. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- `staff/scan` calls `POST /scans` and `POST /scans/{scan_id}/confirm` through `createApiClient`, as Admissions does, never with `/api` paths. A confirm result counts only while its scan is still the current one, so a cancel or expiry during confirm can't open the view. Cancel is disabled while a confirm is sent, and the camera stops after its first decode. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
 - Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
 - The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
 - The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
-- The page opens for every staff role until `app/pages.tsx` can limit it to nurses and doctors, as `/scans` does. The server refuses the others.
+- `app/pages.tsx` opens the page with `canOpenPatients` (nurses, doctors, admins). The contract lets only nurses and doctors scan, so the server refuses an admin.
 
 ## Admissions page
 
