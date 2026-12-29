@@ -70,3 +70,10 @@ The shared look, every staff page, and the web app that runs today.
 - There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
 
 - **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.
+
+## Sign-in card page
+
+- The page is opened as `/staff/invite?patient=<id>`, because the card is made for one patient. Without that it says so.
+- The code lives only in the screen's state. Closing the card clears it, and nothing is written to storage, the address or a log, so it cannot be reopened. Making a new card cancels the old one on the server.
+- The QR code carries `<origin>/patient/join#<code>`. The code is after the `#` so the browser never sends it to a server. `qr` draws it as one SVG path with its own quiet border, so a printed card scans on white paper.
+- Printing uses the browser's print dialog (`window.print`).

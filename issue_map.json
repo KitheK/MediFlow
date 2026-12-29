@@ -2690,8 +2690,8 @@
         "The printed QR code carries the code after the # in the address"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-invite"

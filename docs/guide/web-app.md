@@ -69,7 +69,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions and the sign-in card |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
@@ -94,6 +94,12 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 2. Open <http://localhost:3000>. Signing in needs a Keycloak, set with `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`.
 
 `make web-test` runs the tests and checks that the app builds.
+
+## The patient sign-in card
+
+Open `/staff/invite?patient=<id>` and choose Make card. The page shows a QR code and the written code. The QR code holds the address `/patient/join#<code>`; the part after the `#` is the code, which the browser never sends to a server. Print card opens the browser's print dialog.
+
+The code is shown once. Close card removes it from the screen for good, and the page offers only a new card, which cancels the old one. Only a nurse, doctor or admin may make a card, and each lasts seven days.
 
 ## Not built yet
 
