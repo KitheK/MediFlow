@@ -1,0 +1,138 @@
+.mf-frame {
+  display: flex;
+  min-height: 100vh;
+  background: var(--color-mist);
+  color: var(--color-ink-900);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+}
+
+.mf-bar {
+  display: none;
+}
+
+.mf-menu {
+  flex: none;
+  box-sizing: border-box;
+  width: 248px;
+  padding: var(--space-6) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  background: var(--color-paper);
+  border-right: 1px solid var(--color-line);
+}
+
+.mf-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mf-menu-heading {
+  padding: 0 var(--space-3) var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--color-ink-600);
+}
+
+.mf-brand {
+  padding: 0 var(--space-3);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.mf-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: 8px;
+  color: var(--color-ink-900);
+  text-decoration: none;
+}
+
+.mf-link[aria-current='page'] {
+  background: var(--color-teal-50);
+  color: var(--color-teal-700);
+  font-weight: 700;
+}
+
+.mf-link:focus-visible,
+.mf-icon-button:focus-visible {
+  outline: 3px solid var(--color-teal-700);
+  outline-offset: 2px;
+}
+
+.mf-account {
+  margin-top: auto;
+  padding: var(--space-4) 0 0 var(--space-3);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  align-items: center;
+}
+
+.mf-account-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.mf-account-role {
+  font-size: var(--font-size-small);
+  color: var(--color-ink-600);
+}
+
+.mf-icon-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-900);
+  cursor: pointer;
+}
+
+.mf-page {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6);
+}
+
+@media (max-width: 800px) {
+  .mf-frame {
+    flex-direction: column;
+  }
+
+  .mf-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-paper);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .mf-menu {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .mf-menu[data-open='false'] {
+    display: none;
+  }
+
+  .mf-page {
+    padding: var(--space-4);
+  }
+}
+
+.mf-icon-button[aria-current='page'] {
+  background: var(--color-teal-50);
+  color: var(--color-teal-700);
+}

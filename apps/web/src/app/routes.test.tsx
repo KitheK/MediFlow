@@ -86,5 +86,5 @@ test('an unknown address in the staff area leads to the dashboard', async () => 
   await open('/nowhere', 'nurse');
 
   expect(await screen.findByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/dashboard');
+  expect(window.location.pathname).toBe('/staff/dashboard');
 });

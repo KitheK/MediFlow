@@ -79,6 +79,14 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
 [#118](https://github.com/KitheK/MediFlow/pull/118) added the places for the new pages. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
 
+## The menu
+
+Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hospital (Staff, Beds and equipment) and Insight (Analytics). Settings and Sign out sit at the bottom, beside the person's name and role. A role sees only the pages it can open, so a manager has no Patients or Appointments. Care decisions is not in the menu until that page works.
+
+The page you are on is highlighted and announced as the current page. On a phone the menu hides behind a button at the top. It closes when you pick a page or press Escape.
+
+The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
+
 ## Try it
 
 1. Run `make web-start`.
@@ -88,6 +96,5 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 
 ## Not built yet
 
-- The new menu, the phone menu and the redirects from the old addresses, which are the rest of the menu and sign-in work.
 - What goes in the 21 new pages, and the phone app.
 - The edit button on the Patients page does nothing.

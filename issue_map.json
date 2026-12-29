@@ -2312,8 +2312,8 @@
         "A patient who opens a staff address is sent to their own home page"
       ],
       "replaces": 8,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #8.",
       "router": [
         "web-frame"
