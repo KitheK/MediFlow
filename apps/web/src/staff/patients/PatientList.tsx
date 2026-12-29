@@ -27,6 +27,7 @@ export function PatientList({ client }: { client: Client }) {
       return;
     }
     setMessage('');
+    setResults(null);
     let found: Summary[] | undefined;
     try {
       found = await allPages<Summary>(async (after) =>
