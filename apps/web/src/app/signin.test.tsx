@@ -42,7 +42,7 @@ test.each(['https://evil.example/', '//evil.example'])('a return address of %s i
   visit('/auth/callback?code=1', fakeManager({ state }));
 
   expect(await screen.findByRole('navigation', { name: 'Main menu' })).toBeInTheDocument();
-  expect(window.location.pathname).toBe('/dashboard');
+  expect(window.location.pathname).toBe('/staff/dashboard');
 });
 
 test('a sign-in that fails says so and offers another try', async () => {
@@ -75,7 +75,7 @@ test('signing out forgets the person and ends the Keycloak session', async () =>
   const manager = visit('/auth/callback?code=1');
   await screen.findByRole('navigation', { name: 'Main menu' });
 
-  await userEvent.click(screen.getByTitle('Logout'));
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
   expect(manager.removeUser).toHaveBeenCalled();
   expect(manager.signoutRedirect).toHaveBeenCalled();
