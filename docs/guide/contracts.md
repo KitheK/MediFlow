@@ -68,6 +68,9 @@ admin may add or change one. The contract says that a manager sees only staff at
 person's role or hospital ends their sessions. No server enforces this yet. Patients read their session at
 `/my/session` and their account at `/my/account`. A nurse, doctor or admin makes a card for a patient, and an admin makes a setup code for
 staff. The two operations that use a code are public, give one answer for every refusal, and are rate limited.
+So is `save_passkey` (`POST /passkeys`), which comes after either one. The contract requires it to check the new
+passkey and save it. The contract also requires that using a card ends the old passkeys, sessions and passes at once, so a stolen phone loses its access,
+and that a person whose passkey isn't saved within ten minutes needs a new code. **None of this runs yet.** The accounts service (E2-5) has to build it.
 [How each kind of sign-in works, and how it could be misused](../design/sign-in.md).
 
 ### The patients contract
@@ -266,6 +269,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - The rest of the other contracts. Each area writes its own first; the visits contract is written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
-- A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
+- A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes. Nothing makes a sign-in card, checks a new passkey, saves it or ends old access either (E2-5).
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
 - Proof that the FHIR shapes pass the official HL7 validator. E7-7 runs it, and it cannot change the national contract, so any gap it finds comes back to this contract.

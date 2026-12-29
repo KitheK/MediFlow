@@ -19,14 +19,16 @@ The test starts a real Keycloak and a real browser with a pretend passkey device
 
 ```mermaid
 sequenceDiagram
+  participant B as Patient's browser
   participant S as Accounts service
   participant K as Keycloak
-  participant B as Patient's browser
-  S->>K: Make the account with a password nobody sees
-  S->>K: Log in with it, stop at the passkey page
-  S->>B: Hand over that half-finished login
-  B->>K: Make the passkey
-  S->>K: Delete the password
+  B->>S: Send the card's code and the date of birth
+  S->>K: Make the account, with no password
+  S->>B: Send a challenge, a random value used for this passkey only
+  B->>B: Make the passkey on MediFlow's own page
+  B->>S: Send the new passkey
+  S->>S: Check the challenge, the address and the screen lock
+  S->>K: Save the passkey
   B->>K: Later: sign in with the passkey
 ```
 
@@ -35,10 +37,11 @@ sequenceDiagram
 - **Locking.** Five wrong tries lock the account for 15 minutes, never for good. The "two quick failures" rule is switched
   off, so five means five.
 - **Password change.** The change page always ends the person's other sessions. The usual tick box is hidden and fixed to on.
-- **Making the first passkey** uses a second client, `mediflow-enrol`, which is the only one that accepts a password. The
-  accounts service (E2-5) uses it after it has checked a card or a setup code, then deletes the password. This client is private (its code can't be swapped for a token without a secret), has no
-  roles, and asks for the passkey as well if the account already has one. The test does those steps itself,
-  because that service does not exist yet.
+- **Making the first passkey** is MediFlow's own step. The patient never leaves MediFlow's page. The accounts service (E2-5)
+  will check the new passkey and save it in Keycloak. A test shows that Keycloak accepts a passkey saved this way and signs the person in.
+  The checking itself is not built yet, and the test doesn't do it.
+- **A client that takes a password, `mediflow-enrol`,** is left from an earlier way of making the first passkey. It is switched off.
+  The tests switch it on for themselves, because the password change test needs it.
 
 ## Where the code is
 

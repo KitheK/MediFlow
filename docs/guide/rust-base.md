@@ -39,7 +39,7 @@ extra spaces, and tries the two names in both orders. The answer is `Match` (joi
 | --- | --- | --- |
 | `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
-| `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
+| `worker` | Sends each event to every module and the national service | Can do so in a loop, in order, but only when `DELIVER_EVENTS=1`. By default it starts, and warns that events are saved but not sent |
 | `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
 | `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
@@ -107,6 +107,8 @@ didn't answer.
 | `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
 | `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+| `DELIVER_EVENTS` | Worker only. Set to `1` to send events. Without it, the worker sends nothing |
+| `NATIONAL_URL` | Worker only, optional. Address of the national service. Without it, events go to the modules only |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
@@ -134,7 +136,12 @@ sequenceDiagram
 ```
 
 The rule is that an event carries IDs, never a name or a medical detail. Each keeps its position and its
-transaction number, so the worker, once it sends them, can't skip one that finished late.
+transaction number, so the worker can't skip one that finished late.
+
+**The worker** can send events in order. It stays off unless `DELIVER_EVENTS` is `1`, because every module's `on_event` still refuses, so the first event would stop the queue for good. Once on, it calls every module's `on_event`, and `POST /internal/events` of the national
+service when `NATIONAL_URL` is set, with the event and the worker's `region` as the contract's envelope. It notes each target that took an event and only then moves on, so stopping it at
+any moment loses no event and repeats none, except that a call that finished just before a crash is made once more, which
+the receivers must accept. A target that fails holds back every later event until it works.
 
 ## Where the code is
 
@@ -180,7 +187,8 @@ curl -i http://localhost:8080/nowhere
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
 - What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
-- What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
+- What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
+- The worker chaining the history, checking it and sealing each day (the rest of E7-3).
 - Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.
