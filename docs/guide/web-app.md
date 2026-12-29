@@ -7,10 +7,11 @@ sees depends on their role.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
-| Dashboard, Analytics | Figures and charts from the server | All staff. Money only for managers, analysts and admins |
-| Patients | The patient list | Nurses, doctors and admins |
-| Resources | Departments, beds, staff and equipment | All staff |
-| Appointments, Doctors | Sample data, marked as such. The server has nothing for them yet | All staff |
+| Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
+| Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
+
+The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
+reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
 
 ## How it works
 
@@ -29,11 +30,11 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
-  others. No menu links to them. They hold no records.
+  others. The menu links to the staff ones listed under The menu, except Care decisions. They hold no records.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
-  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
-  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so
+  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
+  pages, which no address reaches now, don't. The lettering files come from the installed package, so
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
@@ -81,7 +82,7 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 
 ## The menu
 
-Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hospital (Staff, Beds and equipment) and Insight (Analytics). Settings and Sign out sit at the bottom, beside the person's name and role. A role sees only the pages it can open, so a manager has no Patients or Appointments. Care decisions is not in the menu until that page works.
+Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hospital (Staff, Beds and equipment; the approved mock-up also lists Departments, Beds and Equipment as separate pages, which don't exist yet) and Insight (Analytics). Settings and Sign out sit at the bottom, beside the person's name and role. A role sees only the pages it can open, so a manager has no Patients or Appointments. Care decisions is not in the menu until that page works.
 
 The page you are on is highlighted and announced as the current page. On a phone the menu hides behind a button at the top. It closes when you pick a page or press Escape.
 
@@ -97,4 +98,3 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 ## Not built yet
 
 - What goes in the 21 new pages, and the phone app.
-- The edit button on the Patients page does nothing.

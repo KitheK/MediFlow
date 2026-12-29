@@ -76,7 +76,8 @@ test.each([
 ])('the old address %s leads to %s', async (old, current) => {
   await openAs('admin', old);
 
-  expect(await screen.findByTestId('page')).toBeInTheDocument();
+  const page = await screen.findByTestId('page');
+  expect(page).toHaveAttribute('data-folder', current.slice(1));
   expect(window.location.pathname).toBe(current);
 });
 
