@@ -959,8 +959,8 @@
         "An internal operation accepts only the service named in its contract"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "access"
