@@ -135,3 +135,38 @@ test('a failed load says so', async () => {
   show('manager');
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
 });
+
+test('making a bed free sends the version', async () => {
+  serve([
+    http.patch(`${base}/hospitals/:h/beds/:b`, async ({ request }) => {
+      sent.push({ method: 'PATCH', body: await request.json() });
+      return HttpResponse.json(bed('3', 'available'));
+    }),
+  ]);
+  show('admin');
+  await userEvent.click(await screen.findByRole('button', { name: 'Make bed B-3 free' }));
+  await screen.findByText(/Bed .*free/);
+  expect(sent[0].body).toEqual({ version: 3, status: 'available' });
+});
+
+test('cancel closes the edit form', async () => {
+  serve();
+  show('admin');
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Ventilator' }));
+  expect(screen.getByRole('form', { name: 'Edit equipment' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('form', { name: 'Edit equipment' })).toBeNull();
+});
+
+test('every page of beds is read', async () => {
+  serve([
+    http.get(`${base}/hospitals/:h/beds`, ({ request }) => {
+      const after = new URL(request.url).searchParams.get('after');
+      return after
+        ? HttpResponse.json({ items: [bed('2', 'occupied')], next: null })
+        : HttpResponse.json({ items: [bed('1', 'available')], next: 'p2' });
+    }),
+  ]);
+  show('nurse');
+  expect(await screen.findByText('2 beds: 1 free, 1 taken, 0 in maintenance.')).toBeInTheDocument();
+});

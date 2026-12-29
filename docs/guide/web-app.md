@@ -33,7 +33,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens its own page, so each page can be built alone without touching the
-  others. Admissions and Staff and departments show records, and the scan page is built but loads none; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
+  others. Admissions, Staff and departments, and Beds and equipment show records, and the scan page is built but loads none; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -44,12 +44,12 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
   a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
   screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
-  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions and the scan page use
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions, Beds and equipment and the scan page use
   them. Their tests include an automatic accessibility check.
 - **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
   Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
   short messages. While a window is open the keyboard stays inside it, Escape closes it, and focus goes back to the
-  button that opened it. A success message is read out politely and an error message at once. Admissions uses them.
+  button that opened it. A success message is read out politely and an error message at once. Admissions and Beds and equipment use them.
   Their tests include an automatic accessibility check.
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
@@ -59,13 +59,13 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
   with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
   the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
-  alone, and its colours pass the contrast test. Admissions uses the table, status label and heading, and the scan page uses the heading.
+  alone, and its colours pass the contrast test. Admissions and Beds and equipment use the table, status label and heading, and the scan page uses the heading.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
-  for tests. Admissions uses the client.
+  for tests. Admissions and Beds and equipment use the client.
 
 ## Where the code is
 
