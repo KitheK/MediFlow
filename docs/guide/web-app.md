@@ -141,6 +141,8 @@ The code is shown once. Close card removes it from the screen for good, and the 
 
 Open `/staff/clinic-code` on a tablet or monitor at the front desk. It fills the screen with a QR code and one line telling patients to scan it with MediFlow. The page asks the server for the code of the signed-in staff member's hospital and asks again when the code expires, about every 30 seconds, so a photo of the screen stops working. The screen shows no patient name and does not write the code out. If the server can't be reached, the old code is removed and the page says it is trying again.
 
+The page cannot show a code yet: nothing answers `GET /hospitals/{hospital_id}/clinic-code` until E6-7 passes, and the Python server has no `/api/session`, so the hospital is not known. Until then the page shows a failed load or says the account is not linked.
+
 The page needs the signed-in account to be linked to a hospital, and only a nurse, doctor, manager or admin may load the code.
 
 ## Not built yet

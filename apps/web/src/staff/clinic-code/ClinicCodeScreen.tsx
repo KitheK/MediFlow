@@ -7,6 +7,8 @@ type Client = ReturnType<typeof createApiClient>;
 type Props = { client: Client; hospitalId: string; now?: () => number };
 type Current = { code: string; expires_at: string };
 
+const clock = () => Date.now();
+
 export const retryMs = 5000;
 export const shortestMs = 1000;
 
@@ -15,7 +17,7 @@ export function delayUntil(expiresAt: string, now: number) {
   return Number.isFinite(wait) ? Math.max(shortestMs, wait) : retryMs;
 }
 
-export function ClinicCodeScreen({ client, hospitalId, now = () => Date.now() }: Props) {
+export function ClinicCodeScreen({ client, hospitalId, now = clock }: Props) {
   const [current, setCurrent] = useState<Current | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -48,7 +50,7 @@ export function ClinicCodeScreen({ client, hospitalId, now = () => Date.now() }:
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [client, hospitalId, now]);
+  }, [client, hospitalId]);
 
   const qr = current ? qrPath(current.code) : null;
 

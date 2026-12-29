@@ -59,3 +59,21 @@ test('a failed request hides the old code and says it is trying again', async ()
   expect(screen.queryByTestId('qr')).toBeNull();
   expect(screen.getByRole('alert').textContent).toMatch(/Trying again/);
 });
+
+test('without a clock the page waits until the code expires before asking again', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(start);
+  const { client, GET } = fakeClient([first, second]);
+  render(<ClinicCodeScreen client={client} hospitalId="h1" />);
+  await act(async () => {});
+  expect(GET).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(29000);
+  });
+  expect(GET).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(GET).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId('qr').getAttribute('d')).toBe(qrPath(second.code).d);
+});
