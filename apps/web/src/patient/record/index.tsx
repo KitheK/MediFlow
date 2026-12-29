@@ -1,5 +1,6 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { usePatientClient } from './client';
+import { RecordScreen } from './RecordScreen';
 
 export default function RecordPage() {
-  return <NotBuilt page="My record" />;
+  return <RecordScreen client={usePatientClient()} />;
 }
