@@ -39,6 +39,8 @@ def test_a_change_that_nobody_can_see_makes_no_pictures(web, name):
 
 def test_a_shared_part_shows_every_built_page_that_uses_it(web):
     assert folders(web, "packages/ui/src/forms/Button.tsx") == ["patient/home", "staff/beds", "staff/patients"]
+    for path in ("packages/api-client/src/index.ts", "tools/take_screenshots.mjs", "tools/screenshots.py"):
+        assert folders(web, path) == ["patient/home", "staff/beds", "staff/patients"]
     assert folders(web, "apps/web/src/patient/frame/index.tsx") == ["patient/home"]
 
 

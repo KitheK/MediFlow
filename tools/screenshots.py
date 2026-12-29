@@ -22,7 +22,8 @@ ADDRESS = re.compile(r"(/[\w-]+)*(\?[\w=&-]+)?(#[\w-]+)?")
 PAGE = re.compile(rf"{SRC}/((staff|patient)/[a-z-]+)/.+")
 SHARED = [glob_to_regex(pattern) for pattern in (
     f"{SRC}/app/**", f"{SRC}/old/**", "apps/web/index.html", "apps/web/tailwind.config.js",
-    "packages/ui/src/**", "packages/tokens/**")]
+    "packages/ui/src/**", "packages/tokens/**",
+    "packages/api-client/**", "tools/*screenshots.*")]
 MOST = 100
 LARGEST = 5_000_000
 
