@@ -2,14 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, TextField } from 'ui/forms';
 import api from '../../app/http';
+import { makePasskey, type MadePasskey, type PasskeyStart } from './passkey';
 
 const REFUSED = "That code and date of birth don't match. Check the card, or ask the ward or reception for a new one.";
 const TOO_MANY = 'Too many tries. Wait a few minutes, then try again.';
 const NO_PASSKEY = "We couldn't make your passkey. Check that this device has a screen lock, then try again.";
+const NOT_SAVED = "We couldn't save your passkey. Try again. If it keeps failing, ask the ward or reception for a new card.";
 const OFFLINE = "We couldn't reach MediFlow. Check your connection, then try again.";
 
-interface Start {
-  passkey_token: string;
+function statusOf(error: unknown) {
+  return (error as { response?: { status?: number } }).response?.status;
 }
 
 function takeCodeFromAddress() {
@@ -27,30 +29,13 @@ function isoDate(day: string, month: string, year: string) {
   return real ? date.toISOString().slice(0, 10) : null;
 }
 
-async function makePasskey(token: string) {
-  const challenge = new TextEncoder().encode(token);
-  const userId = crypto.getRandomValues(new Uint8Array(16));
-  await navigator.credentials.create({
-    publicKey: {
-      challenge,
-      rp: { name: 'MediFlow', id: window.location.hostname },
-      user: { id: userId, name: 'MediFlow patient', displayName: 'MediFlow patient' },
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -257 },
-      ],
-      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-      timeout: 120000,
-    },
-  });
-}
-
 export default function JoinPage() {
   const [code, setCode] = useState('');
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
-  const [token, setToken] = useState<string | null>(null);
+  const [start, setStart] = useState<PasskeyStart | null>(null);
+  const [made, setMade] = useState<MadePasskey | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -60,14 +45,24 @@ export default function JoinPage() {
     if (fromAddress) setCode(fromAddress);
   }, []);
 
-  async function passkeyFor(startToken: string) {
+  async function finish(from: PasskeyStart, already: MadePasskey | null) {
     setBusy(true);
+    setProblem(null);
+    let passkey = already;
     try {
-      await makePasskey(startToken);
-      setDone(true);
-      setProblem(null);
+      passkey ??= await makePasskey(from);
     } catch {
       setProblem(NO_PASSKEY);
+      setBusy(false);
+      return;
+    }
+    try {
+      await api.post('/api/passkeys', passkey);
+      setDone(true);
+    } catch (error) {
+      const status = statusOf(error);
+      setMade(status === undefined || status === 429 ? passkey : null);
+      setProblem(status === 429 ? TOO_MANY : status === undefined ? OFFLINE : NOT_SAVED);
     } finally {
       setBusy(false);
     }
@@ -83,15 +78,15 @@ export default function JoinPage() {
     setBusy(true);
     setProblem(null);
     try {
-      const { data } = await api.post<Start>('/api/sign-in-code/redeem', { code: code.trim(), birth_date: birthDate });
-      setToken(data.passkey_token);
+      const { data } = await api.post<PasskeyStart>('/api/sign-in-code/redeem', { code: code.trim(), birth_date: birthDate });
+      setStart(data);
       setDay('');
       setMonth('');
       setYear('');
       setCode('');
-      await passkeyFor(data.passkey_token);
+      await finish(data, null);
     } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
+      const status = statusOf(error);
       setProblem(status === 429 ? TOO_MANY : status === undefined ? OFFLINE : REFUSED);
       setBusy(false);
     }
@@ -114,13 +109,13 @@ export default function JoinPage() {
         <p className="mt-2">Use the code on the card the hospital gave you.</p>
       </div>
       {problem && <p role="alert" className="font-bold">{problem}</p>}
-      {token ? (
-        <Button variant="primary" disabled={busy} onClick={() => passkeyFor(token)}>Try again</Button>
+      {start ? (
+        <Button variant="primary" disabled={busy} onClick={() => finish(start, made)}>Try again</Button>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
           <TextField
             label="Your code"
-            hint="8 letters and numbers"
+            hint="Printed under the QR code on your card"
             autoComplete="one-time-code"
             value={code}
             onChange={(event) => setCode(event.target.value)}
