@@ -105,21 +105,25 @@ pass code and the signed permission are built in later issues.
 ### The visits contract
 
 [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
-opened, confirmed and marked arrived:
+confirmed, moved, arrived, completed and cancelled:
 
-- A patient asks for an appointment at `/my/appointments` and opens it there. The patient is the one signed in, never
-  a field of the request.
+- A patient asks for an appointment at `/my/appointments`, lists their own there and opens one. The patient is the one
+  signed in, never a field of the request.
 - Each appointment names a `procedure_type` (day surgery, MRI with contrast, blood test, vaccination or other). It
   decides which sections the Care Pass shows.
 - Staff confirm a request and write `how_to_prepare`, one line the patient sees. Staff can then mark the patient
-  arrived.
+  arrived, and later mark the appointment completed.
+- A patient can cancel their own appointment. Staff turn a request down with a reason, which the patient sees in
+  `decline_reason`. The appointment is then `cancelled`.
+- A patient asks to move an appointment by sending a new time. It waits in `proposed_starts_at`, the status becomes
+  `moved` and `starts_at` keeps the original time. Staff confirm the move, and only then does `starts_at` change and
+  the status return to `confirmed`.
 - An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
-- A patient's new time for a move will wait in `proposed_starts_at`, so `starts_at` keeps the original time.
 
-Moving, declining, completing and cancelling, the patient's list of appointments, the care pass service's own
-operations, proposed treatments with their answers, and the waiting list are still to come, as later parts of the
-same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
+Staff's list of appointments, the care pass service's own operations, proposed treatments with their answers, and the
+waiting list are still to come, as later parts of the same issue. No server enforces any of this yet, and Kithe still
+has to approve the whole contract.
 
 ### The national contract and the events
 
