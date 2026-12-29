@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { qrPath } from '../invite/card';
 import './clinic-code.css';
@@ -20,6 +20,8 @@ export function delayUntil(expiresAt: string, now: number) {
 export function ClinicCodeScreen({ client, hospitalId, now = clock }: Props) {
   const [current, setCurrent] = useState<Current | null>(null);
   const [failed, setFailed] = useState(false);
+  const clockRef = useRef(now);
+  clockRef.current = now;
 
   useEffect(() => {
     let live = true;
@@ -33,7 +35,7 @@ export function ClinicCodeScreen({ client, hospitalId, now = clock }: Props) {
           const next = data as Current;
           setCurrent(next);
           setFailed(false);
-          wait = delayUntil(next.expires_at, now());
+          wait = delayUntil(next.expires_at, clockRef.current());
         } else {
           setCurrent(null);
           setFailed(true);
