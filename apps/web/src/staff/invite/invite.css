@@ -1,0 +1,11 @@
+@media print {
+  .mf-bar,
+  .mf-menu,
+  .invite-actions {
+    display: none !important;
+  }
+  .mf-page {
+    margin: 0;
+    padding: 0;
+  }
+}
