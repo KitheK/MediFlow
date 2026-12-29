@@ -275,7 +275,7 @@ paths:
       summary: Get the current clinic code for the front desk screen
       description: >-
         For the screen at the clinic. The code carries the place and a step, never a name, and changes
-        every 30 seconds. It is accepted for two minutes, so a photo of the screen is useless soon after.
+        every 30 seconds, and expires_at is when the screen should fetch the next code. Check-in still accepts a code for two minutes, so a photo of the screen is useless soon after.
         The staff member must work at that hospital.
       x-callers:
         roles: [nurse, doctor, manager, admin]
@@ -306,7 +306,8 @@ paths:
       description: >-
         The patient is the one signed in. The code must be at most two minutes old, and the patient must have
         an appointment at that place today. An old code, an unknown code and a place without an appointment
-        today all answer the same 404, so an answer shows nothing about who has appointments. The answer
+        today all answer the same 404, so an answer shows nothing about who has appointments. If the patient has more than one appointment
+        there today, the one that starts soonest and has not ended is returned. The answer
         holds only the patient's own appointment and how to prepare.
       x-callers:
         roles: [patient]
@@ -345,7 +346,7 @@ paths:
       operationId: save_receipt
       summary: Save the receipt for an opened record
       description: >-
-        Core calls this in the same transaction that shows the care view. The receipt names the signed
+        Core must get a saved receipt before it shows the care view, because pass and core keep separate databases and cannot share one transaction. A retry is safe: the second save returns the first receipt with 200. The receipt names the signed
         permission, and pass fills in who looked, where, how and the reason from that permission, so core
         cannot change them. Saving the same permission twice returns the first receipt, so one opening
         makes one receipt. A permission pass did not sign answers 422.
@@ -358,6 +359,23 @@ paths:
             schema:
               $ref: '#/components/schemas/NewReceipt'
       responses:
+        '200':
+          description: The receipt already saved for this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              examples:
+                repeat:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000901
+                    appointment_id: 019b5a00-0000-7000-8000-000000000501
+                    how: scan
+                    display_name: Doctor Example
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    opened_at: '2026-12-26T09:03:00Z'
+                    sections: [allergies, medicines, safety_notes, visits]
+                    hidden_count: 3
         '201':
           description: The saved receipt
           content:

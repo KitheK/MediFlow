@@ -24,7 +24,7 @@ and works without a signal. The clinic code works the other way and is refused a
    ends after two minutes and opens nothing.
 3. `confirm_scan` returns a permission signed by `pass`: one appointment, one staff member, 15 minutes.
 4. `core` checks the signature, the time, the staff member and that the appointment is still on, then shows the view.
-   In the same transaction `core` saves the receipt.
+   Before showing it, `core` saves the receipt and shows the view only once the save succeeded.
 5. The patient reads the receipt in `list_my_receipts`: who looked, where, when, which sections, and how many were
    left out.
 
@@ -85,7 +85,7 @@ and works without a signal. The clinic code works the other way and is refused a
 
 - **Core saves a receipt that hides who looked.** `save_receipt` takes only the signed permission, the sections and
   the count. Pass fills in who, where, how and the reason from the permission (R3, R9).
-- **Core never saves a receipt.** The receipt is saved in the same transaction that shows the view, so a view
+- **Core never saves a receipt.** Core shows the view only after `pass` returns a saved receipt, and a retry returns the first receipt, so a view
   without a receipt does not happen (R9).
 - **One opening saved twice, or a receipt invented.** Saving a permission twice returns the first receipt, and a
   permission pass did not sign is refused (R3).

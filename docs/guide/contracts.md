@@ -223,8 +223,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 ## Not built yet
 
 - The rest of the patients contract, as listed above.
-- The rest of the hospital contract, as listed above.
-- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
+- A server for the Care Pass contract. Nothing answers its addresses yet.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
