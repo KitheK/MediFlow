@@ -352,8 +352,8 @@ paths:
       summary: Use a sign-in card to start making a passkey
       description: >-
         A wrong code, a wrong date of birth, an expired code and a used code all give the same 403 answer. Five
-        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success uses the code up. The patient's old
-        passkeys, sessions and passes end when `save_passkey` succeeds, so a failed try locks nobody out.
+        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success uses the code up and ends the
+        patient's old passkeys, sessions and passes at once, so a lost or stolen phone loses its access here.
       x-callers:
         public: The patient has no passkey yet, so they can't be signed in. The code and the date of birth are the proof.
       requestBody:
@@ -449,10 +449,11 @@ paths:
       operationId: save_passkey
       summary: Check a new passkey and save it
       description: >-
-        The last step after `redeem_sign_in_code` or `redeem_setup_code`. The server checks that the token is unused and in time, and that the passkey
-        answers this token's challenge, comes from MediFlow's own address, belongs to `passkey_site` and used the
-        screen lock. It then ends the account's old passkeys, sessions and passes, saves the new passkey and uses the
-        token up. If saving fails, the old ones stay. A refused try may be repeated until the token expires.
+        The last step after `redeem_sign_in_code` or `redeem_setup_code`. The server follows every registration step of the
+        WebAuthn standard. It refuses a used or late token, another challenge, any address but MediFlow's, another
+        `passkey_site`, a passkey made without the screen lock, one that isn't `discoverable`, and an attestation
+        whose signature doesn't verify. It then saves the passkey and uses the token up. A refused try may be
+        repeated until the token expires. After that the person needs a new code.
         Every refusal gives the same 403 `passkey_refused`. Saving is recorded.
       x-callers:
         public: The person has no passkey yet, so they can't be signed in. The token from the code is the proof.
@@ -469,6 +470,7 @@ paths:
                   client_data: eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0
                   attestation: o2NmbXRkbm9uZQ
                   transports: [internal]
+                  discoverable: true
       responses:
         '204':
           description: Saved. The person can now sign in with it
@@ -637,7 +639,7 @@ components:
           $ref: ../common.yaml#/components/schemas/Time
     SavePasskey:
       type: object
-      required: [passkey_token, client_data, attestation, transports]
+      required: [passkey_token, client_data, attestation, transports, discoverable]
       properties:
         passkey_token:
           type: string
@@ -651,6 +653,9 @@ components:
           type: array
           items:
             type: string
+        discoverable:
+          type: boolean
+          description: Whether the device kept the passkey, so it can sign in without a user name. False is refused
     PatientAccount:
       type: object
       required: [id, version, patient_id, status, changed_at]

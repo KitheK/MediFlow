@@ -49,7 +49,7 @@ A nurse, doctor or admin prints a card for a patient with `issue_sign_in_code`. 
 - **Misuse, theft:** someone photographs or takes a card. The code works once, lasts seven days, and a new card
   cancels the old one. The date of birth is a second thing they must know.
 - **Misuse, takeover:** an attacker with a card and a birth date uses the recovery path to replace the real patient's
-  passkey. Saving the new passkey ends the old passkeys, sessions and passes, so the patient notices at once. Until then the old ones keep working, so a try that fails halfway never locks the patient out. Staff should
+  passkey. Redeeming a card ends the old passkeys, sessions and passes, so the patient notices at once. Staff should
   hand the card to the patient in person.
 - **Misuse, leaks:** the code is shown once, only a scrambled copy is stored, and it never appears in a log, an
   address or an error.
@@ -88,6 +88,11 @@ which does every sign-in after that.
 - **Misuse, a stolen token:** whoever holds the token can save their own passkey. It lasts ten minutes, travels only in
   the body of a request, and is never logged or put in an address.
 - **Misuse, no screen lock:** a passkey made without a fingerprint, face or screen lock is refused.
+- **Misuse, a made-up passkey:** most phones send no signature when a passkey is made, and the WebAuthn standard allows
+  that, so MediFlow accepts it. Where there is a signature, it must verify. Whoever holds the token could always make a
+  real passkey of their own, so a signature wouldn't stop them. The code, the date of birth and the token's ten minutes do.
+- **Failing halfway:** the old passkeys are already gone when the new one is made. If the ten minutes run out first, the
+  person asks for a new code. Keeping the old ones would leave a stolen phone signed in.
 
 ### 5. Services
 
