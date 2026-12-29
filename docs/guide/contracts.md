@@ -112,8 +112,8 @@ staff member's own hospital, and the patient sees it in their receipts, marked a
 
 ### The visits contract
 
-[contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
-confirmed, moved, arrived, completed and cancelled, and how a treatment is proposed and answered:
+[contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers how an appointment is asked for,
+confirmed, moved, arrived, completed and cancelled, how a treatment is proposed and answered, and the staff lists:
 
 - A patient asks for an appointment at `/my/appointments`, lists their own there and opens one. The patient is the one
   signed in, never a field of the request.
@@ -136,8 +136,14 @@ confirmed, moved, arrived, completed and cancelled, and how a treatment is propo
   opens, replies to and starts only treatments of their own hospital. A patient gets 404 for
   another patient's treatment, a doctor gets 404 for another hospital's, and a wrong role gets 403. An outdated `version` answers 409 with `outdated_version`, and a refused step with `step_refused`.
 
-Staff's list of appointments, the care pass service's own operation and the waiting list are still to come, as a later
-part of the same issue. No server enforces any of this yet, and the contract is checked by `make contracts-check`.
+- Staff list their hospital's appointments at `/appointments`, newest start first, and can filter by `status`. The
+  waiting list at `/hospitals/{hospital_id}/waiting-list` holds the requests nobody has confirmed yet, oldest first.
+  Staff see only their own hospital, and an admin names the hospital. Any other hospital answers 403.
+- The pass service reads one appointment at `/services/appointments/{appointment_id}` to learn its `procedure_type`,
+  and so which sections a scan shows, and whether it is today.
+
+This finishes the visits contract. No server enforces any of it yet, and the contract is checked by
+`make contracts-check`.
 
 ### The national contract and the events
 
@@ -248,7 +254,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 ## Not built yet
 
 - A server for the Care Pass contract. Nothing answers its addresses yet.
-- The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
+- The rest of the other contracts. Each area writes its own first; the visits contract is written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.

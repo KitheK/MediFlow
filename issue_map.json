@@ -1442,8 +1442,8 @@
         "An appointment can be marked arrived, and carries a line on how to prepare"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-visits"
