@@ -74,7 +74,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Setting up a sign-in from a card:** `/patient/join` is open to a signed-out person. A patient scans the QR code on
   their printed card, which opens the page with the code after the `#` in the address. A browser never sends that part
   to a server, so no server logs it, and the page removes it from the address bar as soon as it opens. The patient
-  enters their date of birth as day, month and year, and the page sends the two together in the body of
+  enters their date of birth as day, month and year, in three boxes that fit side by side on a phone, and the page sends the two together in the body of
   `redeem_sign_in_code`, never in an address. A wrong code, a wrong date of birth, an impossible date, and an expired or
   locked code all show the same message, so nobody can learn which one was wrong. Too many tries shows a different
   message that asks the person to wait. On success the

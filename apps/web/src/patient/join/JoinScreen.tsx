@@ -129,9 +129,9 @@ export function JoinScreen({ client }: { client: Client }) {
             value={code}
             onChange={(event) => setCode(event.target.value)}
           />
-          <fieldset className="m-0 border-0 p-0">
+          <fieldset className="m-0 min-w-0 border-0 p-0">
             <legend className="mb-2 font-bold">Your date of birth</legend>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-3 gap-3 [&_*]:min-w-0 [&_input]:w-full">
               <TextField label="Day" inputMode="numeric" autoComplete="bday-day" value={day} onChange={(event) => setDay(event.target.value)} />
               <TextField label="Month" inputMode="numeric" autoComplete="bday-month" value={month} onChange={(event) => setMonth(event.target.value)} />
               <TextField label="Year" inputMode="numeric" autoComplete="bday-year" value={year} onChange={(event) => setYear(event.target.value)} />
