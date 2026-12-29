@@ -1582,8 +1582,8 @@
         "It says when staff may open a record without a scan, and what the patient sees when they do"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-pass"
