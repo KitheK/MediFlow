@@ -154,7 +154,9 @@ FHIR:
   `/fhir/AllergyIntolerance` and `/fhir/MedicationStatement` read a stay, an appointment, an allergy and a medicine by
   their own ID. All are for nurses, doctors and admins, and each read is recorded in the history. The patient carries the
   name and birth date, because staff who may open the record may see them. The other four point to the patient by
-  `Patient/<id>` and carry no name. FHIR's own `versionId` is left out, because the check requires every field ending in `Id`
+  `Patient/<id>` and carry no name: an Encounter and a medicine use `subject`, an Appointment uses `participant[].actor`,
+  and an allergy uses `patient`, as FHIR R4 says. An Encounter also carries its `class`. These shapes are open, so a
+  server may add other R4 fields, but never a name outside the Patient. FHIR's own `versionId` is left out, because the check requires every field ending in `Id`
   to be a UUID and FHIR writes it as a number
 - `/reports/trends` gives one point a day, oldest first, with the occupancy rate, admissions and discharges, for 1 to 90
   days. It follows the same hospital rule as the other reports
@@ -253,4 +255,4 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
-- FHIR fields beyond the first ones listed in the national contract. E7-7 adds what the official validator asks for when it builds the exchange.
+- Proof that the FHIR shapes pass the official HL7 validator. E7-7 runs it, and it cannot change the national contract, so any gap it finds comes back to this contract.
