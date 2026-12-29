@@ -57,6 +57,7 @@ export function DetailsScreen({ client }: { client: Client }) {
       setSaving(false);
       setProblem(true);
       setMessage("MediFlow couldn't be reached, so we can't tell if your change was saved. Check your connection and look at Recent changes below before trying again.");
+      setHistoryKey((key) => key + 1);
       return;
     }
     const { data, error } = result;
@@ -83,6 +84,7 @@ export function DetailsScreen({ client }: { client: Client }) {
             <h2 id="details-fixed">Who you are</h2>
             <dl>
               <div><dt>Name</dt><dd>{mine.first_name} {mine.last_name}</dd></div>
+              {mine.sex && <div><dt>Sex</dt><dd>{mine.sex}</dd></div>}
               <div><dt>Date of birth</dt><dd>{birthDay(mine.birth_date)}</dd></div>
               <div><dt>Insurance provider</dt><dd>{mine.insurance_provider ?? 'None on file'}</dd></div>
               <div><dt>Insurance number</dt><dd>{mine.insurance_number ?? 'None on file'}</dd></div>

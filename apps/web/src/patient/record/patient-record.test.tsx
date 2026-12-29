@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -43,6 +44,24 @@ test('older entries load when asked', async () => {
   const button = await screen.findByRole('button', { name: 'Show older entries' });
   button.click();
   expect(await screen.findByText('Someone looked at your medicines')).toBeInTheDocument();
+  expect(screen.getByText('A change was made to your contacts (emergency contact)')).toBeInTheDocument();
+});
+
+test('a later successful older page clears the error', async () => {
+  let calls = 0;
+  server.use(
+    http.get(`${base}/my/history`, ({ request }) => {
+      if (!new URL(request.url).searchParams.get('after')) return HttpResponse.json({ items: [entry('1', 'changed', 'contacts', ['emergency'])], next: 'x' });
+      calls += 1;
+      return calls === 1 ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ items: [entry('2', 'viewed', 'medicines', [])], next: null });
+    }),
+  );
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Show older entries' }));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Show older entries' }));
+  expect(await screen.findByText('Someone looked at your medicines')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('an empty history says so', async () => {

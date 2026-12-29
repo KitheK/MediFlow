@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { describeEntry, whenOf, type HistoryItem } from './history';
 
@@ -10,6 +10,8 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
   const [failed, setFailed] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
+  const generation = useRef(0);
+
   const read = useCallback(async (after?: string) => {
     const { data } = await client.GET('/my/history', { params: { query: { after } } });
     if (!data) throw new Error('load failed');
@@ -18,6 +20,8 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
 
   useEffect(() => {
     let current = true;
+    generation.current += 1;
+    setLoadingOlder(false);
     read()
       .then((page) => {
         if (!current) return;
@@ -34,14 +38,17 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
   const older = async () => {
     if (loadingOlder) return;
     setLoadingOlder(true);
+    const started = generation.current;
     try {
       const page = await read(next ?? undefined);
+      if (started !== generation.current) return;
       setItems((now) => [...(now ?? []), ...page.items]);
       setNext(page.next);
+      setFailed(false);
     } catch {
-      setFailed(true);
+      if (started === generation.current) setFailed(true);
     } finally {
-      setLoadingOlder(false);
+      if (started === generation.current) setLoadingOlder(false);
     }
   };
 

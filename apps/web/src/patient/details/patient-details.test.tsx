@@ -36,6 +36,7 @@ test('name, birth date and insurance are read-only and say how to correct them',
   serve();
   show();
   expect(await screen.findByText('Amara Testwell')).toBeInTheDocument();
+  expect(screen.getByText('female')).toBeInTheDocument();
   expect(screen.getByText('4 May 1990')).toBeInTheDocument();
   expect(screen.getByText('Made Up Cover')).toBeInTheDocument();
   expect(screen.getByText(/reception desk/)).toBeInTheDocument();
@@ -92,7 +93,8 @@ test('a failed load shows an error', async () => {
 });
 
 test('a lost connection while saving shows a message and frees the button', async () => {
-  serve();
+  let historyCalls = 0;
+  serve(() => { historyCalls += 1; return { items: [], next: null }; });
   server.use(http.patch(`${base}/my/patient`, () => HttpResponse.error()));
   show();
   const phone = await screen.findByRole('textbox', { name: 'Phone' });
@@ -101,4 +103,5 @@ test('a lost connection while saving shows a message and frees the button', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Save my details' }));
   expect(await screen.findByRole('alert')).toHaveTextContent("MediFlow couldn't be reached");
   expect(screen.getByRole('button', { name: 'Save my details' })).toBeEnabled();
+  expect(historyCalls).toBe(2);
 });
