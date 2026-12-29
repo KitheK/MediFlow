@@ -5,7 +5,7 @@ use axum::{
     http::{Request, StatusCode},
     routing::get,
 };
-use ed25519_dalek::{SigningKey, pkcs8::EncodePrivateKey};
+use ed25519_dalek::SigningKey;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use platform::SignIn;
 use serde_json::{Value, json};
@@ -17,6 +17,9 @@ use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
 const ISSUER: &str = "https://sign-in.test/realms/mediflow";
 const PERSON: Uuid = Uuid::from_u128(0x101);
 const HOSPITAL: Uuid = Uuid::from_u128(0x1);
+const PKCS8_START: [u8; 16] = [
+    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+];
 
 fn base64url(bytes: &[u8]) -> String {
     const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -41,8 +44,8 @@ fn public(id: &str, seed: u8) -> Value {
 fn signed(id: &str, seed: u8, claims: &Value) -> String {
     let mut header = Header::new(Algorithm::EdDSA);
     header.kid = Some(id.into());
-    let key = SigningKey::from_bytes(&[seed; 32]).to_pkcs8_der().unwrap();
-    encode(&header, claims, &EncodingKey::from_ed_der(key.as_bytes())).unwrap()
+    let key = [&PKCS8_START[..], &[seed; 32]].concat();
+    encode(&header, claims, &EncodingKey::from_ed_der(&key)).unwrap()
 }
 
 fn in_minutes(minutes: i64) -> i64 {
@@ -175,7 +178,7 @@ async fn a_token_signed_with_a_shared_secret_is_refused(db: PgPool) {
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("one".into());
     let public = SigningKey::from_bytes(&[1; 32]).verifying_key();
-    let key = EncodingKey::from_secret(public.as_bytes());
+    let key = EncodingKey::from_secret(public.as_bytes()).unwrap();
     let token = encode(&header, &claims(json!({})), &key).unwrap();
     assert_eq!(
         ask(&routes, "/person", &token).await.0,

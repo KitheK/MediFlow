@@ -4,7 +4,7 @@
 
 It holds the Keycloak settings as files and proves them with a test. Staff and patients sign in with a passkey only: no
 password and no email. On a computer the browser offers the phone-approves-by-QR-code choice, because the settings don't
-force the passkey to live on the same device. Nothing in the services uses it yet: the gateway and the accounts service come later (E2-3, E2-5).
+force the passkey to live on the same device. The services check the token it gives out. The gateway and the accounts service come later (E1-6, E2-5).
 
 The test starts a real Keycloak and a real browser with a pretend passkey device. It shows that:
 
@@ -34,7 +34,7 @@ sequenceDiagram
 
 - **One realm, `mediflow`,** with the seven roles from the contract.
 - **What a sign-in token says.** Keycloak signs who the person is, their role and their hospital, and that the token is for
-  MediFlow. The hospital is a field on the person's account that only an administrator can change. No service reads the token yet.
+  MediFlow. The hospital is a field on the person's account that only an administrator can change. Every service checks it, as [the Rust base](rust-base.md) explains.
 - **Services have their own sign-in.** `core`, `pass`, `mpi` and `worker` each have a client that nobody can sign in through as a
   person. Keycloak makes their secrets when it first starts, so none is in the code.
 - **Passkey-only sign-in.** The normal login page has only "Sign in with Passkey". It needs the fingerprint, face or screen lock.
