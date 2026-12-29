@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
-import test from 'node:test';
+import { createServer } from 'node:http';
+import test, { before } from 'node:test';
 import { openBrowser } from './browser.mjs';
 
 const base = process.env.KEYCLOAK_URL;
@@ -100,6 +101,13 @@ async function credentialTypes(admin, user) {
   return json.map((credential) => credential.type);
 }
 
+before(async () => {
+  const admin = await adminToken();
+  const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
+  assert.equal(clients[0].enabled, false, 'the client that takes a password must be shipped switched off');
+  await api(admin, 'PUT', `/clients/${clients[0].id}`, { ...clients[0], enabled: true });
+});
+
 const issuedCards = new Map();
 
 function newCard() {
@@ -183,6 +191,67 @@ test('a password alone does not open an account that already has a passkey', asy
     assert.doesNotMatch(page, /Try Another Way/);
     const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
     assert.equal(clients[0].publicClient, false);
+  } finally {
+    await browser.close();
+  }
+});
+
+async function makePasskeyOnOurPage(browser, user) {
+  const server = createServer((request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end('<body><h1 id="join">Join</h1></body>');
+  });
+  await new Promise((resolve) => server.listen(0, 'localhost', resolve));
+  try {
+    await browser.goto(`http://localhost:${server.address().port}/patient/join`);
+    await browser.waitForElement('#join');
+    const made = await browser.run(`(async () => {
+      const credential = await navigator.credentials.create({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: 'MediFlow', id: 'localhost' },
+        user: { id: new TextEncoder().encode(${JSON.stringify(user.id)}), name: 'patient', displayName: 'patient' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      } });
+      return JSON.stringify([...new Uint8Array(credential.response.getAuthenticatorData())]);
+    })()`);
+    return Buffer.from(JSON.parse(made));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+function credentialFrom(authenticatorData) {
+  const id = authenticatorData.subarray(37, 53).toString('hex');
+  const end = 55 + authenticatorData.readUInt16BE(53);
+  return {
+    type: 'webauthn-passwordless',
+    userLabel: 'Passkey',
+    secretData: '{}',
+    credentialData: JSON.stringify({
+      aaguid: `${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`,
+      credentialId: authenticatorData.subarray(55, end).toString('base64'),
+      counter: authenticatorData.readUInt32BE(33),
+      attestationStatementFormat: 'none',
+      credentialPublicKey: authenticatorData.subarray(end).toString('base64url'),
+      transports: ['internal'],
+    }),
+  };
+}
+
+test('a passkey made on our own page and saved by the accounts service signs in', async () => {
+  const admin = await adminToken();
+  const accounts = await accountsToken(admin);
+  const browser = await openBrowser();
+  try {
+    const patient = await createUser(accounts, {});
+    const passkey = credentialFrom(await makePasskeyOnOurPage(browser, patient));
+    const { json: stored } = await api(accounts, 'GET', `/users/${patient.id}`);
+    await api(accounts, 'PUT', `/users/${patient.id}`, { ...stored, credentials: [passkey] });
+    assert.deepEqual(await credentialTypes(admin, patient), ['webauthn-passwordless']);
+    const back = await signInWithPasskey(browser);
+    assert.ok(back.searchParams.get('code'));
   } finally {
     await browser.close();
   }

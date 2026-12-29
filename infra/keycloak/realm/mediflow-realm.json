@@ -63,7 +63,7 @@
     },
     {
       "clientId": "mediflow-enrol",
-      "enabled": true,
+      "enabled": false,
       "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
