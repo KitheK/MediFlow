@@ -1113,8 +1113,8 @@
         "One internal operation returns the fields used for matching, and only mpi may call it"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-patients"

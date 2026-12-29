@@ -89,8 +89,17 @@ staff. The two operations that use a code are public, give one answer for every 
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
-details, and change their phone, email, address and emergency contact.
+The patient's own addresses start with `/my` and never take a patient number. The signed-in account is linked to one
+patient, and that is the record they reach:
+
+- `/my/patient` shows their name, birth date, sex, phone, email and address, and their insurance provider and number
+  as read-only. They may change only phone, email and address, with the `version`. Name, birth date, sex and insurance
+  stay with staff
+- `/my/contacts` lists their contacts, and they may change one, such as the emergency contact. A contact that belongs
+  to somebody else answers 404
+- an archived patient answers 409 `patient_archived` to any change
+
+This finishes the patients contract. No server answers it yet, and Kithe still has to approve it.
 
 ### The Care Pass contract
 
@@ -127,12 +136,23 @@ has to approve the whole contract.
 
 ### The national contract and the events
 
-[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers so far the history:
+[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers the history, reports, patient matching and
+FHIR:
 
 - nurses, doctors and admins list the recent changes and views of one record, and patients list who looked at
   their own. Managers can't, because they are kept away from patient records. An entry names the fields that were touched, never what they held
 - the worker can ask for a check that no old entry was changed or removed
 - the worker delivers each event through `POST /internal/events`
+- reports hold counts and rates only. `/reports/dashboard` and `/reports/departments` are open to nurses, doctors, managers,
+  analysts, viewers and admins. A caller with a hospital reads only their own (naming another answers 403), and an
+  admin may name any. Each dashboard figure says when it was worked out, because it may be up to 30 seconds old. Rates run from 0 to 1
+- patient matching: `/matches` lists records that may belong to one person. A proposal holds two patient IDs and a
+  score, never a name. A doctor or admin decides with `POST /matches/{match_id}/decision`: `join`, `reject`, or `undo`
+  for a join that was wrong. An outdated `version` answers 409 `outdated_version`, and a decision that doesn't fit the
+  status answers 409 `step_refused`. An unsure match is never joined without a person
+- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, for nurses, doctors and admins. It carries
+  only the ID, the version time, whether the patient is active and the gender so far. FHIR's own `versionId` is left out,
+  because the check requires every field ending in `Id` to be a UUID and FHIR writes it as a number
 
 [contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
 has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
@@ -222,11 +242,10 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The rest of the patients contract, as listed above.
 - A server for the Care Pass contract. Nothing answers its addresses yet.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
-- The rest of the national contract: reports, patient matching and FHIR.
+- The rest of the national contract: the other FHIR resources (stays, appointments, allergies and medicines), the patient's name and birth date in FHIR, and a trend report.
