@@ -85,3 +85,11 @@ The shared look, every staff page, and the web app that runs today.
 - The code lives only in the screen's state. Closing the card clears it, and nothing is written to storage, the address or a log, so it cannot be reopened. Making a new card cancels the old one on the server.
 - The QR code carries `<origin>/patient/join#<code>`. The code is after the `#` so the browser never sends it to a server. `qr` draws it as one SVG path with its own quiet border, so a printed card scans on white paper.
 - Printing uses the browser's print dialog (`window.print`).
+
+## Staff and departments page
+
+- `staff/people` reads every page of departments and staff through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. It uses the list without salaries, because nothing on the page shows pay.
+- `canEditPeople` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
+- The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
+- The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.

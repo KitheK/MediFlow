@@ -2454,8 +2454,8 @@
         "Only managers and admins see the add and edit buttons"
       ],
       "replaces": 11,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #11.",
       "router": [
         "staff-people"
