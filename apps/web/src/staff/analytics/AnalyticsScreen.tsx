@@ -25,7 +25,8 @@ export function AnalyticsScreen({ client, hospitalId }: Props) {
     const names = hospitalId
       ? await allPages<Department>(async (after) => (await client.GET('/hospitals/{hospital_id}/departments', { params: { path: { hospital_id: hospitalId }, query: { after } } })).data as never)
       : [];
-    const nameOf = new Map((names ?? []).map((d) => [d.id, d.name]));
+    if (!names) return undefined;
+    const nameOf = new Map(names.map((d) => [d.id, d.name]));
     return reports.map((r) => ({ ...r, name: nameOf.get(r.department_id) ?? 'Unnamed department' }));
   }, `${hospitalId}`);
 

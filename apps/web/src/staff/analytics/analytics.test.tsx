@@ -75,3 +75,11 @@ test('a failed load says what happened', async () => {
   const alerts = await screen.findAllByRole('alert');
   expect(alerts[0]).toHaveTextContent('could not be loaded');
 });
+
+test('a failed department names load shows the failure, not unnamed rows', async () => {
+  serve();
+  server.use(http.get(`${base}/hospitals/:h/departments`, () => HttpResponse.json({ message: 'x' }, { status: 500 })));
+  show();
+  expect(await screen.findByText(/department figures/i, { selector: '[role="alert"] *, [role="alert"]' })).toBeInTheDocument();
+  expect(screen.queryByText('Unnamed department')).not.toBeInTheDocument();
+});
