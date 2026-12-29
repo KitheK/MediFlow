@@ -1,4 +1,5 @@
 import { Heading } from 'ui/data';
+import { ChangePassword } from './ChangePassword';
 
 export type Person = { first_name: string; last_name: string; username: string; email: string; role: string };
 
@@ -25,6 +26,7 @@ export function SettingsScreen({ person }: { person: Person }) {
           ))}
         </dl>
       </section>
+      <ChangePassword />
     </div>
   );
 }
