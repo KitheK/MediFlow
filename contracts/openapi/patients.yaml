@@ -891,7 +891,7 @@ components:
           type: boolean
     MyPatient:
       type: object
-      required: [version, first_name, last_name, birth_date, sex, phone, email, address, changed_at]
+      required: [version, first_name, last_name, birth_date, sex, phone, email, address, insurance_provider, insurance_number, changed_at]
       properties:
         version:
           $ref: ../common.yaml#/components/schemas/Version
@@ -909,6 +909,10 @@ components:
         email:
           type: [string, 'null']
         address:
+          type: [string, 'null']
+        insurance_provider:
+          type: [string, 'null']
+        insurance_number:
           type: [string, 'null']
         changed_at:
           $ref: ../common.yaml#/components/schemas/Time
@@ -993,6 +997,8 @@ components:
         phone: '+000 555 0101'
         email: amara@example.test
         address: 12 Example Road, Testtown
+        insurance_provider: Example Health
+        insurance_number: EX-100200
         changed_at: '2026-12-26T09:30:00Z'
     Kofi:
       value:

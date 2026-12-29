@@ -92,8 +92,9 @@ staff. The two operations that use a code are public, give one answer for every 
 The patient's own addresses start with `/my` and never take a patient number. The signed-in account is linked to one
 patient, and that is the record they reach:
 
-- `/my/patient` shows their name, birth date, sex, phone, email and address, without insurance or record numbers. They
-  may change only phone, email and address, with the `version`. Name, birth date and sex stay with staff
+- `/my/patient` shows their name, birth date, sex, phone, email and address, and their insurance provider and number
+  as read-only. They may change only phone, email and address, with the `version`. Name, birth date, sex and insurance
+  stay with staff
 - `/my/contacts` lists their contacts, and they may change one, such as the emergency contact. A contact that belongs
   to somebody else answers 404
 - an archived patient answers 409 `patient_archived` to any change
