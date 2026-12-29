@@ -33,6 +33,10 @@ sequenceDiagram
 ```
 
 - **One realm, `mediflow`,** with the seven roles from the contract.
+- **What a sign-in token says.** Keycloak signs who the person is, their role and their hospital, and that the token is for
+  MediFlow. The hospital is a field on the person's account that only an administrator can change. No service reads the token yet.
+- **Services have their own sign-in.** `core`, `pass`, `mpi` and `worker` each have a client that nobody can sign in through as a
+  person. Keycloak makes their secrets when it first starts, so none is in the code.
 - **Passkey-only sign-in.** The normal login page has only "Sign in with Passkey". It needs the fingerprint, face or screen lock.
 - **Locking.** Five wrong tries lock the account for 15 minutes, never for good. The "two quick failures" rule is switched
   off, so five means five.

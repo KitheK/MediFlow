@@ -7,6 +7,7 @@ import { openBrowser } from './browser.mjs';
 const base = process.env.KEYCLOAK_URL;
 const realm = `${base}/admin/realms/mediflow`;
 const redirect = 'http://localhost:3000/after';
+const staffRoles = ['patient', 'nurse', 'doctor', 'manager', 'analyst', 'viewer', 'admin'];
 const strongPassword = () => `Pw-${randomBytes(12).toString('hex')}`;
 
 async function form(url, fields) {
@@ -33,6 +34,17 @@ async function api(token, method, path, body) {
   const text = await response.text();
   assert.ok(response.ok, `${method} ${path} -> ${response.status} ${text}`);
   return { response, json: text ? JSON.parse(text) : undefined };
+}
+
+const hospital = '019b5a00-0000-7000-8000-000000000001';
+const tokenAddress = `${base}/realms/mediflow/protocol/openid-connect/token`;
+const claimsOf = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+
+async function serviceToken(admin, clientId) {
+  const { json: [client] } = await api(admin, 'GET', `/clients?clientId=${clientId}`);
+  const { json: secret } = await api(admin, 'GET', `/clients/${client.id}/client-secret`);
+  const { body } = await form(tokenAddress, { client_id: clientId, client_secret: secret.value, grant_type: 'client_credentials' });
+  return { client, claims: claimsOf(body.access_token) };
 }
 
 async function accountsToken(admin) {
@@ -264,11 +276,54 @@ test('a staff member signs in with a passkey', async () => {
   try {
     const staff = await registerPasskeyThroughCard(admin, accounts, browser, newCard());
     await api(admin, 'POST', `/users/${staff.id}/role-mappings/realm`, [(await api(admin, 'GET', '/roles/doctor')).json]);
+    const { json: stored } = await api(accounts, 'GET', `/users/${staff.id}`);
+    await api(accounts, 'PUT', `/users/${staff.id}`, { ...stored, attributes: { hospital_id: [hospital] } });
     const back = await signInWithPasskey(browser);
-    assert.ok(back.searchParams.get('code'));
+    const { body } = await form(tokenAddress, {
+      client_id: 'mediflow-web',
+      grant_type: 'authorization_code',
+      code: back.searchParams.get('code'),
+      redirect_uri: redirect,
+      code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+    });
+    const claims = claimsOf(body.access_token);
+    assert.equal(claims.iss, `${base}/realms/mediflow`);
+    assert.equal(claims.sub, staff.id);
+    assert.equal(claims.azp, 'mediflow-web');
+    assert.ok([claims.aud].flat().includes('mediflow'));
+    assert.ok(claims.realm_access.roles.includes('doctor'));
+    assert.equal(claims.hospital_id, hospital);
   } finally {
     await browser.close();
   }
+});
+
+test('each service signs in as itself, and no person can sign in through its client', async () => {
+  const admin = await adminToken();
+  for (const name of ['core', 'mpi', 'pass', 'worker']) {
+    const { client, claims } = await serviceToken(admin, `mediflow-${name}`);
+    assert.equal(claims.azp, `mediflow-${name}`);
+    assert.ok([claims.aud].flat().includes('mediflow'));
+    assert.deepEqual(claims.realm_access.roles.filter((role) => staffRoles.includes(role)), []);
+    for (const way of ['publicClient', 'standardFlowEnabled', 'implicitFlowEnabled', 'directAccessGrantsEnabled']) {
+      assert.equal(client[way], false, `${name} ${way}`);
+    }
+  }
+});
+
+test('a person cannot change their own hospital', async () => {
+  const admin = await adminToken();
+  const password = strongPassword();
+  const user = await createUser(admin, { attributes: { hospital_id: [hospital] }, credentials: [{ type: 'password', value: password, temporary: false }] });
+  const { body } = await directLogin(await testClient(admin), user.username, password);
+  const elsewhere = '019b5a00-0000-7000-8000-000000000002';
+  await fetch(`${base}/realms/mediflow/account`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${body.access_token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ username: user.username, attributes: { hospital_id: [elsewhere] } }),
+  });
+  const { json: after } = await api(admin, 'GET', `/users/${user.id}`);
+  assert.deepEqual(after.attributes.hospital_id, [hospital]);
 });
 
 test('the passkey settings allow a phone to approve a computer by QR code', async () => {
