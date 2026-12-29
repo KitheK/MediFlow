@@ -284,3 +284,20 @@ test('a failed search never leaves the patients of the search before it', async 
   expect(await screen.findByText('The search did not work. Try again in a moment.')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Amara Testwell' })).toBeNull();
 });
+
+test('a patient who cannot be loaded because the server is unreachable is reported', async () => {
+  serveRecord([http.get(`${base}/patients/p1`, () => HttpResponse.error())]);
+  open();
+  expect(await screen.findByRole('alert')).toHaveTextContent('This patient could not be opened.');
+});
+
+test('details typed while the server is unreachable stay on the form', async () => {
+  serveRecord([http.patch(`${base}/patients/p1`, () => HttpResponse.error())]);
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+  await userEvent.clear(screen.getByLabelText('Last name'));
+  await userEvent.type(screen.getByLabelText('Last name'), 'Changed');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/could not reach the server/i)).toBeInTheDocument();
+  expect(screen.getByLabelText('Last name')).toHaveValue('Changed');
+});
