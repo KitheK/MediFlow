@@ -107,9 +107,13 @@ fn changing_any_one_character_is_refused() {
     let (pass, secret) = keys();
     let now = 1798700400;
     let code = code_at(&pass, &secret, now);
-    let swaps = ['A', 'B', 'z', '0', '9', '-', '_', '.', ' '];
+    let swaps: Vec<char> = ('A'..='Z')
+        .chain('a'..='z')
+        .chain('0'..='9')
+        .chain(['-', '_', '.', ' ', '=', '+', '/'])
+        .collect();
     for index in 0..code.len() {
-        for swap in swaps {
+        for &swap in &swaps {
             let mut chars: Vec<char> = code.chars().collect();
             if chars[index] == swap {
                 continue;

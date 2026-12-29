@@ -108,8 +108,7 @@ its confirmation, opening a record without a scan, and the receipts a patient re
 see only a name and date of birth, confirm, and receive a signed permission for that one appointment for 15 minutes. Every
 refused scan gives the same answer. A record opened without a scan is only for a patient with an appointment today at the
 staff member's own hospital, and the patient sees it in their receipts, marked as opened without their pass.
-[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code is shown at `/hospitals/{hospital_id}/clinic-code`, a patient checks in at `/my/check-ins`, and core saves a receipt at `/receipts`. No server answers it yet, and the
-pass code and the signed permission are built in later issues.
+[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code is shown at `/hospitals/{hospital_id}/clinic-code`, a patient checks in at `/my/check-ins`, and core saves a receipt at `/receipts`. No server answers it yet. The changing code is built in `crates/pass-code`, and the signed permission is still to come in a later issue.
 
 ### The visits contract
 
