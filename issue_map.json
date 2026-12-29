@@ -2820,8 +2820,8 @@
         "The screen shows no patient name"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-clinic-code"
