@@ -33,7 +33,20 @@ const show = () =>
     </MemoryRouter>,
   );
 
-test('only proposed treatments are waiting for an answer', () => {
+const answer = (by: string, choice: string | null) => ({ id: by, by, choice, note: 'x', created_at: '2026-12-26T12:00:00Z' });
+
+test('a question the doctor has replied to is waiting for the patient again', async () => {
+  const asked = { ...treatment('1', 'question', 'Still with the doctor.'), answers: [answer('patient', 'question')] };
+  const replied = { ...treatment('2', 'question', 'The doctor replied.'), answers: [answer('patient', 'question'), answer('doctor', null)] };
+  const accepted = { ...treatment('3', 'accepted', 'Settled.'), answers: [answer('patient', 'accepted'), answer('doctor', null)] };
+  serve([asked, replied, accepted], []);
+  show();
+  expect(await screen.findByText('The doctor replied.')).toBeInTheDocument();
+  expect(screen.queryByText('Still with the doctor.')).toBeNull();
+  expect(screen.queryByText('Settled.')).toBeNull();
+});
+
+test('proposed treatments are waiting for an answer', () => {
   const list = [treatment('1', 'accepted', 'a'), treatment('2', 'proposed', 'b'), treatment('3', 'question', 'c')] as never;
   expect(waitingTreatments(list).map((t) => t.id)).toEqual(['2']);
 });
