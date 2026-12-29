@@ -918,8 +918,8 @@
         "A working test shows a checked card letting a new patient create a passkey, with no password or email"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "infra-keycloak"

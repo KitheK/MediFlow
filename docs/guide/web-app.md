@@ -26,7 +26,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   just seen it on their own screen. Keycloak returns to `/auth/callback` and the person lands on the page they first
   asked for. The token is kept in the page's memory only and never in browser storage, so a reload signs in again,
   which Keycloak makes quick. When the token expires, the app signs the person out and clears the data it had loaded.
-  Keycloak isn't set up in this repository yet, so signing in works only where it is.
+  The Keycloak settings now live in `infra/keycloak/`, but the web app does not use them yet, so signing in works only where Keycloak is set up.
 - **Roles:** the app asks the server who is signed in. A patient who opens a staff address is sent to their own home
   page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
   The server checks every request itself.
