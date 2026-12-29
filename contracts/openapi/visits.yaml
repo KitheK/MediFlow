@@ -431,13 +431,12 @@ paths:
       operationId: list_appointments
       summary: List a hospital's appointments
       description: >-
-        Newest start first. Staff see only appointments of their own hospital, and an admin names the hospital with
-        `hospital_id`. Staff of another hospital get 403.
+        Newest start first. Nurses and doctors see only appointments of their own hospital. An admin names the hospital with
+        `hospital_id`, and leaving it out means the admin's own hospital. A nurse or doctor who names another hospital gets 403.
       x-callers:
         roles:
           - nurse
           - doctor
-          - manager
           - admin
       parameters:
         - name: hospital_id
@@ -500,13 +499,12 @@ paths:
       operationId: list_waiting_list
       summary: List the requests waiting for staff
       description: >-
-        The appointments still `requested`, oldest request first, so the longest wait is at the top. Staff see only
-        their own hospital's list. Any other hospital answers 403.
+        The appointments still `requested`, oldest request first, so the longest wait is at the top. A nurse or doctor sees only
+        their own hospital's list and gets 403 for any other. An admin may name any hospital.
       x-callers:
         roles:
           - nurse
           - doctor
-          - manager
           - admin
       parameters:
         - $ref: ../common.yaml#/components/parameters/Limit
@@ -558,7 +556,7 @@ paths:
       summary: Read one appointment for the Care Pass
       description: >-
         The pass service reads `procedure_type` to choose the sections a scan shows, and `starts_at` and `status` to
-        check that the appointment is today. It reads nothing else about the patient.
+        check that the appointment is today.
       x-callers:
         services:
           - pass

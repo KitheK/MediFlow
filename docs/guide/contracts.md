@@ -138,7 +138,9 @@ confirmed, moved, arrived, completed and cancelled, how a treatment is proposed 
 
 - Staff list their hospital's appointments at `/appointments`, newest start first, and can filter by `status`. The
   waiting list at `/hospitals/{hospital_id}/waiting-list` holds the requests nobody has confirmed yet, oldest first.
-  Staff see only their own hospital, and an admin names the hospital. Any other hospital answers 403.
+  Only nurses, doctors and admins may call them, never managers, because the answers name patients. A nurse or doctor
+  sees only their own hospital and gets 403 for any other. An admin may name any hospital, and leaving it out on
+  `/appointments` means the admin's own.
 - The pass service reads one appointment at `/services/appointments/{appointment_id}` to learn its `procedure_type`,
   and so which sections a scan shows, and whether it is today.
 
