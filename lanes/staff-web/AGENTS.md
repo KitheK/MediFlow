@@ -127,3 +127,10 @@ The shared look, every staff page, and the web app that runs today.
 - Stays come from the hospital's admissions, filtered to this patient in the browser, because the contract has no list of one patient's stays. Allergies and medicines use the clinical list, which includes entries marked `entered_in_error`, and the page says so beside them so a removed entry is not mistaken for a current one. Allergies and medicines can only be read here, because adding them is not part of this issue.
 - Recent changes are the first 10 of the patient history. The contract names the fields but never their values, and the page shows the staff member's action but not their id.
 - Archiving always goes through `ConfirmDialog`, which says the record is kept, hidden from search and no longer changeable. Cancelling sends nothing. The server's refusal (still admitted, already archived, outdated) is shown and the record is loaded again.
+
+## Clinic code page
+
+- `staff/clinic-code` fills the whole screen with no menu and takes the hospital from `hospital_id` in `/session`. It asks `GET /hospitals/{hospital_id}/clinic-code` and fetches the next code when `expires_at` arrives, never less than one second later, so a wrong clock cannot make it call in a tight loop. The contract changes the code every 30 seconds and the server accepts an old one for only two minutes, so a photo stops working.
+- The screen draws only the QR code (`qrPath` from the sign-in card page). The code is not also written out, and the page shows no name or patient detail, because anyone in the waiting room can read it.
+- A failed request removes the old code and shows that it is trying again every 5 seconds, so a stale code is never left on the screen.
+- QR colours are black on white and not from the tokens, so any scanner reads them.
