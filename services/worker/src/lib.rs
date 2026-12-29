@@ -1,4 +1,6 @@
+pub mod chain;
 mod delivery;
+pub mod seal;
 
 use core_service::{MODULES, Module};
 use platform::{App, Event};

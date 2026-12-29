@@ -1905,8 +1905,8 @@
         "The file storage refuses to change or delete a sealed day"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "worker-service"
