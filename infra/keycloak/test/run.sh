@@ -35,11 +35,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
+UP=0
 for _ in $(seq 120); do
-  curl -fs "http://localhost:$PORT/realms/mediflow" > /dev/null && break
+  if curl -fs "http://localhost:$PORT/realms/mediflow" > /dev/null; then UP=1; break; fi
   kill -0 "$KC_PID" 2>/dev/null || { cat "$WORK/keycloak.log"; exit 1; }
   sleep 1
 done
+if [ "$UP" != 1 ]; then cat "$WORK/keycloak.log"; exit 1; fi
 
 if ! KEYCLOAK_URL="http://localhost:$PORT" node "$HERE/test/signin.test.mjs"; then
   grep -E "ERROR|WARN" "$WORK/keycloak.log" | tail -20 >&2

@@ -64,9 +64,10 @@
     {
       "clientId": "mediflow-enrol",
       "enabled": true,
-      "publicClient": true,
+      "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
       "redirectUris": ["http://localhost:3000/*"],
       "authenticationFlowBindingOverrides": { "browser": "7d1f5c0e-6a3b-4e2a-9d41-0c2b8a5e9f10" }
     },
@@ -85,19 +86,31 @@
       "username": "service-account-mediflow-accounts",
       "enabled": true,
       "serviceAccountClientId": "mediflow-accounts",
-      "clientRoles": { "realm-management": ["manage-users", "view-users", "impersonation"] }
+      "clientRoles": { "realm-management": ["manage-users", "view-users"] }
     }
   ],
   "authenticationFlows": [
     {
       "id": "7d1f5c0e-6a3b-4e2a-9d41-0c2b8a5e9f10",
       "alias": "enrol-browser",
-      "description": "Username and one-time password, used only by the accounts service to start enrolment",
+      "description": "Username and one-time password to start enrolment; refused once the account has a passkey",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
       "authenticationExecutions": [
-        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "autheticatorFlow": false }
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "autheticatorFlow": false },
+        { "flowAlias": "enrol-refuse-with-passkey", "requirement": "CONDITIONAL", "priority": 20, "userSetupAllowed": false, "autheticatorFlow": true }
+      ]
+    },
+    {
+      "alias": "enrol-refuse-with-passkey",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-configured", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "autheticatorFlow": false },
+        { "authenticator": "deny-access-authenticator", "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false, "autheticatorFlow": false },
+        { "authenticator": "webauthn-authenticator-passwordless", "requirement": "ALTERNATIVE", "priority": 30, "userSetupAllowed": false, "autheticatorFlow": false }
       ]
     },
     {

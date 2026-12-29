@@ -34,8 +34,9 @@ sequenceDiagram
   off, so five means five.
 - **Password change.** The change page always ends the person's other sessions. The usual tick box is hidden and fixed to on.
 - **Making the first passkey** uses a second client, `mediflow-enrol`, which is the only one that accepts a password. The
-  accounts service (E2-5) uses it after it has checked a card or a setup code, then deletes the password. The test does
-  those steps itself, because that service does not exist yet.
+  accounts service (E2-5) uses it after it has checked a card or a setup code, then deletes the password. This client is private (its code can't be swapped for a token without a secret), has no
+  roles, and refuses the password at once if the account already has a passkey. The test does those steps itself,
+  because that service does not exist yet.
 
 ## Where the code is
 

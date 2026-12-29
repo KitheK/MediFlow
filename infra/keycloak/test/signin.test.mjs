@@ -58,7 +58,7 @@ function cookieJar(response, jar) {
   }
 }
 
-async function startEnrolment(user, password, browser) {
+async function startEnrolment(user, password, browser, expected = 302) {
   const jar = new Map();
   const params = new URLSearchParams({ client_id: 'mediflow-enrol', redirect_uri: redirect, response_type: 'code', scope: 'openid' });
   const page = await fetch(`${base}/realms/mediflow/protocol/openid-connect/auth?${params}`, { redirect: 'manual' });
@@ -72,7 +72,10 @@ async function startEnrolment(user, password, browser) {
     headers: { cookie },
     body: new URLSearchParams({ username: user.username, password, credentialId: '' }),
   });
-  assert.equal(submitted.status, 302);
+  assert.equal(submitted.status, expected);
+  if (expected !== 302) {
+    return undefined;
+  }
   cookieJar(submitted, jar);
   await browser.setCookies([...jar.values()]);
   return submitted.headers.get('location');
@@ -117,7 +120,7 @@ function redeemCard(code, birthDate) {
   return true;
 }
 
-async function registerPasskeyThroughCard(admin, accounts, browser, card) {
+async function registerPasskeyThroughCard(admin, accounts, browser, card, keepPassword = false) {
   assert.ok(redeemCard(card.code, card.birthDate), 'the card must be checked first');
   const password = strongPassword();
   const user = await createUser(accounts, {
@@ -128,6 +131,9 @@ async function registerPasskeyThroughCard(admin, accounts, browser, card) {
   await browser.waitForElement('#registerWebAuthn');
   await browser.click('#registerWebAuthn');
   await browser.waitFor(async () => (await credentialTypes(admin, user)).includes('webauthn-passwordless'), 'the passkey to be saved');
+  if (keepPassword) {
+    return { ...user, password };
+  }
   const { json: credentials } = await api(admin, 'GET', `/users/${user.id}/credentials`);
   await api(accounts, 'DELETE', `/users/${user.id}/credentials/${credentials.find((c) => c.type === 'password').id}`);
   return user;
@@ -160,6 +166,20 @@ test('a checked card lets a new patient make a passkey with no password and no e
     assert.deepEqual(await credentialTypes(admin, patient), ['webauthn-passwordless']);
     const back = await signInWithPasskey(browser);
     assert.ok(back.searchParams.get('code'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the password form refuses an account that already has a passkey', async () => {
+  const admin = await adminToken();
+  const accounts = await accountsToken(admin);
+  const browser = await openBrowser();
+  try {
+    const patient = await registerPasskeyThroughCard(admin, accounts, browser, newCard(), true);
+    await startEnrolment(patient, patient.password, browser, 200);
+    const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
+    assert.equal(clients[0].publicClient, false);
   } finally {
     await browser.close();
   }
