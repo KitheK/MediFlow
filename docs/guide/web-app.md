@@ -3,7 +3,7 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. The table says what each finished page does. Three things wait for servers that aren't built: finishing a scan at `/staff/scan`, making a sign-in card, and using one at `/patient/join`.
+for now. The table says what each finished staff page does, and the sections further down do the same for the patient pages. Three things wait for servers that aren't built: finishing a scan at `/staff/scan`, making a sign-in card, and using one at `/patient/join`.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
@@ -106,6 +106,14 @@ The page you are on is highlighted and announced as the current page. On a phone
 
 The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
 
+## The patient pages
+
+A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Home and the frame are built; Visits, Decisions, Record and Details still say they aren't built yet. The frame fills the screen height: the top bar and the menu stay in place and only the page between them scrolls, so the menu is always in view.
+
+Home greets the patient by first name. Anything waiting for their answer comes first, in a marigold box titled "Waiting for your answer", with the doctor's suggestion and a Read and answer button that goes to Decisions. A treatment counts as waiting while it is proposed, and again when the patient asked a question and the doctor has replied. While the doctor still has to reply, or once the patient has accepted or declined, it is not shown. When nothing is waiting, the box is not shown. Below it, Next appointment shows the soonest visit that is still ahead, with its day, time and kind, and a note when the hospital has not confirmed it yet or when the patient has asked to move it and the hospital has not answered. Without one it says "No appointment is booked." Request an appointment goes to Visits. Every page of the patient's treatments and appointments is read, until the server says there are no more. Their data cannot load yet, because the scheduling and decisions servers do not answer; until they do, Home shows that it can't load. If the page can't load, it says so instead of showing an empty home.
+
+The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: no text box has a fixed height, long words wrap, and the page scrolls between the bar and the menu. The 44 pixel Sign out button is the only fixed size. Move and Cancel, shown on the mock-up, wait for the Visits page.
+
 ## Scanning a Care Pass
 
 Staff open `/staff/scan`. A hand scanner types the code into the box and presses Enter, or staff press "Use the camera" and hold the patient's QR code up. The page then shows only the patient's name and date of birth and asks whether this is the person in front of them. Nothing else shows until they answer yes. If the answer is no, or the code is refused for any reason, the page shows nothing about the patient, and a refusal always gives the same message.
@@ -131,5 +139,5 @@ The code is shown once. Close card removes it from the screen for good, and the 
 
 ## Not built yet
 
-- What goes in the other new pages, and the phone app.
+- What goes in the patient pages other than Home, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
