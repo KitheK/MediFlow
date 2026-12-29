@@ -155,9 +155,16 @@ FHIR:
   score, never a name. A doctor or admin decides with `POST /matches/{match_id}/decision`: `join`, `reject`, or `undo`
   for a join that was wrong. An outdated `version` answers 409 `outdated_version`, and a decision that doesn't fit the
   status answers 409 `step_refused`. An unsure match is never joined without a person
-- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, for nurses, doctors and admins. It carries
-  only the ID, the version time, whether the patient is active and the gender so far. FHIR's own `versionId` is left out,
-  because the check requires every field ending in `Id` to be a UUID and FHIR writes it as a number
+- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, and `/fhir/Encounter`, `/fhir/Appointment`,
+  `/fhir/AllergyIntolerance` and `/fhir/MedicationStatement` read a stay, an appointment, an allergy and a medicine by
+  their own ID. All are for nurses, doctors and admins, and each read is recorded in the history. The patient carries the
+  name and birth date, because staff who may open the record may see them. The other four point to the patient by
+  `Patient/<id>` and carry no name: an Encounter and a medicine use `subject`, an Appointment uses `participant[].actor`,
+  and an allergy uses `patient`, as FHIR R4 says. An Encounter also carries its `class`. These shapes are open, so a
+  server may add other R4 fields, but never a name outside the Patient. FHIR's own `versionId` is left out, because the check requires every field ending in `Id`
+  to be a UUID and FHIR writes it as a number
+- `/reports/trends` gives one point a day, oldest first, with the occupancy rate, admissions and discharges, for 1 to 90
+  days. It follows the same hospital rule as the other reports
 
 [contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
 has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
@@ -253,4 +260,4 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
-- The rest of the national contract: the other FHIR resources (stays, appointments, allergies and medicines), the patient's name and birth date in FHIR, and a trend report.
+- Proof that the FHIR shapes pass the official HL7 validator. E7-7 runs it, and it cannot change the national contract, so any gap it finds comes back to this contract.
