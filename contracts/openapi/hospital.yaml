@@ -385,6 +385,232 @@ paths:
           $ref: ../common.yaml#/components/responses/Invalid
         '409':
           $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/admissions:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+    get:
+      operationId: list_admissions
+      summary: List the stays of a hospital, newest first
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+        - name: open
+          in: query
+          required: false
+          description: True lists only the stays that have no discharge yet.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Admission'
+              examples:
+                page:
+                  $ref: '#/components/examples/AdmissionPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: admit_patient
+      summary: Admit a patient to a bed
+      description: The time of admission is set by the server. The bed becomes occupied in the same step.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAdmission'
+      responses:
+        '201':
+          description: The new stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                admitted:
+                  $ref: '#/components/examples/AdmissionOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: The bed is taken, is in maintenance, or the patient already has an open stay
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                bed_unavailable:
+                  value:
+                    code: bed_unavailable
+                    message: This bed cannot take a patient now.
+                patient_already_admitted:
+                  value:
+                    code: patient_already_admitted
+                    message: This patient is already admitted.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/admissions/{admission_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    get:
+      operationId: get_admission
+      summary: Open one stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                open:
+                  $ref: '#/components/examples/AdmissionOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /hospitals/{hospital_id}/admissions/{admission_id}/discharge:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    post:
+      operationId: discharge_patient
+      summary: Discharge a patient and free the bed
+      description: The bed is freed in the same step. A stay can be discharged once.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Discharge'
+      responses:
+        '200':
+          description: The closed stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                discharged:
+                  $ref: '#/components/examples/AdmissionClosed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: Somebody saved first, or the stay is already closed
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                outdated_version:
+                  value:
+                    code: outdated_version
+                    message: Somebody else changed this. Open it again, then make your change.
+                already_discharged:
+                  value:
+                    code: already_discharged
+                    message: This stay is already closed.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/admissions/{admission_id}/satisfaction:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    put:
+      operationId: record_satisfaction
+      summary: Record how satisfied the patient was with a closed stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SatisfactionScore'
+      responses:
+        '200':
+          description: The outcome of the stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+              examples:
+                recorded:
+                  $ref: '#/components/examples/OutcomeOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/outcomes:
+    get:
+      operationId: list_outcomes
+      summary: List the outcomes of closed stays, without patients
+      description: An outcome names its stay but never the patient, so managers and analysts can read it.
+      x-callers:
+        roles: [doctor, manager, analyst, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Outcome'
+              examples:
+                page:
+                  $ref: '#/components/examples/OutcomePage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
 components:
   parameters:
     HospitalId:
@@ -407,6 +633,12 @@ components:
         $ref: ../common.yaml#/components/schemas/Id
     BedId:
       name: bed_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    AdmissionId:
+      name: admission_id
       in: path
       required: true
       schema:
@@ -515,6 +747,58 @@ components:
         department_id: '019b5a00-0000-7000-8000-000000000201'
         bed_number: C-14
         status: available
+    AdmissionOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        patient_id: '019b5a00-0000-7000-8000-000000000101'
+        bed_id: '019b5a00-0000-7000-8000-000000000501'
+        admitted_at: '2026-12-20T09:30:00Z'
+        discharged_at: null
+        discharge_disposition: null
+    AdmissionClosed:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        patient_id: '019b5a00-0000-7000-8000-000000000101'
+        bed_id: '019b5a00-0000-7000-8000-000000000501'
+        admitted_at: '2026-12-20T09:30:00Z'
+        discharged_at: '2026-12-24T11:00:00Z'
+        discharge_disposition: home
+    AdmissionPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000601'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            patient_id: '019b5a00-0000-7000-8000-000000000101'
+            bed_id: '019b5a00-0000-7000-8000-000000000501'
+            admitted_at: '2026-12-20T09:30:00Z'
+            discharged_at: null
+            discharge_disposition: null
+        next: null
+    OutcomeOne:
+      value:
+        admission_id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        discharge_disposition: home
+        length_of_stay_days: 4
+        is_return: false
+        satisfaction: 5
+    OutcomePage:
+      value:
+        items:
+          - admission_id: '019b5a00-0000-7000-8000-000000000601'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            discharge_disposition: home
+            length_of_stay_days: 4
+            is_return: false
+            satisfaction: null
+        next: null
   schemas:
     DepartmentType:
       type: string
@@ -727,3 +1011,85 @@ components:
           type: string
           enum: [available, maintenance]
       additionalProperties: false
+    DischargeDisposition:
+      type: string
+      enum: [home, transfer, rehabilitation, deceased, left_against_advice]
+    Admission:
+      type: object
+      required: [id, version, hospital_id, patient_id, bed_id, admitted_at, discharged_at, discharge_disposition]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        admitted_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        discharged_at:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Time
+            - type: 'null'
+        discharge_disposition:
+          oneOf:
+            - $ref: '#/components/schemas/DischargeDisposition'
+            - type: 'null'
+    NewAdmission:
+      type: object
+      required: [patient_id, bed_id]
+      properties:
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_id:
+          $ref: ../common.yaml#/components/schemas/Id
+      additionalProperties: false
+    Discharge:
+      type: object
+      required: [version, discharged_at, discharge_disposition]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        discharged_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        discharge_disposition:
+          $ref: '#/components/schemas/DischargeDisposition'
+      additionalProperties: false
+    SatisfactionScore:
+      type: object
+      required: [version, satisfaction]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        satisfaction:
+          type: integer
+          minimum: 1
+          maximum: 5
+      additionalProperties: false
+    Outcome:
+      type: object
+      description: >-
+        What came of a closed stay. is_return is worked out by the server from earlier stays and
+        cannot be sent. It carries no patient.
+      required: [admission_id, version, hospital_id, discharge_disposition, length_of_stay_days, is_return, satisfaction]
+      properties:
+        admission_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        discharge_disposition:
+          $ref: '#/components/schemas/DischargeDisposition'
+        length_of_stay_days:
+          type: integer
+          minimum: 0
+        is_return:
+          type: boolean
+        satisfaction:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5

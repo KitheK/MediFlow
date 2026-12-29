@@ -169,8 +169,21 @@ them yet.
 - beds: list, add and change. A bed has a department, a number and a status. A manager or admin can only mark a bed
   available or in maintenance. `occupied` appears only when an admission takes the bed, so no one can type it in
 
-Admissions, discharges and outcomes are still to come, as a later part of the same issue, so the hospital contract is
-not finished yet.
+- admissions: list (`open=true` shows only stays without a discharge), admit and open one. Admitting sends only a
+  `patient_id` and a `bed_id`; the server sets the time. The bed becomes occupied in the same step. A bed that is taken
+  or in maintenance answers 409 `bed_unavailable`, and a patient who already has an open stay answers 409
+  `patient_already_admitted`
+- discharge: sends the `version`, the time and where the patient went (home, transfer, rehabilitation, deceased or left
+  against advice). The bed is freed in the same step. A stay can be closed once, and a second try answers 409
+  `already_discharged`. A discharge dated before the admission is refused with 422
+- outcomes: a closed stay has an outcome with its length in days, whether it was a return and a satisfaction score from 1 to 5.
+  `is_return` is worked out by the server and can't be sent. Staff record the score with `record_satisfaction`. The
+  outcome list carries no patient, so managers and analysts may read it. Admissions name the patient, so only nurses,
+  doctors and admins may use them
+- the hospitals themselves are in the identity contract
+
+No server answers any of this yet, and Kithe still has to approve the contract. The 30-day return rule and the
+refusal of a discharge before its admission are for the servers to enforce; the contract only names the answers.
 
 ## Where the code is
 
@@ -205,7 +218,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 - The rest of the patients contract, as listed above.
 - The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
-- The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
