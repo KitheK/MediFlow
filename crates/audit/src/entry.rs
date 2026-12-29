@@ -59,6 +59,35 @@ fn holds_a_secret(field: &str) -> bool {
     NEVER_RECORDED.iter().any(|word| field.contains(word))
 }
 
+fn looks_like_a_secret(word: &str) -> bool {
+    let digits = word.chars().filter(char::is_ascii_digit).count();
+    digits >= 6 || (digits > 0 && word.chars().any(char::is_alphabetic))
+}
+
+fn without_secrets(text: &str) -> String {
+    text.split_whitespace()
+        .map(|word| {
+            if looks_like_a_secret(word) {
+                "[removed]"
+            } else {
+                word
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn emergency_text(text: &str) -> String {
+    let lower = text.to_lowercase();
+    if ["password", "passcode", "secret", "token"]
+        .iter()
+        .any(|word| lower.contains(word))
+    {
+        return "[removed]".into();
+    }
+    without_secrets(text)
+}
+
 pub async fn record(tx: &mut PgTransaction<'_>, entry: Entry<'_>) -> sqlx::Result<()> {
     if entry.fields.iter().any(|field| holds_a_secret(field))
         || entry.reason.is_some_and(holds_a_secret)
@@ -83,8 +112,8 @@ pub async fn record(tx: &mut PgTransaction<'_>, entry: Entry<'_>) -> sqlx::Resul
     .bind(entry.record)
     .bind(entry.patient)
     .bind(fields)
-    .bind(entry.reason)
-    .bind(entry.actor.emergency_reason.as_deref())
+    .bind(entry.reason.map(without_secrets))
+    .bind(entry.actor.emergency_reason.as_deref().map(emergency_text))
     .execute(&mut **tx)
     .await?;
     Ok(())

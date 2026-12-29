@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` does real work so far. Every other address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to anyone not signed in and 403 to everyone else until the access rules are connected. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -70,6 +70,9 @@ keeps that history in its own table. A module calls `audit::record` inside the t
 if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
 (viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
 holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+In a typed reason, any word that mixes letters and digits, or has six or more digits, is saved as `[removed]`. An emergency reason
+is never refused, so it can't hold up care: if it mentions a password, passcode, secret or token, the whole text is saved as
+`[removed]`. A password made only of letters, with nothing to say it is one, can't be recognised.
 The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
 record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
 refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
