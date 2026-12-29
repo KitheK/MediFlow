@@ -1,5 +1,9 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { useReportClient, useHospitalId } from '../dashboard/useReports';
+import { AnalyticsScreen } from './AnalyticsScreen';
 
 export default function AnalyticsPage() {
-  return <NotBuilt page="Analytics" />;
+  const client = useReportClient();
+  const hospitalId = useHospitalId();
+  if (hospitalId === undefined) return <p role="status">Loading…</p>;
+  return <AnalyticsScreen client={client} hospitalId={hospitalId} />;
 }
