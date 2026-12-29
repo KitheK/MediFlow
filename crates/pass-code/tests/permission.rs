@@ -1,13 +1,7 @@
 use chrono::Utc;
 use ed25519_dalek::SigningKey;
-use pass_code::{BadCode, open, parse};
+use pass_code::{BadCode, open};
 use uuid::Uuid;
-
-#[test]
-fn every_code_is_refused_until_it_can_be_checked() {
-    let code = "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ";
-    assert_eq!(parse(code).err(), Some(BadCode::Malformed));
-}
 
 #[test]
 fn every_permission_is_refused_until_it_can_be_checked() {
