@@ -1,9 +1,3 @@
-import { Outlet } from 'react-router-dom';
+import PatientFrame from './PatientFrame';
 
-export default function PatientFrame() {
-  return (
-    <main className="p-4">
-      <Outlet />
-    </main>
-  );
-}
+export default PatientFrame;

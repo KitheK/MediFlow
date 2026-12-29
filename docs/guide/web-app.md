@@ -92,6 +92,14 @@ The page you are on is highlighted and announced as the current page. On a phone
 
 The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
 
+## The patient pages
+
+A patient who signs in lands on `/patient/home`, inside a phone-first frame: a top bar with the MediFlow name and a Sign out button, the page, and a menu along the bottom with Home, Visits, Decisions, Record and Details. The current place is highlighted and announced as the current page. Visits, Decisions, Record and Details still say they aren't built yet.
+
+Home greets the patient by first name. Anything waiting for their answer comes first, in a marigold box titled "Waiting for your answer", with the doctor's suggestion and a Read and answer button that goes to Decisions. A treatment counts as waiting only while it is proposed; once the patient has answered it, it is no longer shown. When nothing is waiting, the box is not shown. Below it, Next appointment shows the soonest visit that is still ahead, with its day, time and kind, and a note when the hospital has not confirmed it yet or has moved it. Without one it says "No appointment is booked." Request an appointment goes to Visits. Every page of the patient's treatments and appointments is read, so nothing is missed. If the page can't load, it says so instead of showing an empty home.
+
+The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: nothing has a fixed height and long words wrap. Move and Cancel, shown on the mock-up, wait for the Visits page.
+
 ## Scanning a Care Pass
 
 Staff open `/staff/scan`. A hand scanner types the code into the box and presses Enter, or staff press "Use the camera" and hold the patient's QR code up. The page then shows only the patient's name and date of birth and asks whether this is the person in front of them. Nothing else shows until they answer yes. If the answer is no, or the code is refused for any reason, the page shows nothing about the patient, and a refusal always gives the same message.

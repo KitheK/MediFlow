@@ -2875,8 +2875,8 @@
         "Works at 320 pixels wide and with text enlarged to 200%"
       ],
       "replaces": 16,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #16.",
       "router": [
         "patient-frame",
