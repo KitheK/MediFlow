@@ -441,7 +441,7 @@ paths:
     get:
       operationId: get_my_patient
       summary: Show the signed-in patient's own details
-      description: Never takes a patient number. The account is linked to one patient record, and this is it. Insurance and record numbers are not included.
+      description: Never takes a patient number. The account is linked to one patient record, and this is it. Insurance provider and number are included and read-only. The medical record number is not included. An account not linked to a patient gets 404.
       x-callers:
         roles: [patient]
       responses:
@@ -458,10 +458,12 @@ paths:
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
           $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
     patch:
       operationId: change_my_patient
       summary: Change the signed-in patient's phone, email or address
-      description: Only the fields sent change. Name, birth date and sex are changed by staff.
+      description: Only the fields sent change. Name, birth date, sex and insurance are changed by staff. Patients can't add or remove contacts here; staff do that.
       x-callers:
         roles: [patient]
       requestBody:
@@ -479,7 +481,7 @@ paths:
                 $ref: '#/components/schemas/MyPatient'
               examples:
                 changed:
-                  $ref: '#/components/examples/MyAmara'
+                  $ref: '#/components/examples/MyAmaraChanged'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
@@ -505,6 +507,7 @@ paths:
     get:
       operationId: list_my_contacts
       summary: List the signed-in patient's own contacts
+      description: An account not linked to a patient gets 404.
       x-callers:
         roles: [patient]
       parameters:
@@ -541,6 +544,8 @@ paths:
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
           $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
   /my/contacts/{contact_id}:
     parameters:
       - name: contact_id
@@ -1000,6 +1005,19 @@ components:
         insurance_provider: Example Health
         insurance_number: EX-100200
         changed_at: '2026-12-26T09:30:00Z'
+    MyAmaraChanged:
+      value:
+        version: 2
+        first_name: Amara
+        last_name: Testwell
+        birth_date: '1985-03-14'
+        sex: female
+        phone: '+000 555 0111'
+        email: amara@example.test
+        address: 12 Example Road, Testtown
+        insurance_provider: Example Health
+        insurance_number: EX-100200
+        changed_at: '2026-12-27T10:00:00Z'
     Kofi:
       value:
         id: 019b5a00-0000-7000-8000-000000000301
