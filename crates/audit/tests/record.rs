@@ -322,3 +322,42 @@ async fn staff_without_a_hospital_are_refused(db: PgPool) {
     assert!(matches!(page, Err(audit::Refusal::Denied)));
     assert_eq!(count(&db).await, 0);
 }
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn typed_reasons_are_kept_without_passwords_or_codes(db: PgPool) {
+    let mut actor = doctor();
+    actor.emergency_reason = Some(
+        "Code blue, unconscious, hunter2 MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXj 482913".into(),
+    );
+    let mut item = entry(&actor, Action::Viewed, Uuid::now_v7(), &[]);
+    item.reason = Some("Moved to ward 4, hunter2");
+    let mut tx = db.begin().await.unwrap();
+    record(&mut tx, item).await.unwrap();
+    tx.commit().await.unwrap();
+    let saved: (String, String) =
+        sqlx::query_as("select reason, emergency_reason from audit.entries")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(saved.0, "Moved to ward 4, [removed]");
+    assert_eq!(
+        saved.1,
+        "Code blue, unconscious, [removed] [removed] [removed]"
+    );
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn an_emergency_is_recorded_even_when_its_reason_names_a_password(db: PgPool) {
+    let mut actor = doctor();
+    actor.emergency_reason = Some("my password is correcthorse".into());
+    let mut tx = db.begin().await.unwrap();
+    record(&mut tx, entry(&actor, Action::Viewed, Uuid::now_v7(), &[]))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let saved: String = sqlx::query_scalar("select emergency_reason from audit.entries")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(saved, "[removed]");
+}
