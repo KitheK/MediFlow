@@ -28,7 +28,7 @@ The code is split into crates, which are Rust's packages.
 | --- | --- | --- |
 | `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
-| `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
+| `worker` | Sends each event to every module and the national service | Does so in a loop, in order |
 | `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
 | `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
@@ -123,7 +123,12 @@ sequenceDiagram
 ```
 
 The rule is that an event carries IDs, never a name or a medical detail. Each keeps its position and its
-transaction number, so the worker, once it sends them, can't skip one that finished late.
+transaction number, so the worker can't skip one that finished late.
+
+**The worker** sends events in order. It calls every module's `on_event`, and `POST /internal/events` of the national
+service when `NATIONAL_URL` is set. It notes each target that took an event and only then moves on, so stopping it at
+any moment loses no event and repeats none, except that a call that finished just before a crash is made once more, which
+the receivers must accept. A target that fails holds back every later event until it works.
 
 ## Where the code is
 
@@ -168,7 +173,8 @@ curl -i http://localhost:8080/nowhere
 
 - What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
-- What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
+- What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
+- The worker chaining the history, checking it and sealing each day (the rest of E7-3).
 - Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.
