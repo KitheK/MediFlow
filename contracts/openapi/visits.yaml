@@ -474,7 +474,7 @@ paths:
   /my/treatments:
     get:
       operationId: list_my_treatments
-      summary: List the treatments proposed to the patient, with every answer given
+      summary: List the signed-in patient's own treatments, with every answer given
       x-callers:
         roles:
           - patient
@@ -523,7 +523,8 @@ paths:
       summary: Accept, decline or ask about a proposed treatment
       description: >-
         Every answer is a new entry and none is overwritten. A patient may answer again until the treatment has
-        started, and not after.
+        started, and not after. The signed-in patient may answer only their own treatments. Any other treatment
+        answers 404. A `question` answer should carry a `note`.
       x-callers:
         roles:
           - patient
@@ -644,8 +645,8 @@ paths:
       summary: Mark that a treatment has started
       description: >-
         After this, the patient's answer can no longer change. Allowed only when the status is
-        `accepted`. A treatment that is proposed, declined or has an unanswered question answers 409
-        with `step_refused`.
+        `accepted`. A treatment in any other status answers 409 with `step_refused`. A doctor works only on treatments of
+        their own hospital.
       x-callers:
         roles:
           - doctor
