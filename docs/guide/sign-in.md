@@ -11,7 +11,9 @@ The test starts a real Keycloak and a real browser with a pretend passkey device
 - a new patient can make a passkey with no password and no email, and sign in with it afterwards. A stand-in for the accounts service first checks a card code and a date of birth, so only a checked card starts the passkey. The real check is E2-5;
 - a staff member can sign in with a passkey;
 - five wrong passwords lock an account. The test does not wait 15 minutes. It reads back the settings that make the lock last 900 seconds;
-- changing a password ends every other session of that person.
+- changing a password ends every other session of that person;
+- none of the programs known to Keycloak (its clients), including the ones it adds itself, swaps a password for a sign-in;
+- an account that has a passkey is refused when it tries the password page.
 
 ## How it works
 
