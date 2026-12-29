@@ -918,8 +918,8 @@
         "A working test shows a checked card letting a new patient create a passkey, with no password or email"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "infra-keycloak"
@@ -1833,8 +1833,8 @@
         "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-national",
@@ -2690,8 +2690,8 @@
         "The printed QR code carries the code after the # in the address"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-invite"

@@ -46,6 +46,18 @@
       "run": "make db && cargo test --workspace"
     },
     {
+      "name": "web-code",
+      "when": [
+        "apps/web/src/staff/**",
+        "apps/web/src/patient/**"
+      ],
+      "exists": "pnpm-lock.yaml",
+      "needs": [
+        "node"
+      ],
+      "run": "make web-build"
+    },
+    {
       "name": "web-app",
       "when": [
         "package.json",

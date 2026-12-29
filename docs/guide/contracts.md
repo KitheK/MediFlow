@@ -113,7 +113,7 @@ staff member's own hospital, and the patient sees it in their receipts, marked a
 ### The visits contract
 
 [contracts/openapi/visits.yaml](../../contracts/openapi/visits.yaml) covers so far how an appointment is asked for,
-confirmed, moved, arrived, completed and cancelled:
+confirmed, moved, arrived, completed and cancelled, and how a treatment is proposed and answered:
 
 - A patient asks for an appointment at `/my/appointments`, lists their own there and opens one. The patient is the one
   signed in, never a field of the request.
@@ -129,9 +129,15 @@ confirmed, moved, arrived, completed and cancelled:
 - An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
 
-Staff's list of appointments, the care pass service's own operations, proposed treatments with their answers, and the
-waiting list are still to come, as later parts of the same issue. No server enforces any of this yet, and Kithe still
-has to approve the whole contract.
+- A doctor proposes a treatment to a patient at `/patients/{patient_id}/treatments`, and writes the reply to a patient's
+  question. A doctor opens one at `/treatments/{treatment_id}` to see its current `version` and every answer. A patient lists their own treatments at `/my/treatments` and answers one: accepted, declined or a question.
+- Every answer is a new entry in the treatment's `answers`, and none is overwritten. The patient can answer again until a
+  doctor marks the treatment started, and not after. A doctor can start only an accepted treatment. A reply leaves the status unchanged. A patient sees and answers only their own treatments. A doctor proposes,
+  opens, replies to and starts only treatments of their own hospital. A patient gets 404 for
+  another patient's treatment, a doctor gets 404 for another hospital's, and a wrong role gets 403. An outdated `version` answers 409 with `outdated_version`, and a refused step with `step_refused`.
+
+Staff's list of appointments, the care pass service's own operation and the waiting list are still to come, as a later
+part of the same issue. No server enforces any of this yet, and the contract is checked by `make contracts-check`.
 
 ### The national contract and the events
 
@@ -149,9 +155,16 @@ FHIR:
   score, never a name. A doctor or admin decides with `POST /matches/{match_id}/decision`: `join`, `reject`, or `undo`
   for a join that was wrong. An outdated `version` answers 409 `outdated_version`, and a decision that doesn't fit the
   status answers 409 `step_refused`. An unsure match is never joined without a person
-- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, for nurses, doctors and admins. It carries
-  only the ID, the version time, whether the patient is active and the gender so far. FHIR's own `versionId` is left out,
-  because the check requires every field ending in `Id` to be a UUID and FHIR writes it as a number
+- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, and `/fhir/Encounter`, `/fhir/Appointment`,
+  `/fhir/AllergyIntolerance` and `/fhir/MedicationStatement` read a stay, an appointment, an allergy and a medicine by
+  their own ID. All are for nurses, doctors and admins, and each read is recorded in the history. The patient carries the
+  name and birth date, because staff who may open the record may see them. The other four point to the patient by
+  `Patient/<id>` and carry no name: an Encounter and a medicine use `subject`, an Appointment uses `participant[].actor`,
+  and an allergy uses `patient`, as FHIR R4 says. An Encounter also carries its `class`. These shapes are open, so a
+  server may add other R4 fields, but never a name outside the Patient. FHIR's own `versionId` is left out, because the check requires every field ending in `Id`
+  to be a UUID and FHIR writes it as a number
+- `/reports/trends` gives one point a day, oldest first, with the occupancy rate, admissions and discharges, for 1 to 90
+  days. It follows the same hospital rule as the other reports
 
 [contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
 has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
@@ -247,4 +260,4 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
-- The rest of the national contract: the other FHIR resources (stays, appointments, allergies and medicines), the patient's name and birth date in FHIR, and a trend report.
+- Proof that the FHIR shapes pass the official HL7 validator. E7-7 runs it, and it cannot change the national contract, so any gap it finds comes back to this contract.

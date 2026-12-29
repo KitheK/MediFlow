@@ -152,6 +152,17 @@ def test_todays_code_reaches_the_right_lane(path, lane, names):
     assert [(j["lane"], j["checks"]) for j in jobs] == [(lane, names)]
 
 
+@pytest.mark.parametrize("path, lane, name", [
+    ("apps/web/src/staff/people/PeopleScreen.tsx", "staff-web", "people"),
+    ("apps/web/src/patient/join/JoinPage.tsx", "patient-web", "join"),
+])
+def test_a_page_is_also_linted_and_built_before_it_merges(path, lane, name):
+    data = lanes.load_all(ROOT)
+    real = json.loads((ROOT / "router.json").read_text(encoding="utf-8"))
+    jobs = lanes.select(data, real, [path], lanes.tracked(ROOT))
+    assert {j["lane"]: j["checks"] for j in jobs} == {lane: [name], "together": ["web-code"]}
+
+
 def test_the_plan_reads_the_change_from_git(repo):
     repo.write("a.txt", "1")
     repo.commit()
