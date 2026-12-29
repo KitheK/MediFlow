@@ -93,16 +93,19 @@ pub async fn record(tx: &mut PgTransaction<'_>, entry: Entry<'_>) -> sqlx::Resul
 pub async fn recent(
     db: impl PgExecutor<'_>,
     record: Uuid,
+    hospital: Uuid,
     after: Option<i64>,
     limit: i64,
 ) -> sqlx::Result<Vec<Logged>> {
     sqlx::query_as(
         "select position, id, at, person, role, action, part, record, patient, fields, reason, \
          emergency_reason is not null as emergency \
-         from audit.entries where record = $1 and ($2::bigint is null or position < $2) \
-         order by position desc limit $3",
+         from audit.entries where record = $1 and hospital = $2 \
+         and ($3::bigint is null or position < $3) \
+         order by position desc limit $4",
     )
     .bind(record)
+    .bind(hospital)
     .bind(after)
     .bind(limit.clamp(1, 200))
     .fetch_all(db)

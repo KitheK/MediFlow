@@ -107,13 +107,14 @@ pub async fn page(
     if !matches!(actor.role, Role::Nurse | Role::Doctor | Role::Admin) {
         return Err(Refusal::Denied);
     }
+    let hospital = actor.hospital.ok_or(Refusal::Denied)?;
     let after = match after {
         Some(cursor) => Some(cursor.parse::<i64>().map_err(|_| Refusal::Unreadable)?),
         None => None,
     };
     let limit = limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let mut tx = db.begin().await.map_err(|e| Refusal::Failed(e.into()))?;
-    let mut found = recent(&mut *tx, subject, after, limit + 1)
+    let mut found = recent(&mut *tx, subject, hospital, after, limit + 1)
         .await
         .map_err(|e| Refusal::Failed(e.into()))?;
     let more = found.len() as i64 > limit;

@@ -52,7 +52,7 @@ async fn an_entry_is_saved_with_its_change(db: PgPool) {
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    let found = recent(&db, subject, None, 10).await.unwrap();
+    let found = recent(&db, subject, HOSPITAL, None, 10).await.unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].action, "changed");
     assert_eq!(found[0].person, actor.person);
@@ -99,7 +99,10 @@ async fn a_view_is_recorded(db: PgPool) {
         .unwrap();
     tx.commit().await.unwrap();
     assert_eq!(
-        recent(&db, subject, None, 10).await.unwrap()[0].action,
+        recent(&db, subject, HOSPITAL, None, 10)
+            .await
+            .unwrap()[0]
+            .action,
         "viewed"
     );
 }
@@ -173,7 +176,7 @@ async fn recent_lists_one_record_newest_first_up_to_the_limit(db: PgPool) {
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    let found = recent(&db, subject, None, 2).await.unwrap();
+    let found = recent(&db, subject, HOSPITAL, None, 2).await.unwrap();
     let names: Vec<_> = found.iter().map(|e| e.fields[0].as_str()).collect();
     assert_eq!(names, ["c", "b"]);
 }

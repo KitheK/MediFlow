@@ -72,7 +72,8 @@ if the entry cannot be saved the change is not saved either. An entry names who 
 holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
 The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
 record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
-refused, and so is anyone who is not signed in.
+refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
+another hospital's staff opened the record, for example with a Care Pass, that isn't in the list yet.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
