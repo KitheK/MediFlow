@@ -1,0 +1,81 @@
+.mf-record,
+.mf-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.mf-record h1,
+.mf-details h1 {
+  margin: 0;
+  font-size: var(--font-size-heading);
+  line-height: 1.2;
+}
+
+.mf-record h2,
+.mf-details h2,
+.mf-details h3 {
+  margin: 0;
+  font-size: var(--font-size-reading);
+  line-height: 1.35;
+}
+
+.mf-record p,
+.mf-details p,
+.mf-details dd {
+  margin: 0;
+}
+
+.mf-record,
+.mf-details {
+  overflow-wrap: anywhere;
+}
+
+.mf-record-section,
+.mf-details-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: 12px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+}
+
+.mf-record-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mf-record-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.mf-record-when,
+.mf-details-note,
+.mf-details dt {
+  color: var(--color-ink-600);
+}
+
+.mf-record-error,
+.mf-details-error {
+  color: var(--color-danger-700);
+}
+
+.mf-record-more {
+  align-self: flex-start;
+  min-height: 48px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 700;
+}
