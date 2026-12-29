@@ -20,6 +20,25 @@ const HOSPITAL: Uuid = Uuid::from_u128(0x1);
 const PKCS8_START: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ];
+const RSA_PUBLIC: &str = concat!(
+    "qA4eH4U01LHnNGhEkyt81UOz0yqNV3AAki-",
+    "7MbX69ceIfjAOx7k3W8971hT3hZ0iT4rG0J_XRTnFckGP4hG7e23Y16Q3HUFvTGE_dlX5YcVsuR-",
+    "c2mGErcvcxDOn9gHh0m-AH4589AJzf-eifaK6y7C7hCLtpSLZEHiwl8B1_J7RNwu3RRsoqBayv9YZokwu72uEwHQ",
+    "Sc9KTAPGjqkpiEnGQdrBMb5KNRzm40nSs_CKb6pRd6zTcxjMITxLx2TQhPImuaoOwuImdaqUhg0UNDWvgwyu9SMk",
+    "xPfRpdMe78ntPg1hndvGnXfRltyyu8IfOyWzN5NkjEAWfuT1LIMZvgw",
+);
+const RSA_TOKEN: &str = concat!(
+    "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InJzYSJ9.eyJpc3MiOiJodHRwczovL3NpZ24taW4udGV",
+    "zdC9yZWFsbXMvbWVkaWZsb3ciLCJhdWQiOiJtZWRpZmxvdyIsImF6cCI6Im1lZGlmbG93LXdlYiIsImV4cCI6NDE",
+    "wMjQ0NDgwMCwic3ViIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMTAxIiwiaG9zcGl0YWxfaWQ",
+    "iOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOls",
+    "ibnVyc2UiXX19.KVt85uQExkHaV6G4vW1rt-",
+    "0IPpuJ8r3TNXifeDd8NFVCdQaNYZ7GWGyYyFvZ9_6L8uZGOKhHuX-_edNhcruZ_WUOKLs_EEnrtDYfEf14wXEAsW",
+    "fH1z2EZwTfJNuR5ibYFOjBfVwfSkre7L8IE480LCbgoPNpKnharedomHqtE5A4li3OSxiiPmSqNexOCdr54LV091",
+    "06ek4UeOzEN8g6t6aVr8f1CLW0y-",
+    "biuCfLJ9zG4aOjZsGEsWvoyHWfzKWkD_7pz2k9huGeioOTI72brbqbz3cWO4yt_pW95alVmKU8u__QfJB06u0x9x",
+    "Ztm2IUy4KSsP-kk3d4yye_V9noOQ",
+);
 
 fn base64url(bytes: &[u8]) -> String {
     const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -123,18 +142,37 @@ async fn a_token_says_who_the_person_is(db: PgPool) {
 }
 
 #[sqlx::test(migrations = false)]
+async fn a_token_signed_the_way_keycloak_signs_is_read(db: PgPool) {
+    let key = json!({ "kid": "rsa", "kty": "RSA", "alg": "RS256", "use": "sig", "e": "AQAB", "n": RSA_PUBLIC });
+    let server = keys(vec![key]).await;
+    let routes = routes(db, &server).await;
+    let expected = format!("{PERSON} {:?} {:?}", Role::Nurse, Some(HOSPITAL));
+    assert_eq!(
+        ask(&routes, "/person", RSA_TOKEN).await,
+        (StatusCode::OK, expected)
+    );
+    let (start, signature) = RSA_TOKEN.rsplit_once('.').unwrap();
+    let changed: String = signature.chars().rev().collect();
+    let status = ask(&routes, "/person", &format!("{start}.{changed}")).await.0;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test(migrations = false)]
 async fn a_service_is_known_by_its_own_client(db: PgPool) {
     let server = keys(vec![public("one", 1)]).await;
     let routes = routes(db, &server).await;
-    let token = signed("one", 1, &claims(json!({ "azp": "mediflow-worker" })));
-    assert_eq!(
-        ask(&routes, "/service", &token).await,
-        (StatusCode::OK, "worker".into())
-    );
-    assert_eq!(
-        ask(&routes, "/person", &token).await.0,
-        StatusCode::UNAUTHORIZED
-    );
+    for name in ["core", "mpi", "pass", "worker"] {
+        let client = format!("mediflow-{name}");
+        let token = signed("one", 1, &claims(json!({ "azp": client })));
+        assert_eq!(
+            ask(&routes, "/service", &token).await,
+            (StatusCode::OK, name.into())
+        );
+        assert_eq!(
+            ask(&routes, "/person", &token).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
 }
 
 #[sqlx::test(migrations = false)]
