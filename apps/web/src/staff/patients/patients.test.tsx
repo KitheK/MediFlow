@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { createApiClient } from 'api-client';
@@ -235,4 +235,40 @@ test('a possible duplicate is explained and can be confirmed', async () => {
   await userEvent.click(form.getByRole('button', { name: 'Register anyway' }));
   expect(await screen.findByText('Patient registered.')).toBeInTheDocument();
   expect(sent[1].body).toMatchObject({ confirm_duplicate: true });
+});
+
+test('a resolved allergy says resolved', async () => {
+  serveRecord([
+    http.get(`${base}/patients/p1/clinical/allergy`, () =>
+      HttpResponse.json({ items: [entry('a1', 'allergy', 'Penicillin', 'resolved')], next: null })),
+  ]);
+  open();
+  expect(await screen.findByText(/Penicillin/)).toHaveTextContent('resolved');
+});
+
+test('moving to another patient drops the old record and form', async () => {
+  serveRecord([
+    http.get(`${base}/patients/p2`, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return HttpResponse.json({ ...patient, id: 'p2', version: 7, first_name: 'Bram', last_name: 'Otherwell' });
+    }),
+    http.get(`${base}/patients/p2/history`, () => HttpResponse.json({ items: [], next: null })),
+    http.get(`${base}/patients/p2/clinical/:kind`, () => HttpResponse.json({ items: [], next: null })),
+  ]);
+  render(
+    <MemoryRouter initialEntries={['/p1']}>
+      <Link to="/p2">Next patient</Link>
+      <Routes>
+        <Route path="/:id" element={<PatientPage client={createApiClient(base)} hospitalId={hospital} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+  expect(await screen.findByRole('form', { name: 'Edit details' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Next patient' }));
+  expect(screen.queryByText('Amara Testwell')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Archive patient' })).toBeNull();
+  expect(screen.getByRole('status')).toHaveTextContent('Loading the patient.');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Bram Otherwell' })).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'Edit details' })).toBeNull();
 });

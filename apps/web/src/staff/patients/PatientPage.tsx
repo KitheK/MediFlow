@@ -30,12 +30,15 @@ function useList<T>(load: () => Promise<T[] | undefined>, key: unknown) {
 
 const entryText = (entry: Entry, kind: Kind) => {
   const detail = [entry.severity, entry.dose, entry.notes].filter(Boolean).join(', ');
-  const state = { entered_in_error: 'entered in error', resolved: kind === 'medicine' ? 'stopped' : '' }[entry.status] ?? '';
+  const state = { entered_in_error: 'entered in error', resolved: kind === 'medicine' ? 'stopped' : 'resolved' }[entry.status] ?? '';
   return [entry.name, detail && `(${detail})`, state && `- ${state}`].filter(Boolean).join(' ');
 };
 
 export function PatientPage({ client, hospitalId }: { client: Client; hospitalId: string | null }) {
-  const { id = '' } = useParams();
+  return <OnePatient key={useParams().id} id={useParams().id ?? ''} client={client} hospitalId={hospitalId} />;
+}
+
+function OnePatient({ id, client, hospitalId }: { id: string; client: Client; hospitalId: string | null }) {
   const path = { patient_id: id };
   const [patient, setPatient] = useState<Patient | null | 'failed'>(null);
   const [editing, setEditing] = useState(false);
