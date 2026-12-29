@@ -125,8 +125,10 @@ pub async fn check_seals(db: &PgPool, store: &Store) -> anyhow::Result<usize> {
         anyhow::bail!("the seal of {day} was deleted");
     }
     let mut days = BTreeSet::new();
-    for (day, version) in &listed.written {
+    for (day, _) in &listed.written {
         anyhow::ensure!(days.insert(*day), "the seal of {day} was written over");
+    }
+    for (day, version) in &listed.written {
         check_seal(db, store, *day, version).await?;
     }
     let due = chrono::Utc::now().date_naive() - Days::new(2);
