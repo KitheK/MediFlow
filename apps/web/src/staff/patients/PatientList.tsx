@@ -6,7 +6,7 @@ import { DataTable, Heading } from 'ui/data';
 import { Toaster, notify } from 'ui/overlays';
 import { allPages } from '../admissions/paging';
 import { PatientForm, type Outcome } from './PatientForm';
-import { UNREACHABLE, failure, fieldMessages, newPatientBody, type Values } from './fields';
+import { UNREACHABLE, reached, failure, fieldMessages, newPatientBody, type Values } from './fields';
 
 type Client = ReturnType<typeof createApiClient>;
 type Summary = { id: string; first_name: string; last_name: string; birth_date: string; medical_record_number: string | null; archived: boolean };
@@ -28,21 +28,15 @@ export function PatientList({ client }: { client: Client }) {
     }
     setMessage('');
     setResults(null);
-    let found: Summary[] | undefined;
-    try {
-      found = await allPages<Summary>(async (after) =>
-        (await client.POST('/patients/search', { params: { query: { after } }, body: { ...filled, include_archived: archived } })).data as never);
-    } catch {
-      found = undefined;
-    }
+    const found = await reached(allPages<Summary>(async (after) =>
+      (await client.POST('/patients/search', { params: { query: { after } }, body: { ...filled, include_archived: archived } })).data as never));
     if (found) setResults(found);
     else setMessage('The search did not work. Try again in a moment.');
   };
 
   const register = async (values: Values, confirmDuplicate: boolean): Promise<Outcome> => {
-    const answer = await client
-      .POST('/patients', { body: { ...newPatientBody(values), ...(confirmDuplicate ? { confirm_duplicate: true } : {}) } as never })
-      .catch(() => undefined);
+    const body = { ...newPatientBody(values), ...(confirmDuplicate ? { confirm_duplicate: true } : {}) } as never;
+    const answer = await reached(client.POST('/patients', { body }));
     if (!answer) return { errors: { first_name: UNREACHABLE } };
     const { response, data, error } = answer;
     if (response.ok && data) {
@@ -51,10 +45,10 @@ export function PatientList({ client }: { client: Client }) {
       setResults([data as Summary]);
       return undefined;
     }
-    const body = error as { code?: string; message?: string; fields?: { field: string; code: string }[] } | undefined;
-    if (body?.code === 'possible_duplicate') return { errors: { first_name: failure(body, '') }, duplicate: true };
-    const errors = fieldMessages(body?.fields);
-    return { errors: Object.keys(errors).length ? errors : { first_name: failure(body, 'The patient could not be registered.') } };
+    const refusal = error as { code?: string; message?: string; fields?: { field: string; code: string }[] } | undefined;
+    if (refusal?.code === 'possible_duplicate') return { errors: { first_name: failure(refusal, '') }, duplicate: true };
+    const errors = fieldMessages(refusal?.fields);
+    return { errors: Object.keys(errors).length ? errors : { first_name: failure(refusal, 'The patient could not be registered.') } };
   };
 
   return (

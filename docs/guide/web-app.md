@@ -3,7 +3,7 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. Dashboard, Analytics, Patients, Admissions, Staff and departments, Beds and equipment and the scan page at `/staff/scan` work; the patient sign-in card page is ready, but making a card can't succeed until the accounts server issues codes; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
+for now. The table says what each finished page does. Three things wait for servers that aren't built: finishing a scan at `/staff/scan`, making a sign-in card, and using one at `/patient/join`.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens its own page, so each page can be built alone without touching the
-  others. Patients, Admissions, Staff and departments, and Beds and equipment show records, and the scan page is built but loads none. The sign-in card page is ready, but can't make a card until the accounts server issues codes; the others, apart from Dashboard and Analytics which show their own pages, say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
+  others. The table under What it does and the sections on the patient pages say which are built. The others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -69,14 +69,25 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
   installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
   contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
-  for tests. Admissions and Beds and equipment use the client.
+  for tests. Admissions, Beds and equipment and setting up a sign-in use the client.
+- **Setting up a sign-in from a card:** `/patient/join` is open to a signed-out person. A patient scans the QR code on
+  their printed card, which opens the page with the code after the `#` in the address. A browser never sends that part
+  to a server, so no server logs it, and the page removes it from the address bar as soon as it opens. The patient
+  enters their date of birth as day, month and year, and the page sends the two together in the body of
+  `redeem_sign_in_code`, never in an address. A wrong code, a wrong date of birth, an impossible date, and an expired or
+  locked code all show the same message, so nobody can learn which one was wrong. Too many tries shows a different
+  message that asks the person to wait. On success the
+  server sends a challenge, a random value for this passkey only. The browser makes a passkey that needs the screen lock,
+  and the page sends it to `save_passkey`. It says the sign-in is ready only after the server has answered that it saved
+  it. If the browser refuses, Try again makes the passkey again. If the connection drops, Try again sends the same passkey,
+  so the phone doesn't collect spare ones. **This can't succeed yet:** the accounts server that checks the code and saves the passkey is E2-5.
 
 ## Where the code is
 
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff dashboard, staff analytics, staff patients, staff admissions, the sign-in card (`staff/invite`), `staff/scan`, Staff and departments (`staff/people`) and Beds and equipment (`staff/beds`) |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. A page that isn't built yet holds only a placeholder |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
