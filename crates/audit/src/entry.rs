@@ -60,7 +60,9 @@ fn holds_a_secret(field: &str) -> bool {
 }
 
 pub async fn record(tx: &mut PgTransaction<'_>, entry: Entry<'_>) -> sqlx::Result<()> {
-    if entry.fields.iter().any(|field| holds_a_secret(field)) {
+    if entry.fields.iter().any(|field| holds_a_secret(field))
+        || entry.reason.is_some_and(holds_a_secret)
+    {
         return Err(sqlx::Error::Protocol(
             "the history never names a password or a code".into(),
         ));

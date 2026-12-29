@@ -225,21 +225,20 @@ async fn staff_receive_the_newest_entries_in_pages(db: PgPool) {
             .unwrap();
     }
     tx.commit().await.unwrap();
-    let uri = format!("/history/records/{subject}?limit=2");
-    let (status, first) = ask(db.clone(), Some(doctor()), uri).await;
-    assert_eq!(status, StatusCode::OK);
-    let items = first["items"].as_array().unwrap();
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0]["fields"][0], "c");
-    assert_eq!(items[1]["fields"][0], "b");
-    assert_eq!(items[0]["actor_id"], writer.person.to_string());
-    assert_eq!(items[0]["emergency"], false);
-    let next = first["next"].as_str().unwrap();
-    let uri = format!("/history/records/{subject}?limit=2&after={next}");
-    let (_, second) = ask(db.clone(), Some(doctor()), uri).await;
-    let items = second["items"].as_array().unwrap();
-    assert_eq!(items[0]["fields"][0], "a");
-    assert!(second["next"].is_null());
+    let first = audit::page(&db, &doctor(), subject, None, Some(2))
+        .await
+        .unwrap();
+    assert_eq!(first.items.len(), 2);
+    assert_eq!(first.items[0].fields[0], "c");
+    assert_eq!(first.items[1].fields[0], "b");
+    assert_eq!(first.items[0].actor_id, writer.person);
+    assert!(!first.items[0].emergency);
+    let next = first.next.unwrap();
+    let second = audit::page(&db, &doctor(), subject, Some(&next), Some(2))
+        .await
+        .unwrap();
+    assert_eq!(second.items[0].fields[0], "a");
+    assert!(second.next.is_none());
     let viewed: i64 = sqlx::query_scalar(
         "select count(*) from audit.entries where record = $1 and action = 'viewed'",
     )
@@ -251,9 +250,38 @@ async fn staff_receive_the_newest_entries_in_pages(db: PgPool) {
 }
 
 #[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn nurses_and_admins_may_list_too(db: PgPool) {
+    let subject = Uuid::now_v7();
+    for role in [Role::Nurse, Role::Admin] {
+        let mut actor = doctor();
+        actor.role = role;
+        let page = audit::page(&db, &actor, subject, None, None).await;
+        assert!(page.is_ok(), "{role:?}");
+    }
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn the_route_asks_access_before_reading(db: PgPool) {
+    let writer = doctor();
+    let subject = Uuid::now_v7();
+    let uri = format!("/history/records/{subject}");
+    let (status, _) = ask(db.clone(), Some(writer), uri).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(count(&db).await, 0);
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
+async fn a_secret_in_the_reason_is_refused(db: PgPool) {
+    let actor = doctor();
+    let mut tx = db.begin().await.unwrap();
+    let mut item = entry(&actor, Action::Changed, Uuid::now_v7(), &["phone"]);
+    item.reason = Some("the password is hunter2");
+    assert!(record(&mut tx, item).await.is_err());
+}
+
+#[sqlx::test(migrator = "audit::MIGRATOR")]
 async fn a_bad_cursor_is_refused(db: PgPool) {
-    let uri = format!("/history/records/{}?after=x", Uuid::now_v7());
-    let (status, _) = ask(db.clone(), Some(doctor()), uri).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let refused = audit::page(&db, &doctor(), Uuid::now_v7(), Some("x"), None).await;
+    assert!(matches!(refused, Err(audit::Refusal::Unreadable)));
     assert_eq!(count(&db).await, 0);
 }

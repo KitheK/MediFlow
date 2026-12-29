@@ -69,9 +69,9 @@ Every change must be written to the history in the same transaction, and so must
 keeps that history in its own table. A module calls `audit::record` inside the transaction that makes the change, so
 if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
 (viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
-holds the values, and a field whose name contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
 The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
-record to nurses, doctors and admins, one page at a time, and opening that list is itself recorded. Anyone else is
+record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
 refused, and so is anyone who is not signed in.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each

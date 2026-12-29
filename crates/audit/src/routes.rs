@@ -9,6 +9,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use platform::{ApiError, App};
 use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{Action, Entry, Logged, recent, record};
@@ -23,22 +24,22 @@ struct Paging {
 }
 
 #[derive(Serialize)]
-struct HistoryEntry {
-    id: Uuid,
-    at: DateTime<Utc>,
-    actor_id: Uuid,
-    action: String,
-    part: String,
-    record_id: Uuid,
-    patient_id: Option<Uuid>,
-    fields: Vec<String>,
-    emergency: bool,
+pub struct HistoryEntry {
+    pub id: Uuid,
+    pub at: DateTime<Utc>,
+    pub actor_id: Uuid,
+    pub action: String,
+    pub part: String,
+    pub record_id: Uuid,
+    pub patient_id: Option<Uuid>,
+    pub fields: Vec<String>,
+    pub emergency: bool,
 }
 
 #[derive(Serialize)]
-struct Page {
-    items: Vec<HistoryEntry>,
-    next: Option<String>,
+pub struct Page {
+    pub items: Vec<HistoryEntry>,
+    pub next: Option<String>,
 }
 
 impl From<Logged> for HistoryEntry {
@@ -57,7 +58,8 @@ impl From<Logged> for HistoryEntry {
     }
 }
 
-enum Refusal {
+#[derive(Debug)]
+pub enum Refusal {
     Denied,
     Unreadable,
     Failed(ApiError),
@@ -83,19 +85,34 @@ async fn list(
     Path(subject): Path<Uuid>,
     Query(paging): Query<Paging>,
 ) -> Result<Json<Page>, Refusal> {
+    access::allow(&actor, "list_record_history", actor.hospital).map_err(|_| Refusal::Denied)?;
+    page(
+        &app.db,
+        &actor,
+        subject,
+        paging.after.as_deref(),
+        paging.limit,
+    )
+    .await
+    .map(Json)
+}
+
+pub async fn page(
+    db: &PgPool,
+    actor: &Actor,
+    subject: Uuid,
+    after: Option<&str>,
+    limit: Option<i64>,
+) -> Result<Page, Refusal> {
     if !matches!(actor.role, Role::Nurse | Role::Doctor | Role::Admin) {
         return Err(Refusal::Denied);
     }
-    let after = match paging.after.as_deref() {
+    let after = match after {
         Some(cursor) => Some(cursor.parse::<i64>().map_err(|_| Refusal::Unreadable)?),
         None => None,
     };
-    let limit = paging.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    let mut tx = app
-        .db
-        .begin()
-        .await
-        .map_err(|e| Refusal::Failed(e.into()))?;
+    let limit = limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let mut tx = db.begin().await.map_err(|e| Refusal::Failed(e.into()))?;
     let mut found = recent(&mut *tx, subject, after, limit + 1)
         .await
         .map_err(|e| Refusal::Failed(e.into()))?;
@@ -109,7 +126,7 @@ async fn list(
     record(
         &mut tx,
         Entry {
-            actor: &actor,
+            actor,
             action: Action::Viewed,
             part: "history",
             record: subject,
@@ -121,8 +138,8 @@ async fn list(
     .await
     .map_err(|e| Refusal::Failed(e.into()))?;
     tx.commit().await.map_err(|e| Refusal::Failed(e.into()))?;
-    Ok(Json(Page {
+    Ok(Page {
         items: found.into_iter().map(HistoryEntry::from).collect(),
         next,
-    }))
+    })
 }
