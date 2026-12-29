@@ -3,11 +3,13 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. Admissions, Staff and departments and the scan page at `/staff/scan` work; the patient sign-in card page is ready, but making a card can't succeed until the accounts server issues codes; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
+for now. Dashboard, Analytics, Admissions, Staff and departments and the scan page at `/staff/scan` work; the patient sign-in card page is ready, but making a card can't succeed until the accounts server issues codes; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
-| Dashboard, Analytics, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
+| Dashboard (`/staff/dashboard`) | The hospital's figures from the reports server: patients registered, patients in a bed now, beds in use, average stay and readmissions, with the time they were worked out. Under them is a 7 day chart of beds in use with the same numbers in a table, and a Waiting list box that says the waiting list is not built yet. Loading, no data and a failed load each say so in words, and a failed load has a Try again button | All staff |
+| Analytics (`/staff/analytics`) | A choice of 7, 30 or 90 days, two trend charts (beds in use, and admissions and discharges), and each department's beds in use, average stay and readmissions as a sortable table and a bar chart. Every chart has the same numbers in a table, lines differ by dash and marker shape as well as place, and bars carry their values, so nothing depends on colour. Rates are shown as the server sent them, as percentages. The page asks only for counts and rates, and shows no money | All staff |
+| Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
 | Scan a Care Pass (`/staff/scan`) | A box for a Care Pass code, then the patient's name and date of birth to confirm, then the care view. Not in the menu yet | Nurses, doctors and admins. Managers and analysts can't open it |
 | Staff and departments (`/staff/people`) | The hospital's staff in a table with name, job, specialization, department and whether they are working, and its departments with their free beds. The staff can be filtered by job, doctors included. Managers and admins also see buttons to add a staff member, edit one (job, department, specialization, working or not) and add a department; nobody else sees them. If somebody else changed a person first, the server's refusal is shown. Departments can't be edited or removed, because the server has no way to do that. The sample Doctors page is no longer reached. Both lists load again when the hospital changes | All staff |
@@ -72,7 +74,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions, the sign-in card (`staff/invite`), `staff/scan` and Staff and departments (`staff/people`) |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff dashboard, staff analytics, staff admissions, the sign-in card (`staff/invite`), `staff/scan` and Staff and departments (`staff/people`) |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |

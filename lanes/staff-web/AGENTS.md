@@ -93,3 +93,12 @@ The shared look, every staff page, and the web app that runs today.
 - Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
 - The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
 - The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
+
+## Dashboard and analytics pages
+
+- Both read `/reports/dashboard`, `/reports/trends` and `/reports/departments` through `createApiClient`. Leaving `hospital_id` out means the caller's own hospital, so the pages pass the one from `/session` only when there is one, and an admin without a hospital still gets the server's default. Department names come from the hospital's department list, and a missing name shows "Unnamed department".
+- Rates run from 0 to 1 and are shown as percentages with at most one decimal (`percent`), so a figure is never rounded away from what the server sent.
+- A chart is hidden from screen readers and always has the same numbers in a `DataTable` beside it. Lines differ by dash and marker shape, and bars carry their value as text, so colour is never the only difference. The charts use one teal because of that.
+- The old pages showed satisfaction, profit margin, costs and outcome rates. The contract has none of them, so they are gone until a contract adds them. Analytics therefore has no cost section and no role check for finances.
+- The Waiting list box on the dashboard is a placeholder until the waiting list exists (E5-4).
+- The page's files share `dashboard/Report.tsx` (loading, failed and retry) and `TrendChart`. `useLoad` takes a string key, not a dependency list, so the lint rule can check it.
