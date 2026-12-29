@@ -118,3 +118,8 @@ The shared look, every staff page, and the web app that runs today.
 - Stays come from the hospital's admissions, filtered to this patient in the browser, because the contract has no list of one patient's stays. Allergies and medicines use the clinical list, which includes entries marked `entered_in_error`, and the page says so beside them so a removed entry is not mistaken for a current one. Allergies and medicines can only be read here, because adding them is not part of this issue.
 - Recent changes are the first 10 of the patient history. The contract names the fields but never their values, and the page shows the staff member's action but not their id.
 - Archiving always goes through `ConfirmDialog`, which says the record is kept, hidden from search and no longer changeable. Cancelling sends nothing. The server's refusal (still admitted, already archived, outdated) is shown and the record is loaded again.
+
+## Settings page
+
+- Only what works is on the page: the signed-in person's name, username, email and role as read-only text (from `useAuth`, which reads them from the Keycloak profile), and Change password. The old Profile save, Notifications switches and System figures had no server behind them and are gone, so nothing is invented. Add a section only when a contract makes it work.
+- Change password calls `authApi.changePassword` as before. The browser checks only what the server would refuse anyway (an empty current password, fewer than 8 characters, a mismatch) so a typing slip sends nothing. The server's own `detail` is shown when it refuses, and what was typed stays. The passwords are cleared only after success and are never stored or logged.
