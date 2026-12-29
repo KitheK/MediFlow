@@ -89,8 +89,16 @@ staff. The two operations that use a code are public, give one answer for every 
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
-details, and change their phone, email, address and emergency contact.
+The patient's own addresses start with `/my` and never take a patient number. The signed-in account is linked to one
+patient, and that is the record they reach:
+
+- `/my/patient` shows their name, birth date, sex, phone, email and address, without insurance or record numbers. They
+  may change only phone, email and address, with the `version`. Name, birth date and sex stay with staff
+- `/my/contacts` lists their contacts, and they may change one, such as the emergency contact. A contact that belongs
+  to somebody else answers 404
+- an archived patient answers 409 `patient_archived` to any change
+
+This finishes the patients contract. No server answers it yet, and Kithe still has to approve it.
 
 ### The Care Pass contract
 
@@ -203,7 +211,6 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The rest of the patients contract, as listed above.
 - The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
 - The rest of the hospital contract, as listed above.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.

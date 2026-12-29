@@ -437,6 +437,162 @@ paths:
           $ref: ../common.yaml#/components/responses/NotAllowed
         '404':
           $ref: ../common.yaml#/components/responses/NotFound
+  /my/patient:
+    get:
+      operationId: get_my_patient
+      summary: Show the signed-in patient's own details
+      description: Never takes a patient number. The account is linked to one patient record, and this is it. Insurance and record numbers are not included.
+      x-callers:
+        roles: [patient]
+      responses:
+        '200':
+          description: The patient's own details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPatient'
+              examples:
+                mine:
+                  $ref: '#/components/examples/MyAmara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    patch:
+      operationId: change_my_patient
+      summary: Change the signed-in patient's phone, email or address
+      description: Only the fields sent change. Name, birth date and sex are changed by staff.
+      x-callers:
+        roles: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyPatientChange'
+      responses:
+        '200':
+          description: The changed details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyPatient'
+              examples:
+                changed:
+                  $ref: '#/components/examples/MyAmara'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '409':
+          description: The patient changed since it was read, or is archived
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                outdated_version:
+                  value:
+                    code: outdated_version
+                    message: Somebody else changed this. Open it again, then make your change.
+                patient_archived:
+                  value:
+                    code: patient_archived
+                    message: This patient is archived and can't be changed.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /my/contacts:
+    get:
+      operationId: list_my_contacts
+      summary: List the signed-in patient's own contacts
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of contacts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Contact'
+              examples:
+                contacts:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000301
+                        version: 1
+                        name: Kofi Testwell
+                        relationship: spouse
+                        phone: '+000 555 0102'
+                        email: null
+                        emergency: true
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/contacts/{contact_id}:
+    parameters:
+      - name: contact_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    patch:
+      operationId: change_my_contact
+      summary: Change one of the signed-in patient's own contacts, such as the emergency contact
+      description: A contact that belongs to another patient answers 404.
+      x-callers:
+        roles: [patient]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactChange'
+      responses:
+        '200':
+          description: The changed contact
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+              examples:
+                changed:
+                  $ref: '#/components/examples/KofiChanged'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: The patient is archived, or somebody saved this contact first
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                patient_archived:
+                  value:
+                    code: patient_archived
+                    message: This patient is archived and can't be changed.
+                outdated_version:
+                  value:
+                    code: outdated_version
+                    message: Somebody else changed this. Open it again, then make your change.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
   /internal/patients/matching-fields:
     post:
       operationId: get_patient_matching_fields
@@ -733,6 +889,44 @@ components:
           format: email
         emergency:
           type: boolean
+    MyPatient:
+      type: object
+      required: [version, first_name, last_name, birth_date, sex, phone, email, address, changed_at]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        first_name:
+          type: string
+        last_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        sex:
+          $ref: '#/components/schemas/Sex'
+        phone:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+        address:
+          type: [string, 'null']
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    MyPatientChange:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+        email:
+          type: [string, 'null']
+          format: email
+        address:
+          type: [string, 'null']
     HistoryEntry:
       type: object
       required: [id, action, fields, person_id, happened_at]
@@ -789,6 +983,17 @@ components:
         email:
           type: [string, 'null']
   examples:
+    MyAmara:
+      value:
+        version: 1
+        first_name: Amara
+        last_name: Testwell
+        birth_date: '1985-03-14'
+        sex: female
+        phone: '+000 555 0101'
+        email: amara@example.test
+        address: 12 Example Road, Testtown
+        changed_at: '2026-12-26T09:30:00Z'
     Kofi:
       value:
         id: 019b5a00-0000-7000-8000-000000000301
