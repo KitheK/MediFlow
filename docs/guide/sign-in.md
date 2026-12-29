@@ -47,6 +47,7 @@ sequenceDiagram
 | [mediflow-realm.json](../../infra/keycloak/realm/mediflow-realm.json) | The realm: roles, clients, sign-in steps, locking, passkey rules |
 | [theme](../../infra/keycloak/theme/mediflow/login/password-commons.ftl) | The one change to Keycloak's pages: the password change always ends other sessions |
 | [signin.test.mjs](../../infra/keycloak/test/signin.test.mjs), [browser.mjs](../../infra/keycloak/test/browser.mjs) | The tests and a small remote control for the browser |
+| [browser.test.mjs](../../infra/keycloak/test/browser.test.mjs) | Checks that the browser waits for a page's scripts before it clicks |
 | [run.sh](../../infra/keycloak/test/run.sh) | Downloads Keycloak 26.8.4 once, checks its hash, starts it, runs the tests, stops it |
 | [make/keycloak.mk](../../make/keycloak.mk) | `make keycloak-test` |
 
