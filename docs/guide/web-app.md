@@ -3,12 +3,13 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. Admissions works and shows real beds and stays; the rest only let staff find their way around.
+for now. Admissions and the scan page at `/staff/scan` work; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
 | Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
+| Scan a Care Pass (`/staff/scan`) | A box for a Care Pass code, then the patient's name and date of birth to confirm, then the care view. Not in the menu yet | Nurses, doctors and admins. Managers and analysts can't open it |
 | Admissions | The beds with their status, the patients now in a bed (by name and record number) and how long each has stayed. Every page of beds, stays and search results is read, so nothing past the first 20 is hidden. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the patient, the bed, the length of stay and the reason, and nothing is sent until it is confirmed. The reason for leaving goes back to "Went home" after each discharge | Nurses, doctors and admins |
 
 The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
@@ -30,7 +31,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens its own page, so each page can be built alone without touching the
-  others. Only Admissions shows records; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
+  others. Only Admissions shows records, and the scan page is built but loads none; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -41,7 +42,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 - **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
   a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
   screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
-  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions uses
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions and the scan page use
   them. Their tests include an automatic accessibility check.
 - **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
   Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
@@ -56,7 +57,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
   with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
   the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
-  alone, and its colours pass the contrast test. Admissions uses the table, status label and heading.
+  alone, and its colours pass the contrast test. Admissions uses the table, status label and heading, and the scan page uses the heading.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
@@ -69,7 +70,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions and `staff/scan` |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
@@ -87,6 +88,14 @@ Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hosp
 The page you are on is highlighted and announced as the current page. On a phone the menu hides behind a button at the top. It closes when you pick a page or press Escape.
 
 The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
+
+## Scanning a Care Pass
+
+Staff open `/staff/scan`. A hand scanner types the code into the box and presses Enter, or staff press "Use the camera" and hold the patient's QR code up. The page then shows only the patient's name and date of birth and asks whether this is the person in front of them. Nothing else shows until they answer yes. If the answer is no, or the code is refused for any reason, the page shows nothing about the patient, and a refusal always gives the same message.
+
+After yes, the care view opens. It lists what is shown (allergies, current medicines and safety notes) and what is not shown, and it closes by itself after 15 minutes. The sections themselves are not filled in yet, because core has no care view until E6-6. The contract lets only nurses and doctors scan. The page opens for nurses, doctors and admins (the roles that can open Patients), and a manager is refused. It is not in the menu yet, so staff must know the address. The sections are marked on the page as not filled in. A confirm step closes when its scan expires after two minutes. Once staff press yes, the answer is used only if the scan is still open, and "No, cancel" waits until the answer comes. The camera stops after it reads one code.
+
+The page is ready, but a scan can't succeed yet. Nothing answers the Care Pass addresses: the pass server answers 501 and the Python server behind `make web-start` has no `/scans`.
 
 ## Try it
 
