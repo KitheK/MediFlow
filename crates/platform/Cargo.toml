@@ -38,4 +38,5 @@ uuid.workspace = true
 [dev-dependencies]
 http-body-util.workspace = true
 platform = { workspace = true, features = ["testing"] }
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 reqwest.workspace = true

@@ -22,7 +22,7 @@ flowchart TD
 | Step | What happens | Decided by |
 | --- | --- | --- |
 | Choose | [issue_map.json](../../issue_map.json) lists 102 issues, what each needs first and which files it may change | Code |
-| Test | Only the lanes a change touches run, all at once. A change over 400 lines of code is refused | Code |
+| Test | Only the lanes a change touches run, all at once. A changed page also has the whole web app type-checked, linted and built. A change over 400 lines of code is refused | Code |
 | Review | Cursor sorts what it finds into blocking and non-blocking | AI. It reads the change and can't alter anything |
 | Merge | Both must pass. A failed check of which files changed stops it too. One goes in at a time, and `main` must pass before the next | Code |
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
@@ -57,6 +57,9 @@ so check them there if it matters.
 **"Size" on a waiting draft** counts every line that is on the draft but not on the branch it points at. That can
 include work that isn't its own, such as an earlier part or newer `main`. #132 showed 947 lines that way, and was 380.
 Once released, a draft is measured against `main`. If "Size" is still red then, the part itself is too large.
+
+**When the builder repairs a pull request,** it adds one commit and never rewrites the earlier ones. That commit may
+also bring in newer work from `main`, but it is refused if anything the pull request already held has gone missing.
 
 **When it asks for you:** a conflict, a merge that GitHub refuses, or three failed attempts by the builder. If the
 tests on `main` fail, everything waits until you merge a fix.

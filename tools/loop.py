@@ -18,9 +18,17 @@ RUNS = "actions/workflows/build.yml/runs"
 MAIN_CI = "actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=50"
 ON_MAIN = {"push", "workflow_dispatch"}
 MOST_DENIALS = 3
+FIXED = ": Fix what the checks found"
 FAILED = {"failure", "timed_out"}
 NEEDS_YOU = {"labels": ["needs-you"]}
 LOG_LENGTH = 40000
+
+
+def is_attempt(commit: dict) -> bool:
+    if len(commit["parents"]) < 2:
+        return True
+    subject = commit["commit"]["message"].partition("\n")[0]
+    return subject.endswith(FIXED)
 
 
 def is_stuck(pull: dict) -> bool:
@@ -92,7 +100,7 @@ def read_pulls(gh, repo: str) -> list[dict]:
             "denied": any(s["context"] == "cursor-review" and s["state"] == "failure"
                           for s in statuses) or newest["conclusion"] in FAILED,
             "conflict": gh.run("GET", f"pulls/{number}")["mergeable"] is False,
-            "commits": sum(len(c["parents"]) < 2 for c in gh.list(f"pulls/{number}/commits")),
+            "commits": sum(is_attempt(c) for c in gh.list(f"pulls/{number}/commits")),
             "parked": any(label["name"] == "needs-you" for label in row["labels"])})
     return out
 

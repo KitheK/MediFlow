@@ -10,11 +10,12 @@ fn a_million_pairs_are_scored_in_under_two_seconds() {
     let records: Vec<Prepared> = key
         .same
         .iter()
+        .chain(&key.different[key.different.len() - key::HARD..])
         .flat_map(|(a, b)| [Prepared::new(a), Prepared::new(b)])
-        .take(20_000)
         .collect();
+    let count = records.len() as u32 / 2;
     let pairs: Vec<(u32, u32)> = (0..1_000_000u32)
-        .map(|n| (n % 20_000, (n.wrapping_mul(7919) + 1) % 20_000))
+        .map(|n| (n % count * 2, n % count * 2 + 1))
         .collect();
     let started = Instant::now();
     let scores = score_pairs(&records, &pairs);

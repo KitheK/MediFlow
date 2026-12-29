@@ -1,0 +1,1125 @@
+openapi: 3.1.0
+info:
+  title: Hospital
+  version: 1.0.0
+paths:
+  /hospitals/{hospital_id}/departments:
+    get:
+      operationId: list_departments
+      summary: List the departments of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Department'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex0'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_department
+      summary: Add a department
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewDepartment'
+      responses:
+        '201':
+          description: The new department
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+              examples:
+                added:
+                  $ref: '#/components/examples/Ex1'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/staff:
+    get:
+      operationId: list_staff_members
+      summary: List the staff of a hospital, without salaries
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StaffMember'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex2'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_staff_member
+      summary: Add a staff member
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewStaffMember'
+      responses:
+        '201':
+          description: The new staff member, with salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                added:
+                  $ref: '#/components/examples/Ex3'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/staff/staff-with-salary:
+    get:
+      operationId: list_staff_members_with_salary
+      summary: List the staff of a hospital, with salaries
+      description: The only list that shows salaries.
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                page:
+                  $ref: '#/components/examples/Ex4'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /hospitals/{hospital_id}/staff/{staff_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/StaffId'
+    patch:
+      operationId: change_staff_member
+      summary: Change a staff member
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffMemberChange'
+      responses:
+        '200':
+          description: The changed staff member, with salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerStaffMember'
+              examples:
+                changed:
+                  $ref: '#/components/examples/Ex3'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/equipment:
+    get:
+      operationId: list_equipment
+      summary: List the equipment of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Equipment'
+              examples:
+                page:
+                  $ref: '#/components/examples/EquipmentPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_equipment
+      summary: Add a piece of equipment
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEquipment'
+      responses:
+        '201':
+          description: The new record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipment'
+              examples:
+                added:
+                  $ref: '#/components/examples/EquipmentOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/equipment/{equipment_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/EquipmentId'
+    patch:
+      operationId: change_equipment
+      summary: Change a piece of equipment
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipmentChange'
+      responses:
+        '200':
+          description: The changed record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipment'
+              examples:
+                changed:
+                  $ref: '#/components/examples/EquipmentOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/beds:
+    get:
+      operationId: list_beds
+      summary: List the beds of a hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Bed'
+              examples:
+                page:
+                  $ref: '#/components/examples/BedPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_bed
+      summary: Add a bed
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBed'
+      responses:
+        '201':
+          description: The new record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bed'
+              examples:
+                added:
+                  $ref: '#/components/examples/BedOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/beds/{bed_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/BedId'
+    patch:
+      operationId: change_bed
+      summary: Mark a bed available or out of service
+      x-callers:
+        roles: [manager, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BedChange'
+      responses:
+        '200':
+          description: The changed record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bed'
+              examples:
+                changed:
+                  $ref: '#/components/examples/BedOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+  /hospitals/{hospital_id}/admissions:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+    get:
+      operationId: list_admissions
+      summary: List the stays of a hospital, newest first
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+        - name: open
+          in: query
+          required: false
+          description: True lists only the stays that have no discharge yet.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Admission'
+              examples:
+                page:
+                  $ref: '#/components/examples/AdmissionPage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: admit_patient
+      summary: Admit a patient to a bed
+      description: The time of admission is set by the server. The bed becomes occupied in the same step.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAdmission'
+      responses:
+        '201':
+          description: The new stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                admitted:
+                  $ref: '#/components/examples/AdmissionOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: The bed is taken, is in maintenance, or the patient already has an open stay
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                bed_unavailable:
+                  value:
+                    code: bed_unavailable
+                    message: This bed cannot take a patient now.
+                patient_already_admitted:
+                  value:
+                    code: patient_already_admitted
+                    message: This patient is already admitted.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/admissions/{admission_id}:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    get:
+      operationId: get_admission
+      summary: Open one stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                open:
+                  $ref: '#/components/examples/AdmissionOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /hospitals/{hospital_id}/admissions/{admission_id}/discharge:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    post:
+      operationId: discharge_patient
+      summary: Discharge a patient and free the bed
+      description: The bed is freed in the same step. A stay can be discharged once.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Discharge'
+      responses:
+        '200':
+          description: The closed stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Admission'
+              examples:
+                discharged:
+                  $ref: '#/components/examples/AdmissionClosed'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: Somebody saved first, or the stay is already closed
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                outdated_version:
+                  value:
+                    code: outdated_version
+                    message: Somebody else changed this. Open it again, then make your change.
+                already_discharged:
+                  value:
+                    code: already_discharged
+                    message: This stay is already closed.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/admissions/{admission_id}/satisfaction:
+    parameters:
+      - $ref: '#/components/parameters/HospitalId'
+      - $ref: '#/components/parameters/AdmissionId'
+    get:
+      operationId: get_outcome
+      summary: Open the outcome of one closed stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '200':
+          description: The outcome of the stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+              examples:
+                closed:
+                  $ref: '#/components/examples/OutcomeUnrated'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+    put:
+      operationId: record_satisfaction
+      summary: Record how satisfied the patient was with a closed stay
+      x-callers:
+        roles: [nurse, doctor, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SatisfactionScore'
+      responses:
+        '200':
+          description: The outcome of the stay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+              examples:
+                recorded:
+                  $ref: '#/components/examples/OutcomeOne'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}/outcomes:
+    get:
+      operationId: list_outcomes
+      summary: List the outcomes of closed stays, without patients
+      description: An outcome names its stay but never the patient, so managers and analysts can read it.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, admin]
+      parameters:
+        - $ref: '#/components/parameters/HospitalId'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Outcome'
+              examples:
+                page:
+                  $ref: '#/components/examples/OutcomePage'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+components:
+  parameters:
+    HospitalId:
+      name: hospital_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    StaffId:
+      name: staff_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    EquipmentId:
+      name: equipment_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    BedId:
+      name: bed_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+    AdmissionId:
+      name: admission_id
+      in: path
+      required: true
+      schema:
+        $ref: ../common.yaml#/components/schemas/Id
+  examples:
+    Ex0:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000201'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            name: Cardiology
+            department_type: cardiology
+            total_beds: 20
+            available_beds: 6
+        next: null
+    Ex1:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000201'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        name: Cardiology
+        department_type: cardiology
+        total_beds: 0
+        available_beds: 0
+    Ex2:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000301'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            employee_code: EMP-0007
+            first_name: Imani
+            last_name: Sample
+            role: nurse
+            specialization: null
+            hire_date: '2020-05-04'
+            is_active: true
+        next: null
+    Ex3:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000301'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        employee_code: EMP-0007
+        first_name: Imani
+        last_name: Sample
+        role: nurse
+        specialization: null
+        hire_date: '2020-05-04'
+        is_active: true
+        salary: '52000.00'
+    Ex4:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000301'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            employee_code: EMP-0007
+            first_name: Imani
+            last_name: Sample
+            role: nurse
+            specialization: null
+            hire_date: '2020-05-04'
+            is_active: true
+            salary: '52000.00'
+        next: null
+    EquipmentPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000401'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            name: Ventilator 12
+            equipment_type: ventilator
+            status: available
+        next: null
+    EquipmentOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000401'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        name: Ventilator 12
+        equipment_type: ventilator
+        status: available
+    BedPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000501'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            department_id: '019b5a00-0000-7000-8000-000000000201'
+            bed_number: C-14
+            status: available
+        next: null
+    BedOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000501'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        department_id: '019b5a00-0000-7000-8000-000000000201'
+        bed_number: C-14
+        status: available
+    AdmissionOne:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        patient_id: '019b5a00-0000-7000-8000-000000000101'
+        bed_id: '019b5a00-0000-7000-8000-000000000501'
+        admitted_at: '2026-12-20T09:30:00Z'
+        discharged_at: null
+        discharge_disposition: null
+    AdmissionClosed:
+      value:
+        id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        patient_id: '019b5a00-0000-7000-8000-000000000101'
+        bed_id: '019b5a00-0000-7000-8000-000000000501'
+        admitted_at: '2026-12-20T09:30:00Z'
+        discharged_at: '2026-12-24T11:00:00Z'
+        discharge_disposition: home
+    AdmissionPage:
+      value:
+        items:
+          - id: '019b5a00-0000-7000-8000-000000000601'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            patient_id: '019b5a00-0000-7000-8000-000000000101'
+            bed_id: '019b5a00-0000-7000-8000-000000000501'
+            admitted_at: '2026-12-20T09:30:00Z'
+            discharged_at: null
+            discharge_disposition: null
+        next: null
+    OutcomeUnrated:
+      value:
+        admission_id: '019b5a00-0000-7000-8000-000000000601'
+        version: 1
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        discharge_disposition: home
+        length_of_stay_days: 4
+        is_return: false
+        satisfaction: null
+    OutcomeOne:
+      value:
+        admission_id: '019b5a00-0000-7000-8000-000000000601'
+        version: 2
+        hospital_id: '019b5a00-0000-7000-8000-000000000001'
+        discharge_disposition: home
+        length_of_stay_days: 4
+        is_return: false
+        satisfaction: 5
+    OutcomePage:
+      value:
+        items:
+          - admission_id: '019b5a00-0000-7000-8000-000000000601'
+            version: 1
+            hospital_id: '019b5a00-0000-7000-8000-000000000001'
+            discharge_disposition: home
+            length_of_stay_days: 4
+            is_return: false
+            satisfaction: null
+        next: null
+  schemas:
+    DepartmentType:
+      type: string
+      enum: [emergency, surgery, cardiology, neurology, oncology, pediatrics, icu, general]
+    Department:
+      type: object
+      required: [id, version, hospital_id, name, department_type, total_beds, available_beds]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+        department_type:
+          $ref: '#/components/schemas/DepartmentType'
+        total_beds:
+          type: integer
+          minimum: 0
+        available_beds:
+          type: integer
+          minimum: 0
+    NewDepartment:
+      type: object
+      required: [name, department_type]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        department_type:
+          $ref: '#/components/schemas/DepartmentType'
+      additionalProperties: false
+    StaffRole:
+      type: string
+      enum: [doctor, nurse, technician, administrator, support]
+    StaffMember:
+      type: object
+      required: [id, version, hospital_id, department_id, employee_code, first_name, last_name, role, specialization, hire_date, is_active]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        employee_code:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+        hire_date:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+    ManagerStaffMember:
+      description: The only staff shape with a salary. Only managers and admins ever receive it.
+      allOf:
+        - $ref: '#/components/schemas/StaffMember'
+        - type: object
+          required: [salary]
+          properties:
+            salary:
+              type: [string, 'null']
+              pattern: ^\d{1,8}\.\d{2}$
+    NewStaffMember:
+      type: object
+      required: [department_id, employee_code, first_name, last_name, role, hire_date]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        employee_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+          maxLength: 100
+        hire_date:
+          type: string
+          format: date
+        salary:
+          type: [string, 'null']
+          pattern: ^\d{1,8}\.\d{2}$
+      additionalProperties: false
+    StaffMemberChange:
+      type: object
+      required: [version]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        specialization:
+          type: [string, 'null']
+          maxLength: 100
+        salary:
+          type: [string, 'null']
+          pattern: ^\d{1,8}\.\d{2}$
+        is_active:
+          type: boolean
+      additionalProperties: false
+    EquipmentStatus:
+      type: string
+      enum: [available, in_use, maintenance, retired]
+    Equipment:
+      type: object
+      required: [id, version, hospital_id, department_id, name, equipment_type, status]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+        equipment_type:
+          type: string
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+    NewEquipment:
+      type: object
+      required: [department_id, name, equipment_type]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        equipment_type:
+          type: string
+          minLength: 1
+          maxLength: 50
+      additionalProperties: false
+    EquipmentChange:
+      type: object
+      required: [version]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        status:
+          $ref: '#/components/schemas/EquipmentStatus'
+      additionalProperties: false
+    BedStatus:
+      type: string
+      description: A bed becomes occupied only by an admission, and is freed only by a discharge.
+      enum: [available, occupied, maintenance]
+    Bed:
+      type: object
+      required: [id, version, hospital_id, department_id, bed_number, status]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_number:
+          type: string
+        status:
+          $ref: '#/components/schemas/BedStatus'
+    NewBed:
+      type: object
+      required: [department_id, bed_number]
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_number:
+          type: string
+          minLength: 1
+          maxLength: 20
+      additionalProperties: false
+    BedChange:
+      type: object
+      required: [version, status]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        status:
+          type: string
+          enum: [available, maintenance]
+      additionalProperties: false
+    DischargeDisposition:
+      type: string
+      enum: [home, transfer, rehabilitation, deceased, left_against_advice]
+    Admission:
+      type: object
+      required: [id, version, hospital_id, patient_id, bed_id, admitted_at, discharged_at, discharge_disposition]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        admitted_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        discharged_at:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Time
+            - type: 'null'
+        discharge_disposition:
+          oneOf:
+            - $ref: '#/components/schemas/DischargeDisposition'
+            - type: 'null'
+    NewAdmission:
+      type: object
+      required: [patient_id, bed_id]
+      properties:
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        bed_id:
+          $ref: ../common.yaml#/components/schemas/Id
+      additionalProperties: false
+    Discharge:
+      type: object
+      required: [version, discharged_at, discharge_disposition]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        discharged_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        discharge_disposition:
+          $ref: '#/components/schemas/DischargeDisposition'
+      additionalProperties: false
+    SatisfactionScore:
+      type: object
+      required: [version, satisfaction]
+      properties:
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        satisfaction:
+          type: integer
+          minimum: 1
+          maximum: 5
+      additionalProperties: false
+    Outcome:
+      type: object
+      description: >-
+        What came of a closed stay. is_return is worked out by the server from earlier stays and
+        cannot be sent. It carries no patient.
+      required: [admission_id, version, hospital_id, discharge_disposition, length_of_stay_days, is_return, satisfaction]
+      properties:
+        admission_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        discharge_disposition:
+          $ref: '#/components/schemas/DischargeDisposition'
+        length_of_stay_days:
+          type: integer
+          minimum: 0
+        is_return:
+          type: boolean
+        satisfaction:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5

@@ -13,3 +13,13 @@ Patients, allergies, medicines, conditions and tests.
 - `get_patient_matching_fields` takes patient IDs, because events carry only IDs. It leaves out unknown IDs instead of answering 404 for the whole batch, and it holds no insurance or medical detail.
 - Search is a `POST`, so no name or birth date reaches an address or a log.
 - Only nurse, doctor and admin may register, search or open a patient, as in the Python app. Managers, analysts and viewers are kept away from patient records.
+- The clinical contract has one list, add and change operation for all eight kinds, with the kind in the address, and a read of one entry that gives the current `version`. Eight copies would drift apart, and every entry shares the same code, name, date, author and source.
+- Entries are never deleted. A wrong one becomes `entered_in_error` and stays in lists, so nobody takes a removed allergy for one that was never written.
+- Code, author and source can't change after an entry is made, and the server sets the author from the sign-in. To change them, enter a new entry.
+- A medicine's dose is text the prescriber wrote. MediFlow keeps it and never works out, checks or suggests one.
+- An empty list means nobody has asked yet. A patient with no known allergies has one active allergy entry named `No known allergies`, code value `NKA`. A stopped medicine is `resolved` and stays in the history.
+- The kinds share one address with `{kind}`. The crates that serve them must mount it once and hand each kind to its owner: `medicines` for allergies, medicines and safety notes, `findings` for the rest.
+- The change history names the fields that changed and who did it, never the values, so reading it cannot leak a name or a medical detail. Nurses, doctors and admins read it, because the plan shows recent changes on the patient's page.
+- Archiving is its own operation and keeps the record. Nurses may do it too, as the plan's patients page says. An archived patient can't be changed, and a patient in a bed can't be archived, as in the Python app.
+- A contact is removed with its `version` in the query, so a stale screen can't remove a contact that somebody just changed. The query holds no name.
+- A patient's own addresses (`/my/patient`, `/my/contacts`) never take a patient number, so a screen can't ask for another record. They show insurance as read-only and leave out the medical record number. The patient changes only phone, email, address and existing contacts, and staff add or remove contacts. An account not linked to a patient gets 404. Name, birth date and sex are checked by staff.

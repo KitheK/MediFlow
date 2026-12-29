@@ -1,0 +1,617 @@
+openapi: 3.1.0
+info:
+  title: Identity
+  version: 1.0.0
+paths:
+  /session:
+    get:
+      operationId: get_session
+      summary: Show who is signed in
+      description: Staff only. A patient uses `/my/session`.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      responses:
+        '200':
+          description: The signed-in person, as the server sees them
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              examples:
+                nurse:
+                  value:
+                    person_id: 019b5a00-0000-7000-8000-000000000101
+                    role: nurse
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    expires_at: '2026-12-26T18:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/session:
+    get:
+      operationId: get_my_session
+      summary: Show which patient is signed in
+      x-callers:
+        roles: [patient]
+      responses:
+        '200':
+          description: The signed-in patient, as the server sees them
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              examples:
+                patient:
+                  value:
+                    person_id: 019b5a00-0000-7000-8000-000000000201
+                    role: patient
+                    hospital_id: null
+                    expires_at: '2026-12-26T18:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /hospitals:
+    get:
+      operationId: list_hospitals
+      summary: List the hospitals
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of hospitals
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Hospital'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000001
+                        version: 1
+                        title: Riverside Hospital
+                        region: north
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_hospital
+      summary: Add a hospital
+      x-callers:
+        roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHospital'
+      responses:
+        '201':
+          description: The new hospital
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hospital'
+              examples:
+                added:
+                  $ref: '#/components/examples/Riverside'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /hospitals/{hospital_id}:
+    parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    get:
+      operationId: get_hospital
+      summary: Open one hospital
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      responses:
+        '200':
+          description: The hospital
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hospital'
+              examples:
+                riverside:
+                  $ref: '#/components/examples/Riverside'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /people:
+    get:
+      operationId: list_people
+      summary: List the staff accounts
+      description: >-
+        A manager sees only staff at their own hospital. A manager who names another `hospital_id`
+        gets 403, and one who leaves it out gets their own hospital. An admin works across all hospitals.
+      x-callers:
+        roles: [manager, admin]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+        - name: role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/StaffRole'
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: One page of staff accounts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Person'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000101
+                        version: 1
+                        role: nurse
+                        hospital_id: 019b5a00-0000-7000-8000-000000000001
+                        display_name: Nurse Example
+                        status: active
+                        changed_at: '2026-12-26T09:30:00Z'
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+    post:
+      operationId: add_person
+      summary: Add a staff account
+      description: >-
+        Creates a person who can't sign in yet. They need a one-time setup code from an admin to make their
+        first passkey (docs/design/sign-in.md, section 4). A patient account is never made here.
+      x-callers:
+        roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPerson'
+      responses:
+        '201':
+          description: The new staff account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                added:
+                  $ref: '#/components/examples/Nurse'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /people/{person_id}:
+    parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    get:
+      operationId: get_person
+      summary: Open one staff account
+      description: >-
+        A manager may open only staff at their own hospital; any other account answers 403.
+        An admin may open any account.
+      x-callers:
+        roles: [manager, admin]
+      responses:
+        '200':
+          description: The staff account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                nurse:
+                  $ref: '#/components/examples/Nurse'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+    patch:
+      operationId: change_person
+      summary: Change the role, hospital or status of a staff account
+      description: >-
+        Setting the status to `archived`, or changing the role or hospital, ends every session of that
+        person at once, so the old role or hospital never keeps its access. An admin works across all
+        hospitals and may change any staff account.
+      x-callers:
+        roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+                role:
+                  $ref: '#/components/schemas/StaffRole'
+                hospital_id:
+                  $ref: ../common.yaml#/components/schemas/Id
+                status:
+                  type: string
+                  enum: [active, archived]
+      responses:
+        '200':
+          description: The changed staff account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                changed:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000101
+                    version: 2
+                    role: doctor
+                    hospital_id: 019b5a00-0000-7000-8000-000000000001
+                    display_name: Nurse Example
+                    status: active
+                    changed_at: '2026-12-26T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          $ref: ../common.yaml#/components/responses/OutdatedVersion
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /patients/{patient_id}/sign-in-code:
+    parameters:
+      - name: patient_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: issue_sign_in_code
+      summary: Issue a sign-in card code for a patient
+      description: >-
+        Each code lasts seven days.
+        Makes the account if the patient has none, and links it to this one patient record. A new code cancels
+        every older code of the patient. The code is shown in this answer only; MediFlow keeps a scrambled copy.
+        Issuing is recorded with the caller's name.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      responses:
+        '201':
+          description: The new code, shown once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCode'
+              examples:
+                issued:
+                  value:
+                    code: 7Qx2-Lm9P-4wTb-Zc8R
+                    expires_at: '2027-01-02T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /sign-in-code/redeem:
+    post:
+      operationId: redeem_sign_in_code
+      summary: Use a sign-in card to start making a passkey
+      description: >-
+        A wrong code, a wrong date of birth, an expired code and a used code all give the same 403 answer. Five
+        wrong tries lock the code, and a locked code gets the same 403 code_refused. Success ends the patient's old passkeys, sessions and passes.
+      x-callers:
+        public: The patient has no passkey yet, so they can't be signed in. The code and the date of birth are the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemSignInCode'
+      responses:
+        '200':
+          description: A short-lived token that lets the patient make a passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyStart'
+              examples:
+                redeemed:
+                  $ref: '#/components/examples/PasskeyStart'
+        '403':
+          $ref: '#/components/responses/CodeRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /people/{person_id}/setup-code:
+    parameters:
+      - name: person_id
+        in: path
+        required: true
+        schema:
+          $ref: ../common.yaml#/components/schemas/Id
+    post:
+      operationId: issue_setup_code
+      summary: Issue a one-time setup code for a staff account
+      description: >-
+        Each code lasts 24 hours.
+        For a new account, or for somebody who has lost their phone. A new code cancels the old one and ends every
+        passkey and session of that staff account. The code is shown in this answer only. Issuing is recorded with the
+        admin's name.
+      x-callers:
+        roles: [admin]
+      responses:
+        '201':
+          description: The new code, shown once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCode'
+              examples:
+                issued:
+                  value:
+                    code: Hn4K-8sVd-Rt2Y-Qe6J-Wp3M-Ab7X
+                    expires_at: '2026-12-27T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /setup-code/redeem:
+    post:
+      operationId: redeem_setup_code
+      summary: Use a staff setup code to start making a passkey
+      description: >-
+        Every refusal gives the same 403 answer, so it never shows which accounts are waiting. Five wrong tries
+        lock the code, and a locked code gets the same 403 code_refused.
+      x-callers:
+        public: The new staff member has no passkey yet, so they can't be signed in. The code is the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemSetupCode'
+      responses:
+        '200':
+          description: A short-lived token that lets the person make a passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyStart'
+              examples:
+                redeemed:
+                  $ref: '#/components/examples/PasskeyStart'
+        '403':
+          $ref: '#/components/responses/CodeRefused'
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+        '429':
+          $ref: ../common.yaml#/components/responses/TooManyRequests
+  /my/account:
+    get:
+      operationId: get_my_account
+      summary: Show the signed-in patient's own account
+      description: Never takes a patient number. The account is linked to one patient record, and this is it.
+      x-callers:
+        roles: [patient]
+      responses:
+        '200':
+          description: The patient's account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientAccount'
+              examples:
+                account:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000201
+                    version: 1
+                    patient_id: 019b5a00-0000-7000-8000-000000000301
+                    status: active
+                    changed_at: '2026-12-26T09:30:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+components:
+  responses:
+    CodeRefused:
+      description: The code can't be used
+      content:
+        application/json:
+          schema:
+            $ref: ../common.yaml#/components/schemas/Error
+          examples:
+            refused:
+              value:
+                code: code_refused
+                message: This code can't be used. Ask for a new one.
+  schemas:
+    StaffRole:
+      type: string
+      enum: [nurse, doctor, manager, analyst, viewer, admin]
+    Session:
+      type: object
+      required: [person_id, role, hospital_id, expires_at]
+      properties:
+        person_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        role:
+          $ref: ../common.yaml#/components/schemas/Role
+        hospital_id:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    NewHospital:
+      type: object
+      required: [title, region]
+      properties:
+        title:
+          type: string
+        region:
+          type: string
+    Hospital:
+      type: object
+      required: [id, version, title, region]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        title:
+          type: string
+        region:
+          type: string
+    NewPerson:
+      type: object
+      required: [role, hospital_id, display_name]
+      properties:
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        display_name:
+          type: string
+    Person:
+      type: object
+      required: [id, version, role, hospital_id, display_name, status, changed_at]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        hospital_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        display_name:
+          type: string
+        status:
+          type: string
+          enum: [active, archived]
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    IssuedCode:
+      type: object
+      required: [code, expires_at]
+      properties:
+        code:
+          type: string
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    RedeemSignInCode:
+      type: object
+      required: [code, birth_date]
+      properties:
+        code:
+          type: string
+        birth_date:
+          type: string
+          format: date
+    RedeemSetupCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    PasskeyStart:
+      type: object
+      required: [passkey_token, expires_at]
+      properties:
+        passkey_token:
+          type: string
+        expires_at:
+          $ref: ../common.yaml#/components/schemas/Time
+    PatientAccount:
+      type: object
+      required: [id, version, patient_id, status, changed_at]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        status:
+          type: string
+          enum: [active, archived]
+        changed_at:
+          $ref: ../common.yaml#/components/schemas/Time
+  examples:
+    PasskeyStart:
+      value:
+        passkey_token: opaque-short-lived-token
+        expires_at: '2026-12-26T09:40:00Z'
+    Riverside:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000001
+        version: 1
+        title: Riverside Hospital
+        region: north
+    Nurse:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000101
+        version: 1
+        role: nurse
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        display_name: Nurse Example
+        status: active
+        changed_at: '2026-12-26T09:30:00Z'

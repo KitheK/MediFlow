@@ -17,7 +17,7 @@ The shared look, every staff page, and the web app that runs today.
 - `src/app` holds what every page shares: the routes, the sign-in state, the role rules and the connection to the server. `src/old` holds today's pages, menu and styles, and goes away in E8-19.
 - Each new page fills one folder, `src/staff/<page>` or `src/patient/<page>`, by replacing what its `index.tsx` exports. `app/pages.tsx` already gives it every address below `/staff/<page>` or `/patient/<page>`, so a page adds its own sub-pages without touching the routes. Until then it says that it isn't built.
 - A new page that shows patients opens only for the roles that can open Patients today. `patient/join` is the only new page that opens signed out. `clinic-code` has no menu, because it fills a screen at the front desk.
-- The patient pages ask only for a signed-in person, because no account has a patient role yet. E8-7 adds that rule.
+- Staff pages open only for staff roles and patient pages only for the `patient` role. `Audience` sends a person who opens the other kind to their own home (`homeFor`: `/patient/home` or `/staff/dashboard`), so a patient never sees a staff page.
 - `ui` has no single entry point, so a page loads only the folders it names.
 - A shared package is used as TypeScript source, with no build step. If `api-client` has to generate files, a `prepare` script in its own `package.json` runs on every fresh install.
 - `tokens/tokens.css` is loaded before the old styles, so filling it in needs no change to the app.
@@ -26,8 +26,12 @@ The shared look, every staff page, and the web app that runs today.
 - `border` marks a control's edge and `line` a divider. Neither is for text.
 - `textPairs` lists every text and background pair a page may use. Add a pair there before using it, and the test checks it for WCAG AA (4.5 to 1).
 - `ui/icons` is the one icon table, taken from the approved icons page. Icons come from `lucide-react` only, named by meaning, and a test fails if two meanings share a picture. An icon with a `label` is an image with a spoken name. Without one it is hidden, so use that only beside a word.
+- `ui/data` sorts only in the table, on a column's `sortValue`, and shows the sort in `aria-sort` and in a polite status message. A status is an icon plus its word, and each kind has its own icon. Its colours must be pairs from `textPairs`, and a test checks the contrast.
 - `apps/web/public` holds the app mark drawn as PNG and ICO files, because `index.html` and the manifest name them. A test fails if a named file is missing.
 - The font comes from `@fontsource`, bundled by Vite. Never link a font from an outside address.
+- `ui/forms` styles its parts with one `forms.css` that uses the token variables, because inline styles can't show a focus outline. A test reads that file to check the 44 pixel height and the outline, since the test browser applies no styles.
+- A field's label is a real `label` tied to its control, and the hint and error are linked with `aria-describedby`, so the control gets its name from the label alone. A field takes no `aria-label` of its own.
+- Radio buttons come in a `fieldset` whose `legend` names the group.
 
 ## Dependencies
 
@@ -38,11 +42,71 @@ The shared look, every staff page, and the web app that runs today.
 
 ## The web app that runs today
 
+- Sign-in is Keycloak through `oidc-client-ts` (authority `VITE_OIDC_AUTHORITY`, client `VITE_OIDC_CLIENT_ID`, defaulting to the realm `mediflow` on the page's own address and `mediflow-web`). The signed-in person lives in an `InMemoryWebStorage`, and `session.ts` holds the access token for `http.ts`, so a token is never in `localStorage` or `sessionStorage`. Only the library's short-lived sign-in state (a code verifier) uses `sessionStorage`. The price is that a reload signs in again, which Keycloak's own session makes instant. The role comes from `/session`, or `/my/session` when the first answer is 403, never from the token's own claims.
+- After Keycloak returns to `/auth/callback`, the page the person wanted comes back as the OIDC `state`. Only an address that starts with a single `/` is followed.
+- The Python server doesn't accept Keycloak tokens, so the old pages in `src/old` can't load data until the gateway is in front of them. `login` still accepts the old form's two fields only because the old `Login` page, which goes in E8-19, calls it.
+- **The menu** is `app/menu.ts`, drawn by `app/StaffFrame.tsx`. It has the groups Care, Hospital and Insight from the approved mock-up, and a page only appears if `allowed` lets the role open it. Care decisions is left out of the list until E8-16 works, so add it there then. Settings and Sign out sit at the bottom beside the person's name. There is one `nav`, and on a phone the menu button (`aria-expanded`) shows or hides it with `data-open`, because a second copy would double every link for screen readers. It closes on Escape and when a page is chosen. The current page has `aria-current` and a teal background, so it is not marked by colour alone. Staff pages use `src/old` styles only through `NotBuilt`.
+- **Old addresses** (`/dashboard`, `/patients`, `/doctors`, `/resources` and the rest) are listed in `oldAddresses` and redirect to the new pages. Any other unknown address goes to `homeFor(role)`. The old pages in `src/old` are no longer routed and go in E8-19.
 - `app/permissions.ts` only hides what a role can't open. The server enforces the same rules in `permissions.py`, and `fakeServer.ts` copies them for the tests.
 - An empty `REACT_APP_API_URL` means the same address as the page, and `make web-start` forwards `/api` to the server. Set it when they are hosted apart. The name is from the old build tool and stays, so nobody's setup breaks. Newer settings start with `VITE_`.
-- Signing out clears the loaded data, because the next person may not be allowed to see it.
-- An expired session signs the person out through `AuthContext`, which also shows sign-in errors.
+- Signing out clears the loaded data and the token, then ends the Keycloak session, because the next person may not be allowed to see it.
+- An expired session (a 401) signs the person out through `AuthContext`.
 - Pages with no server side yet show `SampleDataNotice`.
 - The utility classes come last in `index.css`, so that they win over the styles above them.
 - `setupTests.ts` adds what the test browser lacks: the charts measure their own size, and the pop-up messages ask about reduced motion.
 - The edit button on the Patients page does nothing yet.
+- `ui/overlays` uses Radix for the focus trap and Escape, and `react-hot-toast` for messages. Radix returns focus only to its own trigger, and these windows are opened by any button, so `useReturnFocus` remembers the element in focus at opening and refocuses it on close.
+- A message is `status` and polite, an error is `alert` and assertive. `react-hot-toast` ignores the role set in `toastOptions`, so `notify.error` sets it on each call. Errors stay for 8 seconds.
+- `ConfirmDialog` is an alert dialog, so a click outside doesn't close it, and Radix puts focus on the cancel button first. Overlay styles are in `overlays.css`, with token variables only.
+- `api-client/scripts/generate.mjs` writes `src/generated` from `contracts/openapi`: one types file for each contract, a merged `paths` type and the JSON examples that `fakeHandlers` serves. The folder is ignored by git. `test` and `typecheck` generate first, so they work before any install runs `prepare`.
+- `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
+- The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
+
+## Scan page
+
+- `staff/scan` calls `POST /scans` and `POST /scans/{scan_id}/confirm` through `createApiClient`, as Admissions does, never with `/api` paths. A confirm result counts only while its scan is still the current one, so a cancel or expiry during confirm can't open the view. Cancel is disabled while a confirm is sent, and the camera stops after its first decode. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
+- The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
+- The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
+- `app/pages.tsx` opens the page with `canOpenPatients` (nurses, doctors, admins). The contract lets only nurses and doctors scan, so the server refuses an admin.
+
+## Admissions page
+
+- The page takes its hospital from `hospital_id` in `/session` and says so when there is none. It calls the contract through `createApiClient`, with the token added in a request middleware, because the old axios instance has no typed calls.
+- Only beds with status `available` are options, so a taken bed can't be chosen. The server still refuses a bed taken a moment earlier with 409, and the page shows its message and loads the beds again.
+- Discharging always goes through `ConfirmDialog`, which names the bed and the length of stay in whole days, counted from `admitted_at`. The reason is chosen on the page before it, because the dialog holds only text.
+- There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
+
+- **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.
+
+## Sign-in card page
+
+- The page is opened as `/staff/invite?patient=<id>`, because the card is made for one patient. Without that it says so.
+- The code lives only in the screen's state. Closing the card clears it, and nothing is written to storage, the address or a log, so it cannot be reopened. Making a new card cancels the old one on the server.
+- The QR code carries `<origin>/patient/join#<code>`. The code is after the `#` so the browser never sends it to a server. `qr` draws it as one SVG path with its own quiet border, so a printed card scans on white paper.
+- Printing uses the browser's print dialog (`window.print`).
+
+## Staff and departments page
+
+- `staff/people` reads every page of departments and staff through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. It uses the list without salaries, because nothing on the page shows pay.
+- `canEditPeople` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
+- The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
+- The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
+
+## Dashboard and analytics pages
+
+- Both read `/reports/dashboard`, `/reports/trends` and `/reports/departments` through `createApiClient`. Leaving `hospital_id` out means the caller's own hospital, so the pages pass the one from `/session` only when there is one, and an admin without a hospital still gets the server's default. Department names come from the hospital's department list, and a missing name shows "Unnamed department".
+- Rates run from 0 to 1 and are shown as percentages with at most one decimal (`percent`), so a figure is never rounded away from what the server sent.
+- A chart is hidden from screen readers and always has the same numbers in a `DataTable` beside it. Lines differ by dash and marker shape, and bars carry their value as text, so colour is never the only difference. The charts use one teal because of that.
+- The old pages showed satisfaction, profit margin, costs and outcome rates. The contract has none of them, so they are gone until a contract adds them. Analytics therefore has no cost section and no role check for finances.
+- The Waiting list box on the dashboard is a placeholder until the waiting list exists (E5-4).
+- The page's files share `dashboard/Report.tsx` (loading, failed and retry) and `TrendChart`. `useLoad` takes a string key, not a dependency list, so the lint rule can check it.
+
+## Beds and equipment page
+
+- `staff/beds` reads every page of departments, beds and equipment through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. The bed counts are worked out from the loaded beds, the same list Admissions uses, so the two pages can't disagree.
+- `canEditBeds` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- A bed can only be switched between free and maintenance, because the contract says an admission alone fills a bed and a discharge alone frees it. A taken bed shows no button. Beds have no delete.
+- Equipment can be added, and its status and department changed, sending the loaded `version`, so a 409 shows the server's message and reloads. Equipment has no delete either, so "retired" is the way to take it out of use.
+- The old Resources page and the Beds and Equipment menu entries are one page here, with two sections, because the contract has no separate bed or equipment pages.

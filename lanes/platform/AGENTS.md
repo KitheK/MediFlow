@@ -45,7 +45,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `tools/loop.py` decides everything about when and what to build. No AI takes part in that, and a wake with nothing to do never calls a model.
 - **Order.** Each lane first fixes its denied pull request, then repairs a conflict, then takes the best ready issue. Lanes compete for the `MAX_LANES` places in the same order.
 - **A denial** is a `cursor-review` status of failure, or a failed `ci`. A review that broke or a run that someone cancelled isn't one, because more commits wouldn't mend it. Only the newest `ci` result counts: GitHub sometimes starts two runs for one push and cancels one, and the cancelled one reports a failure.
-- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. Merges don't count.
+- **Counting denials.** Each attempt is exactly one commit, so a denied pull request with three commits has had three denials. Nothing else has to be stored. A merge counts only if it is a fix that also brought in `main`, which its subject shows.
 - **After three denials,** or two failed runs in a row, the issue or pull request gets `needs-you`. The lane then moves on. A parked pull request still counts as one of the lane's two, so two of them stop the lane until Kithe acts.
 - **Work by people is left alone.** The loop never pushes to a pull request that a person opened. A branch with the issue's ID and no pull request means someone is on it, so that issue is skipped, also when it is started by hand.
 - **The merge job closes the finished issue itself,** because GitHub left issues open after the job's merges (#142, #144 and #149). Only "Closes" at the very start of the text counts, so a number further down can't close another issue.
@@ -87,6 +87,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## What the loop may publish
 
 - **What gets published** is a new commit made from the files alone, so the agent's own commits and messages never leave the run. It must pass the scope check first. If GitHub then refuses the pull request, the branch stays and the issue gets `needs-you`, because the loop would take that branch for someone's work and skip the issue. A push goes through only if the branch is still exactly as the run left it, so nobody's work is overwritten.
+- **A fix may bring in `main`,** by a merge or a rebase, because the reviewer sometimes asks for it. The publisher adds one commit on top of the pull request with `main` as its second parent, so nothing published is rewritten. Every earlier commit must still be there, either itself or as the same change after a rebase. A rebase leaves out merges, so once the pull request holds one, only another merge is accepted. Otherwise a fix that started again from `main` would quietly undo the pull request, so it is refused.
 - **A repaired conflict** may miss commits that reached `main` during the run. It is published anyway, because it is still correct, and the next wake repairs any new conflict.
 - **Out of reach.** Even if an issue lists them, the loop can't publish changes to `.github/`, the tools and their tests, any `checks.json`, `router.json`, `CLAUDE.md` or the root `AGENTS.md`.
 
@@ -95,7 +96,6 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Kithe had E0-5, E1-1, E1-2 and E8-1 built on 2026-12-26, before E0-3 passed. E0-3 is the loop's trial run and gives them no code.
 - Nothing shared changes after E1-1. It creates every crate with its dependencies, so later issues leave the workspace files alone.
 - Events go through PostgreSQL. Kafka stays out until the worker falls more than 5 seconds behind in the load test.
-- Until the cache is built, its stub reads the database every time.
 - Kithe had E0-2 built early too, before E0-10 passed, because the loop has to exist before its settings can be tried.
 
 ## Contracts
@@ -111,6 +111,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Lists use a marker for the next page, not a page number. Page numbers get slow with a million patients, and they skip or repeat people when a record is added.
 - The check refuses names, birth dates and free search in an address. Addresses end up in logs and browser history.
 - The check knows moments and dates by the ends of their names, `_at` and `_date`. FHIR calls some moments a date, such as `recordedDate`, so `_date` also accepts the shared `Time`. No program can spot a moment called `started`, so the README asks the reviewer to.
+- The check refuses operations named after doses, alerts, advice or recommendations. It is the guard for the hazard that MediFlow is used to decide care. It reads names only, so the reviewer still looks for one under another name.
 - An example can't have a field its shape doesn't list, or a screen could be built on a field that never comes. Redocly checks this for simple shapes but misses `allOf` ones, such as pages, so our own rule covers those.
 - When an answer has a shape for each role, every shape must follow the rules.
 - A `GET` that sits beside a save must return the `version`. A screen can't save without it.
@@ -125,9 +126,17 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - Tests in `services/core` and `services/worker` never expect a module to be unbuilt, because the issue that builds it may not edit them. Each module's own `tests/stub.rs` expects 501, and the issue that builds the module replaces it.
 - `services/core/tests/interfaces.rs` uses every shared signature in the plan, so a changed signature doesn't compile.
 
+### The cache
+
+- Only `Key::Departments` (10 minutes) and `Key::Dashboard` (30 seconds) exist, so nothing can be stored under a patient. A hospital's id is the only thing in a key. The value can be anything, so the caller keeps patient details out of it.
+- Connecting and asking Redis together wait at most 100 ms, so requests queued behind a connection attempt are cut off by the same limit and re-check the skip once they get the lock. After a failure Redis is skipped for 2 seconds, so a frozen Redis slows one request, not every one, and stays under the 150 ms the plan allows. The first connection is retried the same way. A `forget` is always tried, even during a skip. If it fails, the key is remembered and deleted before the cache trusts that key again; until then the answer is loaded without being stored. The copy that failed also tries again every half second in the background, so other copies stop serving the old list soon after Redis comes back. Each `forget` also writes a new mark beside the list, and a loaded list is stored only if the mark is still the one seen before loading. So a list read just before a change is never stored after it. One gap remains, for up to 10 minutes: the copy that made the change stops while Redis is still away.
+- Without Redis a request is loaded from the database and each gateway copy counts alone, so the limit is only looser, never wrong. A load that fails is passed on and never stored.
+- The count is one Lua script: add one, and give the key a 60 second life on the first request. Two copies can't both read the same number, which is how exactly 100 of 400 get through.
+- The limit tests for Redis start containers with `testcontainers`. The frozen and stopped tests that need no container use a socket that never answers and a closed port.
+
 ### What isn't built refuses
 
-- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. `Cache::allow` refuses every request. Every pass code and permission is refused, and making one stops the program.
+- `audit::record` returns an error, so a change that needs history isn't saved without it. `allow` and `allow_service` refuse everyone. Every pass code and permission is refused, and making one stops the program.
 - `on_event` returns an error until its module is built. A module that needs no events must then return `Ok(())`, or the worker can't finish delivering.
 - The worker starts and warns that events are saved but not delivered. Remembering what was delivered is E7-3's job.
 
@@ -153,3 +162,26 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 - `aws-sdk-s3` is large, but only it can create storage that refuses changes, which E7-3 must test.
 - `matching` is optimised even in tests, because its issue has a time limit.
 - Build output goes in `build/cargo`, which Git already ignores.
+
+### The server base
+
+- `serve` wraps every router the same way: request body limit (413), request timeout (408), a request log, and `/health/live`. Defaults are 1 MiB and 30 seconds, and `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` change them: `serve` reads them with the same parser as `Settings` (`limits_from_env`), because it can't take `Settings` without changing every service. `ApiError` answers with the contract's `code` and `message` (409 is `outdated_version`). The request log is at INFO so a successful request is written too. Tests that read logs share one global subscriber, because a per-test one loses events when tests run in parallel. `serve` keeps its signature so no service has to change.
+- The body limit is `RequestBodyLimitLayer`, with Axum's own limit turned off, so a streamed body with no length is cut off at the same size as one with a length.
+- `/health/ready` is `platform::ready(db)` and is not added by `serve`, because `serve` has no database. A service merges it into its router.
+- Graceful shutdown waits for requests in progress. The time limit bounds how long that can take, so a stuck request can't hold a restart for ever.
+- `serve_until` takes the stop signal as an argument so a test can stop the server without sending a signal to the test program.
+- The request log holds the method and the route's own pattern, such as `/patients/{patient_id}`. What was typed is never logged, because anybody can type a name into an address. An address with no route is logged as `no such address`. `ApiError` never carries text: a database or other failure is logged by its class only and answers 500 `internal`.
+- Logs go through `platform::subscriber(writer)` so a test can read what would be written.
+- The database pool has a limit of connections (`DB_CONNECTIONS`, 10) and waits 5 seconds for one before failing.
+- Traces are exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`start_logs` reads it, over HTTP). The OpenTelemetry layer sees only the `request` span made in `serve_until`, picked by its target, so log events never become span events and no other crate's spans leave. Its location, thread, level and target attributes are off. The span's fields are the method and the route pattern, as in the log. `subscriber_with_traces` takes a provider so a test can read the spans from an in-memory exporter, which needs `opentelemetry_sdk`'s `testing` feature as a dev-dependency. The OTLP client is the async one from the workspace, so spans must be emitted inside Tokio, as requests are. Sending to a real collector isn't tested.
+
+## Service images
+
+- One recipe builds all five Rust services (`PACKAGE` picks the crate), so they cannot drift apart. The web app has its own.
+- The Rust base is distroless `cc` with the `nonroot` user: no shell and no package manager, which keeps each image far under 50 MB and leaves nothing to log in with. The binaries are glibc, so `static` is too small.
+- The web image uses the unprivileged nginx on port 8080 and an unknown address falls back to `index.html`, because the app routes in the browser.
+- The list of contents is built from the lock file (`cargo tree --locked`) or the built files, and copied into the image, so no extra tool is needed to read it.
+- Each recipe has its own `.dockerignore` next to it, so the build context stays the whole repository without the other side's files.
+- The test starts the web image and the gateway on a read-only disk. The gateway needs no database. The other Rust services need one to stay up, so E1-4 tests them.
+- Cargo writes to `build/cargo` (see `.cargo/config.toml`), so the recipe copies from there. Both stages use Debian bookworm, so the C code built in the first stage finds the glibc of the second.
+- The test fails, not skips, when Docker isn't running: a green result must mean images were built.

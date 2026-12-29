@@ -36,14 +36,18 @@ The Python app that runs today, the queue, the issue map and the tools behind CI
 - A new read that is open to all staff fails a test until someone decides on it.
 - Money figures are left empty for roles that may not see finances.
 - Every refused sign-in gets the same reply and takes as long, so it never shows whether an account exists.
-- A sign-in locks the user's row until it is saved, so tries sent at once are all counted. The row must be let go before returning, or the next try could freeze the server.
+- A sign-in locks the user's row until it is saved, so tries sent at once are all counted. `login` first runs an update that changes nothing on that row, because SQLite ignores `FOR UPDATE` and routes now run on worker threads. The row must be let go before returning, or the next try could freeze the server.
 - `ENVIRONMENT` set to anything but `local` means other people can reach the server, so a known or short secret key is refused.
 - Logging database statements also prints personal data and password hashes. Keep it off.
 - Run `app.upgrade_database` with the server stopped, after getting new code. It keeps every record and copies a SQLite file first. `FIRST_TABLES` lists the tables of version 0001, so leave it alone when tables are added.
 - SQLite can change a column only by rebuilding its table, returns times without a zone (they are stored in UTC), and has no ID type.
 - Enum columns store the lowercase value, because the API, `init.sql` and the reports all use it.
 - The occupancy trend is an estimate from admissions and discharges, not a daily count.
-- Tests point the app at a throwaway database before anything imports it.
+- Tests point the app at a throwaway database before anything imports it. `TEST_DATABASE_URL` points them at PostgreSQL instead, and `make server-test` runs both. `checks.json` can't be changed here, so the one `make server-test` check covers both databases.
+- On PostgreSQL the tests use a real secret key, because the startup check treats any database but SQLite as reachable by others.
+- `TEST_DATABASE_URL` must name a local database ending in `_test`, because the tests drop every table in it.
+- The `engine` fixture in `test_upgrade_database.py` uses `TEST_DATABASE_URL` when it is set, emptying the database before and after each test. Only the two tests about copying a SQLite file are skipped on PostgreSQL.
+- On PostgreSQL the tests drop the foreign key from `admissions.bed_id`, because one test builds an older record that names a missing bed. PostgreSQL could never hold one, and SQLite doesn't enforce keys.
 - Docstrings stay on the operations and on the migrations, because the API page and Alembic show them.
 
 ## Beds and admissions
@@ -65,7 +69,24 @@ The Rust version must match these rules.
 - A refusal rolls back before it answers. Otherwise the lock could freeze the next request.
 - The occupancy trend ends yesterday, so compare its last day with the bed figures only when nothing changed today. It also counts stays without a bed, which the bed figures can't.
 
+## Patient identity
+
+The Rust version must match these rules.
+
+- Two patients with the same name and birth date (trimmed, ignoring case, not deleted) are refused with 409 until the form is sent again with `confirm_duplicate`. The refusal names no one, because the same name may belong to someone the caller may not see. It is a warning and not a ban, because two real people can share both.
+- A birth date uses the same "today" as admissions (UTC+14).
+- `version` starts at 1 and rises by one on each save. A save must send the version it read, and a different one returns 409 with nothing changed. The patient row is locked first, so two saves at once can't both win.
+- Search is a `POST` with the name in the body. A name in a web address reaches the access log, so the `search` parameter was removed from the list.
+
 ## The builder app and merging
 
 - E0-3 no longer says that the builder app can't merge at all. It needs write access to push its branches, and that access may let it merge. The rule for `main` is what protects it: both checks must pass, and nobody may bypass it.
 - `hold`, `AUTO_MERGE` and merging one at a time live in `tools/merge.py`, so they wouldn't stop someone who had the app's key. The key works only in runs from `main`, and only the job that publishes asks for it. No AI runs in that job.
+
+## Legacy and parity cases
+
+- The Python app lives in `legacy/python-api/` and is the reference the Rust version must match. It gets no features.
+- Cases are JSON files in `tests/parity/cases/`. The requests are written by hand and the answers recorded by `make parity-legacy-record`, so a changed answer shows up in review as a changed file.
+- Ids, times, tokens, last-sign-in days and trend dates are masked, because they change on every run. Everything else is compared.
+- Every operation needs a success and a refusal. `/` and `/health` answer everybody, so all they can refuse is a wrong method, and that 405 is their recorded refusal.
+- Cases are read from the Rust side too, so a role is named in the case and a runner seeds `<role>-user` with the fixed password before the steps.

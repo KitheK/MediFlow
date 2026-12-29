@@ -96,3 +96,39 @@ fn the_order_of_the_two_records_does_not_matter() {
     let b = person("Marie", "Novack", (1980, 5, 17), "9 Lake Street, Carrow");
     assert_eq!(score(&a, &b), score(&b, &a));
 }
+
+#[test]
+fn possible_twins_always_go_to_a_person() {
+    for (one, other) in [
+        ("Maria", "Marta"),
+        ("Marc", "Marco"),
+        ("Christian", "Christina"),
+        ("Twin A", "Twin B"),
+        ("Maria", "Jonas"),
+    ] {
+        let a = person(one, "Novak", (2010, 5, 17), "4 Mill Street, Aldwick");
+        let b = person(other, "Novak", (2010, 5, 17), "4 Mill Street, Aldwick");
+        assert_eq!(verdict(&a, &b), Verdict::Unsure, "{one} and {other}");
+    }
+}
+
+#[test]
+fn twins_who_moved_apart_are_not_joined() {
+    let a = person("Maria", "Novak", (1980, 5, 17), "4 Mill Street, Aldwick");
+    let b = person("Marta", "Novak", (1980, 5, 17), "90 Lake Street, Carrow");
+    assert_eq!(verdict(&a, &b), Verdict::Unsure);
+}
+
+#[test]
+fn two_unnamed_newborns_go_to_a_person() {
+    let a = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");
+    let b = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");
+    assert_eq!(verdict(&a, &b), Verdict::Unsure);
+}
+
+#[test]
+fn a_typing_mistake_in_the_family_name_still_matches() {
+    let a = person("Maria", "Novak", (1980, 5, 17), "4 Mill Street, Aldwick");
+    let b = person("Maria", "Novka", (1980, 5, 17), "4 Mill Street, Aldwick");
+    assert_eq!(verdict(&a, &b), Verdict::Match);
+}

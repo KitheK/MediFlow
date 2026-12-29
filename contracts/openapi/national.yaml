@@ -1,0 +1,962 @@
+openapi: 3.1.0
+info:
+  title: National
+  version: 1.0.0
+paths:
+  /history/records/{record_id}:
+    get:
+      operationId: list_record_history
+      summary: List the recent changes and views of one record
+      description: Entries name the fields that were touched, never their values.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of history entries, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryEntry'
+              examples:
+                entries:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000501
+                        at: '2026-12-27T09:30:00Z'
+                        actor_id: 019b5a00-0000-7000-8000-000000000201
+                        action: changed
+                        part: patients
+                        record_id: 019b5a00-0000-7000-8000-000000000101
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        fields: [phone]
+                        emergency: false
+                    next: null
+                none:
+                  value:
+                    items: []
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /my/history:
+    get:
+      operationId: list_my_history
+      summary: List who looked at or changed the signed-in patient's own record
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of history entries, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HistoryEntry'
+              examples:
+                entries:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000502
+                        at: '2026-12-27T10:00:00Z'
+                        actor_id: 019b5a00-0000-7000-8000-000000000202
+                        action: viewed
+                        part: allergies
+                        record_id: 019b5a00-0000-7000-8000-000000000301
+                        patient_id: 019b5a00-0000-7000-8000-000000000101
+                        fields: []
+                        emergency: false
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /internal/history/check:
+    post:
+      operationId: check_history_chain
+      summary: Check that no old history entry was changed or removed
+      x-callers:
+        services: [worker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_day, to_day]
+              additionalProperties: false
+              properties:
+                from_day:
+                  type: string
+                  format: date
+                to_day:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: Whether the chain holds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [intact, entries_checked, first_broken_entry_id]
+                properties:
+                  intact:
+                    type: boolean
+                  entries_checked:
+                    type: integer
+                    minimum: 0
+                  first_broken_entry_id:
+                    oneOf:
+                      - $ref: ../common.yaml#/components/schemas/Id
+                      - type: 'null'
+              examples:
+                intact:
+                  value:
+                    intact: true
+                    entries_checked: 1200
+                    first_broken_entry_id: null
+                broken:
+                  value:
+                    intact: false
+                    entries_checked: 640
+                    first_broken_entry_id: 019b5a00-0000-7000-8000-000000000503
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /internal/events:
+    post:
+      operationId: receive_event
+      summary: Take in one event from a region
+      description: >-
+        The worker sends each saved event here once, in order. The same event sent twice changes nothing.
+      x-callers:
+        services: [worker]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+      responses:
+        '204':
+          description: The event is taken in, or was already
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /reports/dashboard:
+    get:
+      operationId: get_dashboard_report
+      summary: Read the hospital figures for the dashboard
+      description: >-
+        Counts and rates only. The figures are at most 30 seconds old and say when they were worked out.
+        A caller with a hospital may read only their own: leaving `hospital_id` out means that hospital, and naming
+        another answers 403. An admin may name any hospital. Rates run from 0 to 1.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardReport'
+              examples:
+                figures:
+                  value:
+                    worked_out_at: '2026-12-28T08:00:00Z'
+                    total_patients: 1200
+                    admitted_patients: 84
+                    occupancy_rate: 0.82
+                    average_length_of_stay_days: 4.5
+                    readmission_rate: 0.07
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /reports/departments:
+    get:
+      operationId: list_department_reports
+      summary: List the figures of each department
+      description: >-
+        A caller with a hospital may read only their own: leaving `hospital_id` out means that hospital, and naming
+        another answers 403. An admin may name any hospital.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of department figures
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DepartmentReport'
+              examples:
+                figures:
+                  value:
+                    items:
+                      - department_id: 019b5a00-0000-7000-8000-000000000601
+                        worked_out_at: '2026-12-28T08:00:00Z'
+                        occupancy_rate: 0.9
+                        average_length_of_stay_days: 3.2
+                        readmission_rate: 0.05
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /reports/trends:
+    get:
+      operationId: get_trend_report
+      summary: Read the daily occupancy trend of a hospital
+      description: >-
+        Counts and rates only, one point per day, oldest first. A caller with a hospital may read only their own:
+        leaving `hospital_id` out means that hospital, and naming another answers 403. An admin may name any hospital.
+        `days` is how many days back to read, from 1 to 90.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
+      responses:
+        '200':
+          description: The trend
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendReport'
+              examples:
+                trend:
+                  value:
+                    worked_out_at: '2026-12-28T08:00:00Z'
+                    points:
+                      - day: '2026-12-27'
+                        occupancy_rate: 0.8
+                        admissions: 12
+                        discharges: 9
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /matches:
+    get:
+      operationId: list_match_proposals
+      summary: List records that may belong to the same person
+      description: A proposal holds record IDs and a score, never a name. Staff open each record to compare them.
+      x-callers:
+        roles: [doctor, admin]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MatchStatus'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of proposals, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/MatchProposal'
+              examples:
+                proposals:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000701
+                        version: 1
+                        status: proposed
+                        first_patient_id: 019b5a00-0000-7000-8000-000000000101
+                        second_patient_id: 019b5a00-0000-7000-8000-000000000102
+                        score: 0.87
+                        decided_by: null
+                        decided_at: null
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /matches/{match_id}/decision:
+    post:
+      operationId: decide_match
+      summary: Join two records, refuse the match, or undo a join
+      description: >-
+        An unsure match is never joined without a person deciding. `join` and `reject` need a proposed match, and
+        `undo` needs a joined one.
+      x-callers:
+        roles: [doctor, admin]
+      parameters:
+        - name: match_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              additionalProperties: false
+              properties:
+                decision:
+                  type: string
+                  enum: [join, reject, undo]
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The proposal after the decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchProposal'
+              examples:
+                joined:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000701
+                    version: 2
+                    status: joined
+                    first_patient_id: 019b5a00-0000-7000-8000-000000000101
+                    second_patient_id: 019b5a00-0000-7000-8000-000000000102
+                    score: 0.87
+                    decided_by: 019b5a00-0000-7000-8000-000000000201
+                    decided_at: '2026-12-28T09:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: Somebody decided first, or the decision doesn't fit the status
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                outdated:
+                  value:
+                    code: outdated_version
+                    message: The match changed. Open it again.
+                refused:
+                  value:
+                    code: step_refused
+                    message: That decision does not fit this match.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /fhir/Patient/{patient_id}:
+    get:
+      operationId: read_fhir_patient
+      summary: Read one patient as a FHIR R4 resource
+      description: Read-only. Only the patient's own record can be opened, and each read is recorded in the history.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: patient_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Patient
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirPatient'
+              examples:
+                patient:
+                  value:
+                    resourceType: Patient
+                    id: 019b5a00-0000-7000-8000-000000000101
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    active: true
+                    gender: female
+                    birthDate: '1980-04-02'
+                    name:
+                      - family: Example
+                        given: [Mira]
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/Encounter/{resource_id}:
+    get:
+      operationId: read_fhir_encounter
+      summary: Read a stay as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Encounter
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirEncounter'
+              examples:
+                resource:
+                  value:
+                    resourceType: Encounter
+                    id: 019b5a00-0000-7000-8000-000000000701
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    status: finished
+                    class:
+                      system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+                      code: IMP
+                    period:
+                      start: '2026-12-20T09:00:00Z'
+                      end: '2026-12-24T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/Appointment/{resource_id}:
+    get:
+      operationId: read_fhir_appointment
+      summary: Read an appointment as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Appointment
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirAppointment'
+              examples:
+                resource:
+                  value:
+                    resourceType: Appointment
+                    id: 019b5a00-0000-7000-8000-000000000702
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    participant:
+                      - actor:
+                          reference: Patient/019b5a00-0000-7000-8000-000000000101
+                        status: accepted
+                    status: booked
+                    start: '2026-12-30T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/AllergyIntolerance/{resource_id}:
+    get:
+      operationId: read_fhir_allergyintolerance
+      summary: Read an allergy as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR AllergyIntolerance
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirAllergy'
+              examples:
+                resource:
+                  value:
+                    resourceType: AllergyIntolerance
+                    id: 019b5a00-0000-7000-8000-000000000703
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    patient:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    code:
+                      coding:
+                        - system: http://snomed.info/sct
+                          code: '91936005'
+                    criticality: high
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/MedicationStatement/{resource_id}:
+    get:
+      operationId: read_fhir_medicationstatement
+      summary: Read a medicine as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR MedicationStatement
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirMedicine'
+              examples:
+                resource:
+                  value:
+                    resourceType: MedicationStatement
+                    id: 019b5a00-0000-7000-8000-000000000704
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    status: active
+                    medicationCodeableConcept:
+                      coding:
+                        - system: http://www.nlm.nih.gov/research/umls/rxnorm
+                          code: '861007'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+components:
+  schemas:
+    MatchStatus:
+      type: string
+      enum: [proposed, joined, rejected, undone]
+    MatchProposal:
+      type: object
+      required: [id, version, status, first_patient_id, second_patient_id, score, decided_by, decided_at]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        status:
+          $ref: '#/components/schemas/MatchStatus'
+        first_patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        second_patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        decided_by:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        decided_at:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Time
+            - type: 'null'
+    DashboardReport:
+      type: object
+      required: [worked_out_at, total_patients, admitted_patients, occupancy_rate, average_length_of_stay_days, readmission_rate]
+      additionalProperties: false
+      properties:
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        total_patients:
+          type: integer
+          minimum: 0
+        admitted_patients:
+          type: integer
+          minimum: 0
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        average_length_of_stay_days:
+          type: number
+          minimum: 0
+        readmission_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+    DepartmentReport:
+      type: object
+      required: [department_id, worked_out_at, occupancy_rate, average_length_of_stay_days, readmission_rate]
+      additionalProperties: false
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        average_length_of_stay_days:
+          type: number
+          minimum: 0
+        readmission_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+    FhirPatient:
+      type: object
+      additionalProperties: false
+      required: [resourceType, id, meta, active]
+      properties:
+        resourceType:
+          type: string
+          const: Patient
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          type: object
+          additionalProperties: false
+          required: [lastUpdated]
+          properties:
+            lastUpdated:
+              $ref: ../common.yaml#/components/schemas/Time
+        active:
+          type: boolean
+        gender:
+          type: string
+          enum: [male, female, other, unknown]
+        birthDate:
+          type: string
+          format: date
+        name:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              family:
+                type: string
+              given:
+                type: array
+                items:
+                  type: string
+    FhirMeta:
+      type: object
+      additionalProperties: false
+      required: [lastUpdated]
+      properties:
+        lastUpdated:
+          $ref: ../common.yaml#/components/schemas/Time
+    FhirReference:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference:
+          type: string
+          pattern: '^Patient/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    FhirCoding:
+      type: object
+      additionalProperties: false
+      required: [system, code]
+      properties:
+        system:
+          type: string
+        code:
+          type: string
+    FhirCodeableConcept:
+      type: object
+      additionalProperties: false
+      required: [coding]
+      properties:
+        coding:
+          type: array
+          items:
+            $ref: '#/components/schemas/FhirCoding'
+    TrendPoint:
+      type: object
+      required: [day, occupancy_rate, admissions, discharges]
+      additionalProperties: false
+      properties:
+        day:
+          type: string
+          format: date
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        admissions:
+          type: integer
+          minimum: 0
+        discharges:
+          type: integer
+          minimum: 0
+    TrendReport:
+      type: object
+      required: [worked_out_at, points]
+      additionalProperties: false
+      properties:
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+    FhirEncounter:
+      type: object
+      required: [resourceType, id, meta, subject, status, class]
+      properties:
+        resourceType:
+          type: string
+          const: Encounter
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        status:
+          type: string
+          enum: [planned, in-progress, finished, cancelled]
+        class:
+          $ref: '#/components/schemas/FhirCoding'
+        period:
+          type: object
+          additionalProperties: false
+          properties:
+            start:
+              $ref: ../common.yaml#/components/schemas/Time
+            end:
+              $ref: ../common.yaml#/components/schemas/Time
+    FhirAppointment:
+      type: object
+      required: [resourceType, id, meta, participant, status]
+      properties:
+        resourceType:
+          type: string
+          const: Appointment
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        participant:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [actor, status]
+            properties:
+              actor:
+                $ref: '#/components/schemas/FhirReference'
+              status:
+                type: string
+                enum: [accepted, declined, tentative, needs-action]
+        status:
+          type: string
+          enum: [proposed, booked, arrived, fulfilled, cancelled]
+        start:
+          $ref: ../common.yaml#/components/schemas/Time
+    FhirAllergy:
+      type: object
+      required: [resourceType, id, meta, patient, code]
+      properties:
+        resourceType:
+          type: string
+          const: AllergyIntolerance
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        patient:
+          $ref: '#/components/schemas/FhirReference'
+        code:
+          $ref: '#/components/schemas/FhirCodeableConcept'
+        criticality:
+          type: string
+          enum: [low, high, unable-to-assess]
+    FhirMedicine:
+      type: object
+      required: [resourceType, id, meta, subject, status, medicationCodeableConcept]
+      properties:
+        resourceType:
+          type: string
+          const: MedicationStatement
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        status:
+          type: string
+          enum: [active, completed, stopped]
+        medicationCodeableConcept:
+          $ref: '#/components/schemas/FhirCodeableConcept'
+    Region:
+      type: string
+      enum: [north, south]
+    HistoryEntry:
+      type: object
+      required: [id, at, actor_id, action, part, record_id, patient_id, fields, emergency]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        at:
+          $ref: ../common.yaml#/components/schemas/Time
+        actor_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        action:
+          type: string
+          enum: [viewed, created, changed, archived, refused]
+        part:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        record_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        patient_id:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        fields:
+          type: array
+          description: The names of the fields touched, never what they held.
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]*$
+        emergency:
+          type: boolean
+    Event:
+      type: object
+      required: [id, kind, subject, at, region, data]
+      additionalProperties: false
+      description: The envelope of every event. The shape of data for each kind is in contracts/events.
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        kind:
+          type: string
+          enum: [patient.created, patient.changed, patient.archived, appointment.requested, appointment.booked, appointment.moved, appointment.arrived, appointment.completed, appointment.cancelled, stay.admitted, stay.moved, stay.discharged, record.viewed, record.changed, match.proposed, match.joined, match.undone]
+        subject:
+          $ref: ../common.yaml#/components/schemas/Id
+        at:
+          $ref: ../common.yaml#/components/schemas/Time
+        region:
+          $ref: '#/components/schemas/Region'
+        data:
+          type: object
+          description: Only IDs and the version. Never a name, a birth date or a medical detail.
+          additionalProperties: false
+          properties:
+            patient_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            record_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            hospital_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            actor_id:
+              $ref: ../common.yaml#/components/schemas/Id
+            version:
+              $ref: ../common.yaml#/components/schemas/Version

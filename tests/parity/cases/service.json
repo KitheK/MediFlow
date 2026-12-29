@@ -1,0 +1,9 @@
+{
+  "roles": [],
+  "steps": [
+    {"method": "GET", "path": "/", "status": 200, "body": {"message": "Welcome to Mediflow Healthcare Analytics Platform", "version": "1.0.0", "docs": "/docs"}},
+    {"method": "GET", "path": "/health", "status": 200, "body": {"status": "healthy", "service": "mediflow-backend"}},
+    {"method": "POST", "path": "/", "status": 405, "body": {"detail": "Method Not Allowed"}},
+    {"method": "POST", "path": "/health", "status": 405, "body": {"detail": "Method Not Allowed"}}
+  ]
+}

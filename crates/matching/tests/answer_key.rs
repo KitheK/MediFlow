@@ -1,52 +1,34 @@
 mod key;
 
-use matching::{Prepared, Verdict, score};
+use matching::{Prepared, Record, Verdict, score};
 
-#[test]
-fn wrong_matches_are_under_one_in_ten_thousand() {
-    let key = key::build(7);
-    let wrong = key
-        .different
+fn share(pairs: &[(Record, Record)], verdict: Verdict) -> f64 {
+    let found = pairs
         .iter()
-        .filter(|(a, b)| score(&Prepared::new(a), &Prepared::new(b)).verdict == Verdict::Match)
+        .filter(|(a, b)| score(&Prepared::new(a), &Prepared::new(b)).verdict == verdict)
         .count();
+    found as f64 / pairs.len() as f64
+}
+
+fn check(seed: u64) {
+    let key = key::build(seed);
     assert!(key.different.len() >= 100_000);
-    assert!(
-        (wrong as f64) / (key.different.len() as f64) < 1.0 / 10_000.0,
-        "{wrong} wrong matches in {}",
-        key.different.len()
-    );
+    assert!(key.same.len() >= 20_000);
+    let wrong = share(&key.different, Verdict::Match);
+    let missed = share(&key.same, Verdict::NoMatch);
+    let left_to_a_person = share(&key.same, Verdict::Unsure);
+    println!("seed {seed}: wrong {wrong}, missed {missed}, left to a person {left_to_a_person}");
+    assert!(wrong < 1.0 / 10_000.0, "wrong {wrong}");
+    assert!(missed < 0.02, "missed {missed}");
+    assert!(left_to_a_person < 0.20, "left to a person {left_to_a_person}");
 }
 
 #[test]
-fn missed_matches_are_under_two_percent() {
-    let key = key::build(7);
-    let missed = key
-        .same
-        .iter()
-        .filter(|(a, b)| score(&Prepared::new(a), &Prepared::new(b)).verdict != Verdict::Match)
-        .count();
-    assert!(key.same.len() >= 20_000);
-    assert!(
-        (missed as f64) / (key.same.len() as f64) < 0.02,
-        "{missed} missed of {}",
-        key.same.len()
-    );
+fn the_answer_key_meets_the_targets() {
+    check(7);
 }
 
 #[test]
 fn a_different_seed_gives_the_same_quality() {
-    let key = key::build(1234);
-    let wrong = key
-        .different
-        .iter()
-        .filter(|(a, b)| score(&Prepared::new(a), &Prepared::new(b)).verdict == Verdict::Match)
-        .count();
-    let missed = key
-        .same
-        .iter()
-        .filter(|(a, b)| score(&Prepared::new(a), &Prepared::new(b)).verdict != Verdict::Match)
-        .count();
-    assert!((wrong as f64) / (key.different.len() as f64) < 1.0 / 10_000.0);
-    assert!((missed as f64) / (key.same.len() as f64) < 0.02);
+    check(1234);
 }

@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to anyone not signed in and 403 to everyone else until the access rules are connected. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -14,13 +14,21 @@ The code is split into crates, which are Rust's packages.
 
 | Crate | Purpose | State |
 | --- | --- | --- |
-| `platform` | Settings, logs, database, events, starting and stopping | Works |
-| `cache` | Short-lived answers and request limits in Redis | A stand-in that doesn't use Redis yet. It reads the database every time and refuses every request it is asked to allow |
+| `platform` | Settings, logs, database, errors, health checks, limits, events, starting and stopping | Works |
+| `cache` | Short-lived answers and request limits in Redis | Works. Keeps department lists for 10 minutes and dashboard figures for 30 seconds, and counts requests for every copy of the gateway. It has no key for a patient, only for a hospital's department list or dashboard. It can't check what is put under those, so the code that fills them must leave patient details out. A change clears the list at once, or soon after Redis comes back. In one rare case an old list can last up to 10 minutes: Redis is away during the change, and the program that made it stops before Redis comes back. If Redis is stopped or frozen, answers are loaded from the database at most 150 ms later and each copy counts alone |
 | `access` | Who is asking, and what they may do | Passes on who is asking. The rules are a stand-in that refuses everyone |
-| `pass-code` | The codes behind a patient's QR pass | A stand-in. It refuses every code and can't make one |
+| `pass-code` | The codes behind a patient's QR pass | Makes and checks the changing code, with test values in `contracts/vectors/pass-code.json` for web and mobile to share. The signed permission is still a stand-in that refuses everything |
 | `matching` | Finding records of the same person | Works. Scores two records as Match, Unsure or NoMatch |
 
-**How matching decides.** `matching` compares two records of a person (given name, family name, birth date, address). Names are compared after removing case, accents and extra spaces, in both orders, and one typing mistake in a name is forgiven. A birth date with no field alike scores nothing. A new address costs little, because people move. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`. A birth date with one field wrong is always `Unsure`. On a made-up answer key of 145,000 pairs it made no wrong match in the seeds tried, and missed under 2%. A million pairs are scored in under 2 seconds. Twins with given names one typo apart can't be told from a typing mistake.
+**How matching decides.** `matching` compares two records (given name, family name, birth date, address), after removing case, accents and
+extra spaces, and tries the two names in both orders. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`.
+- Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
+- Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
+  does a real person whose given name was mistyped once, because the two look the same.
+- Two newborns with no given name yet, at one address, also go to a person.
+- A birth date with one field wrong never joins. It goes to a person only when the names and address agree closely. A day and
+  month swapped can still join.
+- A new address costs little, because people move.
 
 **What isn't built refuses.** A stand-in never says yes, so an unfinished part can't let anyone in.
 
@@ -28,11 +36,11 @@ The code is split into crates, which are Rust's packages.
 
 | Service | What it will do | What it does now |
 | --- | --- | --- |
-| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything |
+| `gateway` | The front door: every request from outside comes through it | Answers 501 to everything except `/health/live`, which answers 200 |
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
 | `worker` | Sends each event to every module | Starts, and warns that events are saved but not sent |
-| `pass` | Issues and checks Care Passes | Answers 501 to everything |
-| `mpi` | Finds records of the same person across regions | Answers 501 to everything |
+| `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
+| `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
 
 Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
 
@@ -46,9 +54,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
-far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core` answers 404, "not found".
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` is built. The others are empty so
+far: their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
+every event. Any other address in `core`, except `/health/live` and the history of a record, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -67,8 +75,18 @@ every event. Any other address in `core` answers 404, "not found".
 | `reports` | Reports, kept away from the live tables | E7-6 |
 | `exchange` | Sharing records with other systems in the FHIR format | E7-7 |
 
-Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
-fails, so no module can save a change without it.
+Every change must be written to the history in the same transaction, and so must every view of a record. `audit`
+keeps that history in its own table. A module calls `audit::record` inside the transaction that makes the change, so
+if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
+(viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
+holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+In a typed reason, any word that mixes letters and digits, or has six or more digits, is saved as `[removed]`. An emergency reason
+is never refused, so it can't hold up care: if it mentions a password, passcode, secret or token, the whole text is saved as
+`[removed]`. A password made only of letters, with nothing to say it is one, can't be recognised.
+The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
+record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
+refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
+another hospital's staff opened the record, for example with a Care Pass, that isn't in the list yet.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
@@ -83,8 +101,22 @@ didn't answer.
 | `REGION` | `north`, `south` or `national` |
 | `DATABASE_URL` | The region's PostgreSQL database |
 | `PASS_PUBLIC_KEY` | Checks that a permission to open a record after a scan really came from the `pass` service |
-| `REDIS_URL` | Optional, and not used yet |
-| `LISTEN` | Address and port. Without it, port 8080. It is the only setting `gateway` reads |
+| `REDIS_URL` | Optional. Without it, the cache keeps nothing and each copy counts requests alone |
+| `LISTEN` | Address and port. Without it, port 8080. `gateway` reads only this and the two limit settings below |
+| `DB_CONNECTIONS` | Most database connections a service keeps open. Without it, 10 |
+| `MAX_BODY_BYTES` | Largest request body accepted. Without it, 1 MiB |
+| `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
+
+**Limits, stopping and checks.** Every service wraps its addresses in the same rules:
+
+- `serve` reads `MAX_BODY_BYTES` and `REQUEST_TIMEOUT_SECONDS` itself, so changing them changes the limits of every service.
+- A request with a body over the size limit is refused with 413, and one that takes longer than the time limit with 408. Neither reaches the handler's answer, and both are refused cleanly.
+- When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
+- `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
+- Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
+- Logs are JSON, one INFO line per request with its method, address, status and time, for successful requests too. The address is written as the program defines it, such as `/patients/{patient_id}`, and never as it was typed. An unknown one is written as `no such address`. So a name typed into an address, a body, a header or a query never appears. Tests send made-up names through each of these and check that none was written.
+- Traces are sent with OpenTelemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each request is one span holding its method and route pattern, the same two things the log holds, and nothing else: no log lines, no headers, no body. A test sends made-up names through an address, a header, a query and a body and checks that no exported span has any of them.
 
 **Events** tell other parts that something changed. `publish` writes the event in the same transaction as the
 change:
@@ -145,8 +177,9 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do. The issue that builds each one is in the table above.
+- What the modules do, except `audit`. The issue that builds each one is in the table above.
+- Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- Sign-in and the rules for who may do what (E2-2, E2-3).
-- The real cache (E1-12), and everything about passes.
+- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
+- Everything about passes except the changing code itself: issuing, scanning and the signed permission.

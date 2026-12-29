@@ -80,6 +80,8 @@ pub struct Key {
     pub different: Vec<(Record, Record)>,
 }
 
+pub const HARD: usize = 40_000;
+
 struct Rng(u64);
 
 impl Rng {
@@ -179,7 +181,7 @@ fn other_person_like(rng: &mut Rng, original: &Record) -> Record {
         id: Uuid::now_v7(),
         ..new_person(rng)
     };
-    match rng.below(5) {
+    match rng.below(6) {
         0 => {
             other.family_name = original.family_name.clone();
             other.address = original.address.clone();
@@ -201,14 +203,16 @@ fn other_person_like(rng: &mut Rng, original: &Record) -> Record {
             other.given_name = original.given_name.clone();
             other.family_name = original.family_name.clone();
         }
+        4 => {
+            other.family_name = original.family_name.clone();
+            other.address = original.address.clone();
+            other.birth_date = original.birth_date;
+            other.given_name = original.given_name.clone();
+            while other.given_name == original.given_name {
+                other.given_name = typo(rng, &original.given_name);
+            }
+        }
         _ => other.birth_date = original.birth_date,
-    }
-    while strsim::damerau_levenshtein(
-        &other.given_name.to_lowercase(),
-        &original.given_name.to_lowercase(),
-    ) == 1
-    {
-        other.given_name = rng.pick(&GIVEN).to_string();
     }
     if other.given_name == original.given_name
         && other.family_name == original.family_name
@@ -230,7 +234,7 @@ pub fn build(seed: u64) -> Key {
     for _ in 0..80_000 {
         different.push((new_person(&mut rng), new_person(&mut rng)));
     }
-    for _ in 0..40_000 {
+    for _ in 0..HARD {
         let person = new_person(&mut rng);
         let other = other_person_like(&mut rng, &person);
         different.push((person, other));

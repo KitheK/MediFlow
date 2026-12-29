@@ -2,65 +2,122 @@
 
 ## What it does
 
-Hospital staff sign in and work with patients, beds, staff, equipment and reports in a browser. What someone
-sees depends on their role.
+Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
+for now. Dashboard, Analytics, Admissions, Staff and departments, Beds and equipment and the scan page at `/staff/scan` work; the patient sign-in card page is ready, but making a card can't succeed until the accounts server issues codes; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
-| Dashboard, Analytics | Figures and charts from the server | All staff. Money only for managers, analysts and admins |
-| Patients | The patient list | Nurses, doctors and admins |
-| Resources | Departments, beds, staff and equipment | All staff |
-| Appointments, Doctors | Sample data, marked as such. The server has nothing for them yet | All staff |
+| Dashboard (`/staff/dashboard`) | The hospital's figures from the reports server: patients registered, patients in a bed now, beds in use, average stay and readmissions, with the time they were worked out. Under them is a 7 day chart of beds in use with the same numbers in a table, and a Waiting list box that says the waiting list is not built yet. Loading, no data and a failed load each say so in words, and a failed load has a Try again button | All staff |
+| Analytics (`/staff/analytics`) | A choice of 7, 30 or 90 days, two trend charts (beds in use, and admissions and discharges), and each department's beds in use, average stay and readmissions as a sortable table and a bar chart. Every chart has the same numbers in a table, lines differ by dash and marker shape as well as place, and bars carry their values, so nothing depends on colour. Rates are shown as the server sent them, as percentages. The figures are counts and rates only, with no money, and the department names come from the hospital's department list. Until a reports server answers `/reports/*` (E7-6), both Dashboard and Analytics show the failed-load text | All staff |
+| Settings | A page that says it is not built yet. They hold no records | All staff |
+| Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
+| Scan a Care Pass (`/staff/scan`) | A box for a Care Pass code, then the patient's name and date of birth to confirm, then the care view. Not in the menu yet | Nurses, doctors and admins. Managers and analysts can't open it |
+| Staff and departments (`/staff/people`) | The hospital's staff in a table with name, job, specialization, department and whether they are working, and its departments with their free beds. The staff can be filtered by job, doctors included. Managers and admins also see buttons to add a staff member, edit one (job, department, specialization, working or not) and add a department; nobody else sees them. If somebody else changed a person first, the server's refusal is shown. Departments can't be edited or removed, because the server has no way to do that. The sample Doctors page is no longer reached. Both lists load again when the hospital changes | All staff |
+| Beds and equipment (`/staff/beds`) | Every bed of the hospital with its department and status, a line that counts them (free, taken and in maintenance, worked out from the same beds Admissions shows), and the equipment with its type, department and status. Every page of each list is read. Managers and admins also see buttons to add a bed, take a bed out of service or make it free again, add equipment, and change a piece of equipment's status or department; nobody else sees them. A bed with a patient in it has no button, because only an admission fills a bed and only a discharge frees it. If somebody changed a record first, the server's refusal is shown. Beds and equipment can't be deleted, so retired equipment stays in the list | All staff |
+| Admissions | The beds with their status, the patients now in a bed (by name and record number) and how long each has stayed. Every page of beds, stays and search results is read, so nothing past the first 20 is hidden. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the patient, the bed, the length of stay and the reason, and nothing is sent until it is confirmed. The reason for leaving goes back to "Went home" after each discharge | Nurses, doctors and admins |
+| Sign-in card (`/staff/invite?patient=<id>`) | Makes a sign-in card for one patient: a QR code and the written code, shown once, with Print card and Close card. It has no menu entry. Staff open that address with the patient's id, because the Patients page is not built yet and does not link to it. The server address that issues the code is not built yet either, so Make card cannot succeed against a running server for now | Nurses, doctors and admins |
+
+The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
+reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
 
 ## How it works
 
 It is a React app in TypeScript, built with Vite. In development, Vite serves the page on port 3000 and passes
 every request under `/api` to the Python server on port 8000. So the browser talks to one address only.
 
-- **Signing in:** the server returns a token, and the app sends it with each request. When it expires, the app
-  signs the person out and clears the data it had loaded.
-- **Roles:** the app hides what a role can't open, but that is only for convenience. The server checks every
-  request itself.
+- **Signing in:** the sign-in page says that every patient is made up, and its button goes to Keycloak, which asks for
+  a passkey. On a computer the browser may show a QR code, and the page tells the person to scan it only if they have
+  just seen it on their own screen. Keycloak returns to `/auth/callback` and the person lands on the page they first
+  asked for. The token is kept in the page's memory only and never in browser storage, so a reload signs in again,
+  which Keycloak makes quick. When the token expires, the app signs the person out and clears the data it had loaded.
+  The Keycloak settings now live in `infra/keycloak/`, but the web app does not use them yet, so signing in works only where Keycloak is set up.
+- **Roles:** the app asks the server who is signed in. A patient who opens a staff address is sent to their own home
+  page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
+  The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
-  `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
-  others. No menu links to them. They hold no records, so for now any signed-in person can open the patient ones.
+  `/patient`. Each opens its own page, so each page can be built alone without touching the
+  others. Admissions, Staff and departments, and Beds and equipment show records, and the scan page is built but loads none. The sign-in card page is ready, but can't make a card until the accounts server issues codes; the others, apart from Dashboard and Analytics which show their own pages, say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
-  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
-  exist today don't use them yet, so nothing looks different. The lettering files come from the installed package, so
+  and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
+  pages, which no address reaches now, don't. The lettering files come from the installed package, so
   no page calls an outside service. A test checks that every text and background pair passes WCAG AA contrast.
 - **The approved look:** six [mock-ups](../design/mockups/README.md) show how the new pages should look. They are
   drawings, not working pages. The builder is told to read them before it builds a page.
+- **Buttons, fields and choices:** the `ui` package offers the first shared parts, loaded with `ui/forms`: a button,
+  a text field, a drop-down list, a checkbox and a group of radio buttons. Each field has a visible label that a
+  screen reader reads out, plus an optional hint and error that it reads too. Everything works with the keyboard
+  alone and shows a thick outline on the part in focus. Buttons and fields are at least 44 pixels tall. Admissions, Beds and equipment and the scan page use
+  them. Their tests include an automatic accessibility check.
+- **Pop-up windows and messages:** `ui/overlays` offers `Dialog`, a pop-up window with a title, a description and a
+  Close button, `ConfirmDialog`, which asks yes or no and starts on the safe answer, and `Toaster` with `notify` for
+  short messages. While a window is open the keyboard stays inside it, Escape closes it, and focus goes back to the
+  button that opened it. A success message is read out politely and an error message at once. Admissions and Beds and equipment use them.
+  Their tests include an automatic accessibility check.
 - **Icons:** `ui/icons` holds one table that names each icon by what it means, such as `patients`, `equipment` or
   `settings`, so no two meanings share a picture. `Icon` hides the picture from screen readers when a word sits
   beside it, and gives it a spoken name when a `label` is passed. The old pages don't use it yet.
+- **Tables, status labels, headings and empty states:** `ui/data` holds `DataTable`, `StatusLabel`, `Heading` and
+  `EmptyState`. A table has a caption, column headers, and one column that heads each row, so a screen reader reads
+  each cell with its names. A column that can be sorted has a real button in its header, so the keyboard reaches it
+  with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
+  the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
+  alone, and its colours pass the contrast test. Admissions and Beds and equipment use the table, status label and heading, and the scan page uses the heading.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
-- **Other shared packages:** `ui` and `api-client` are places for parts that the staff and patient apps will
-  share. `api-client` is still empty.
+- **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
+  installed or tested, and never commits them. `createApiClient` makes typed calls, so a page that uses a field the
+  contract doesn't have fails to compile. `fakeHandlers` answers every address with the example from its contract,
+  for tests. Admissions and Beds and equipment use the client.
 
 ## Where the code is
 
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
-| [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff dashboard, staff analytics, staff admissions, the sign-in card (`staff/invite`), `staff/scan`, Staff and departments (`staff/people`) and Beds and equipment (`staff/beds`) |
+| [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
+| [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
+| [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |
+| [packages/ui/src/data](../../packages/ui/src/data/) | Tables, status labels, headings and the empty state |
 
 The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pull/127) and
 [#128](https://github.com/KitheK/MediFlow/pull/128) added the shared packages and moved the app to Vite, and
 [#118](https://github.com/KitheK/MediFlow/pull/118) added the places for the new pages. Decisions: [lanes/staff-web](../../lanes/staff-web/AGENTS.md).
 
+## The menu
+
+Staff see a menu in three groups: Care (Dashboard, Patients, Appointments), Hospital (Staff, Beds and equipment; the approved mock-up also lists Departments, Beds and Equipment as separate pages, which don't exist yet) and Insight (Analytics). Settings and Sign out sit at the bottom, beside the person's name and role. A role sees only the pages it can open, so a manager has no Patients or Appointments. Care decisions is not in the menu until that page works.
+
+The page you are on is highlighted and announced as the current page. On a phone the menu hides behind a button at the top. It closes when you pick a page or press Escape.
+
+The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
+
+## Scanning a Care Pass
+
+Staff open `/staff/scan`. A hand scanner types the code into the box and presses Enter, or staff press "Use the camera" and hold the patient's QR code up. The page then shows only the patient's name and date of birth and asks whether this is the person in front of them. Nothing else shows until they answer yes. If the answer is no, or the code is refused for any reason, the page shows nothing about the patient, and a refusal always gives the same message.
+
+After yes, the care view opens. It lists what is shown (allergies, current medicines and safety notes) and what is not shown, and it closes by itself after 15 minutes. The sections themselves are not filled in yet, because core has no care view until E6-6. The contract lets only nurses and doctors scan. The page opens for nurses, doctors and admins (the roles that can open Patients), and a manager is refused. It is not in the menu yet, so staff must know the address. The sections are marked on the page as not filled in. A confirm step closes when its scan expires after two minutes. Once staff press yes, the answer is used only if the scan is still open, and "No, cancel" waits until the answer comes. The camera stops after it reads one code.
+
+The page is ready, but a scan can't succeed yet. Nothing answers the Care Pass addresses: the pass server answers 501 and the Python server behind `make web-start` has no `/scans`.
+
 ## Try it
 
-1. Run `make server-admin` once to create your account.
-2. Run `make server-start`, and `make web-start` in a second terminal.
-3. Open <http://localhost:3000> and sign in.
+1. Run `make web-start`.
+2. Open <http://localhost:3000>. Signing in needs a Keycloak, set with `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`.
 
 `make web-test` runs the tests and checks that the app builds.
 
+## The patient sign-in card
+
+The page is ready, but making a card can't succeed yet, because the accounts server doesn't issue codes. Once it does (E2-5), this is how it works.
+
+Open `/staff/invite?patient=<id>` and choose Make card. The page shows a QR code and the written code. The QR code holds the full address `<origin>/patient/join#<code>` (for example `https://clinic.example/patient/join#<code>`), so a phone can open it; the part after the `#` is the code, which the browser never sends to a server. Print card opens the browser's print dialog, and the menu and frame are hidden in print so the sheet is the card.
+
+The code is shown once. Close card removes it from the screen for good, and the page offers only a new card, which cancels the old one. Only a nurse, doctor or admin may make a card, and each lasts seven days.
+
 ## Not built yet
 
-- What goes in the 21 new pages, and the phone app.
-- The edit button on the Patients page does nothing.
+- What goes in the other new pages, and the phone app.
+- Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
