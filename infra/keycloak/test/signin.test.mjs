@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import { randomUUID, randomBytes } from 'node:crypto';
+import test from 'node:test';
+import { openBrowser } from './browser.mjs';
+
+const base = process.env.KEYCLOAK_URL;
+const realm = `${base}/admin/realms/mediflow`;
+const redirect = 'http://localhost:3000/after';
+const strongPassword = () => `Pw-${randomBytes(12).toString('hex')}`;
+
+async function form(url, fields) {
+  const response = await fetch(url, { method: 'POST', body: new URLSearchParams(fields) });
+  return { status: response.status, body: await response.json() };
+}
+
+async function adminToken() {
+  const { body } = await form(`${base}/realms/master/protocol/openid-connect/token`, {
+    client_id: 'admin-cli',
+    grant_type: 'password',
+    username: 'admin',
+    password: process.env.KC_BOOTSTRAP_ADMIN_PASSWORD,
+  });
+  return body.access_token;
+}
+
+async function api(token, method, path, body) {
+  const response = await fetch(`${realm}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  assert.ok(response.ok, `${method} ${path} -> ${response.status} ${text}`);
+  return { response, json: text ? JSON.parse(text) : undefined };
+}
+
+async function accountsToken(admin) {
+  const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-accounts');
+  const { json: secret } = await api(admin, 'GET', `/clients/${clients[0].id}/client-secret`);
+  const { body } = await form(`${base}/realms/mediflow/protocol/openid-connect/token`, {
+    client_id: 'mediflow-accounts',
+    client_secret: secret.value,
+    grant_type: 'client_credentials',
+    scope: 'kc-admin-api',
+  });
+  return body.access_token;
+}
+
+async function createUser(token, fields) {
+  const username = randomUUID();
+  const { response } = await api(token, 'POST', '/users', { username, enabled: true, ...fields });
+  return { username, id: response.headers.get('location').split('/').pop() };
+}
+
+function cookieJar(response, jar) {
+  for (const header of response.headers.getSetCookie()) {
+    jar.set(header.split('=')[0], header);
+  }
+}
+
+async function startEnrolment(user, password, browser) {
+  const jar = new Map();
+  const params = new URLSearchParams({ client_id: 'mediflow-enrol', redirect_uri: redirect, response_type: 'code', scope: 'openid' });
+  const page = await fetch(`${base}/realms/mediflow/protocol/openid-connect/auth?${params}`, { redirect: 'manual' });
+  cookieJar(page, jar);
+  const html = await page.text();
+  const action = html.match(/id="kc-form-login"[^>]*action="([^"]+)"/)[1].replaceAll('&amp;', '&');
+  const cookie = [...jar.keys()].map((name) => `${name}=${jar.get(name).split(';')[0].slice(name.length + 1)}`).join('; ');
+  const submitted = await fetch(action, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie },
+    body: new URLSearchParams({ username: user.username, password, credentialId: '' }),
+  });
+  assert.equal(submitted.status, 302);
+  cookieJar(submitted, jar);
+  await browser.setCookies([...jar.values()]);
+  return submitted.headers.get('location');
+}
+
+function authorizeUrl(extra = {}) {
+  const params = new URLSearchParams({
+    client_id: 'mediflow-web',
+    redirect_uri: redirect,
+    response_type: 'code',
+    scope: 'openid',
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    code_challenge_method: 'S256',
+    ...extra,
+  });
+  return `${base}/realms/mediflow/protocol/openid-connect/auth?${params}`;
+}
+
+async function credentialTypes(admin, user) {
+  const { json } = await api(admin, 'GET', `/users/${user.id}/credentials`);
+  return json.map((credential) => credential.type);
+}
+
+async function registerPasskeyThroughCard(admin, accounts, browser) {
+  const password = strongPassword();
+  const user = await createUser(accounts, {
+    requiredActions: ['webauthn-register-passwordless'],
+    credentials: [{ type: 'password', value: password, temporary: false }],
+  });
+  await browser.goto(await startEnrolment(user, password, browser));
+  await browser.waitForElement('#registerWebAuthn');
+  await browser.click('#registerWebAuthn');
+  await browser.waitFor(async () => (await credentialTypes(admin, user)).includes('webauthn-passwordless'), 'the passkey to be saved');
+  const { json: credentials } = await api(admin, 'GET', `/users/${user.id}/credentials`);
+  await api(accounts, 'DELETE', `/users/${user.id}/credentials/${credentials.find((c) => c.type === 'password').id}`);
+  return user;
+}
+
+async function signInWithPasskey(browser) {
+  await browser.clearCookies();
+  await browser.goto(authorizeUrl());
+  await browser.waitForElement('#authenticateWebAuthnButton');
+  await browser.click('#authenticateWebAuthnButton');
+  const url = await browser.waitFor(async () => {
+    const current = await browser.currentUrl();
+    return current.startsWith(redirect) && current;
+  }, 'passkey sign-in');
+  return new URL(url);
+}
+
+test('a checked card lets a new patient make a passkey with no password and no email', async () => {
+  const admin = await adminToken();
+  const accounts = await accountsToken(admin);
+  const browser = await openBrowser();
+  try {
+    const patient = await registerPasskeyThroughCard(admin, accounts, browser);
+    const { json: user } = await api(admin, 'GET', `/users/${patient.id}`);
+    assert.equal(user.email, undefined);
+    assert.deepEqual(await credentialTypes(admin, patient), ['webauthn-passwordless']);
+    const back = await signInWithPasskey(browser);
+    assert.ok(back.searchParams.get('code'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a staff member signs in with a passkey', async () => {
+  const admin = await adminToken();
+  const accounts = await accountsToken(admin);
+  const browser = await openBrowser();
+  try {
+    const staff = await registerPasskeyThroughCard(admin, accounts, browser);
+    await api(admin, 'POST', `/users/${staff.id}/role-mappings/realm`, [(await api(admin, 'GET', '/roles/doctor')).json]);
+    const back = await signInWithPasskey(browser);
+    assert.ok(back.searchParams.get('code'));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the passkey settings allow a phone to approve a computer by QR code', async () => {
+  const admin = await adminToken();
+  const { json: settings } = await api(admin, 'GET', '');
+  assert.equal(settings.webAuthnPolicyPasswordlessAuthenticatorAttachment, 'not specified');
+  assert.equal(settings.webAuthnPolicyPasswordlessUserVerificationRequirement, 'required');
+  assert.equal(settings.webAuthnPolicyPasswordlessPasskeysEnabled, true);
+});
+
+async function directLogin(clientId, username, password) {
+  return form(`${base}/realms/mediflow/protocol/openid-connect/token`, {
+    client_id: clientId,
+    grant_type: 'password',
+    username,
+    password,
+  });
+}
+
+async function userWithPassword(admin, password) {
+  const user = await createUser(admin, { credentials: [{ type: 'password', value: password, temporary: false }] });
+  return user;
+}
+
+async function testClient(admin) {
+  const clientId = `test-${randomUUID()}`;
+  await api(admin, 'POST', '/clients', { clientId, publicClient: true, directAccessGrantsEnabled: true });
+  return clientId;
+}
+
+test('five wrong tries lock an account for 15 minutes', async () => {
+  const admin = await adminToken();
+  const clientId = await testClient(admin);
+  const password = strongPassword();
+  const user = await userWithPassword(admin, password);
+  const { json: settings } = await api(admin, 'GET', '');
+  assert.equal(settings.waitIncrementSeconds, 900);
+  assert.equal(settings.maxFailureWaitSeconds, 900);
+  assert.equal(settings.permanentLockout, false);
+  assert.equal((await directLogin(clientId, user.username, password)).status, 200);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await directLogin(clientId, user.username, 'wrong-password-value')).status, 400);
+  }
+  const locked = await directLogin(clientId, user.username, password);
+  assert.notEqual(locked.status, 200);
+  const { json: status } = await api(admin, 'GET', `/attack-detection/brute-force/users/${user.id}`);
+  assert.equal(status.disabled, true);
+});
+
+test('changing a password ends every other session', async () => {
+  const admin = await adminToken();
+  const clientId = await testClient(admin);
+  const password = strongPassword();
+  const user = await userWithPassword(admin, password);
+  assert.equal((await directLogin(clientId, user.username, password)).status, 200);
+  assert.equal((await directLogin(clientId, user.username, password)).status, 200);
+  const { json: before } = await api(admin, 'GET', `/users/${user.id}/sessions`);
+  assert.equal(before.length, 2);
+  const { json: stored } = await api(admin, 'GET', `/users/${user.id}`);
+  await api(admin, 'PUT', `/users/${user.id}`, { ...stored, requiredActions: ['UPDATE_PASSWORD'] });
+  const browser = await openBrowser();
+  try {
+    await browser.goto(await startEnrolment(user, password, browser));
+    await browser.waitForElement('#password-new');
+    const next = strongPassword();
+    await browser.fill('#password-new', next);
+    await browser.fill('#password-confirm', next);
+    await browser.click('#kc-submit');
+    await browser.waitFor(async () => (await directLogin(clientId, user.username, next)).status === 200, 'the new password to work');
+    assert.equal((await directLogin(clientId, user.username, password)).status, 400);
+    const { json: after } = await api(admin, 'GET', `/users/${user.id}/sessions`);
+    for (const old of before) assert.ok(!after.some((s) => s.id === old.id));
+  } finally {
+    await browser.close();
+  }
+});
