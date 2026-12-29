@@ -264,6 +264,54 @@ paths:
           $ref: ../common.yaml#/components/responses/NotAllowed
         '404':
           $ref: ../common.yaml#/components/responses/NotFound
+  /reports/trends:
+    get:
+      operationId: get_trend_report
+      summary: Read the daily occupancy trend of a hospital
+      description: >-
+        Counts and rates only, one point per day, oldest first. A caller with a hospital may read only their own:
+        leaving `hospital_id` out means that hospital, and naming another answers 403. An admin may name any hospital.
+        `days` is how many days back to read, from 1 to 90.
+      x-callers:
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
+      responses:
+        '200':
+          description: The trend
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendReport'
+              examples:
+                trend:
+                  value:
+                    worked_out_at: '2026-12-28T08:00:00Z'
+                    points:
+                      - day: '2026-12-27'
+                        occupancy_rate: 0.8
+                        admissions: 12
+                        discharges: 9
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
   /matches:
     get:
       operationId: list_match_proposals
@@ -410,6 +458,166 @@ paths:
                       lastUpdated: '2026-12-27T09:30:00Z'
                     active: true
                     gender: female
+                    birthDate: '1980-04-02'
+                    name:
+                      - family: Example
+                        given: [Mira]
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/Encounter/{resource_id}:
+    get:
+      operationId: read_fhir_encounter
+      summary: Read a stay as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Encounter
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirEncounter'
+              examples:
+                resource:
+                  value:
+                    resourceType: Encounter
+                    id: 019b5a00-0000-7000-8000-000000000701
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    status: finished
+                    period:
+                      start: '2026-12-20T09:00:00Z'
+                      end: '2026-12-24T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/Appointment/{resource_id}:
+    get:
+      operationId: read_fhir_appointment
+      summary: Read an appointment as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Appointment
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirAppointment'
+              examples:
+                resource:
+                  value:
+                    resourceType: Appointment
+                    id: 019b5a00-0000-7000-8000-000000000702
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    status: booked
+                    start: '2026-12-30T10:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/AllergyIntolerance/{resource_id}:
+    get:
+      operationId: read_fhir_allergyintolerance
+      summary: Read an allergy as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR AllergyIntolerance
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirAllergy'
+              examples:
+                resource:
+                  value:
+                    resourceType: AllergyIntolerance
+                    id: 019b5a00-0000-7000-8000-000000000703
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    code:
+                      coding:
+                        - system: http://snomed.info/sct
+                          code: '91936005'
+                    criticality: high
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /fhir/MedicationStatement/{resource_id}:
+    get:
+      operationId: read_fhir_medicationstatement
+      summary: Read a medicine as a FHIR R4 resource
+      description: Read-only. Each read is recorded in the history, and the same access rules apply as for the record itself.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: resource_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR MedicationStatement
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirMedicine'
+              examples:
+                resource:
+                  value:
+                    resourceType: MedicationStatement
+                    id: 019b5a00-0000-7000-8000-000000000704
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    subject:
+                      reference: Patient/019b5a00-0000-7000-8000-000000000101
+                    status: active
+                    medicationCodeableConcept:
+                      coding:
+                        - system: http://www.nlm.nih.gov/research/umls/rxnorm
+                          code: '861007'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
@@ -514,6 +722,165 @@ components:
         gender:
           type: string
           enum: [male, female, other, unknown]
+        birthDate:
+          type: string
+          format: date
+        name:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              family:
+                type: string
+              given:
+                type: array
+                items:
+                  type: string
+    FhirMeta:
+      type: object
+      additionalProperties: false
+      required: [lastUpdated]
+      properties:
+        lastUpdated:
+          $ref: ../common.yaml#/components/schemas/Time
+    FhirReference:
+      type: object
+      additionalProperties: false
+      required: [reference]
+      properties:
+        reference:
+          type: string
+          pattern: '^Patient/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    FhirCoding:
+      type: object
+      additionalProperties: false
+      required: [system, code]
+      properties:
+        system:
+          type: string
+        code:
+          type: string
+    FhirCodeableConcept:
+      type: object
+      additionalProperties: false
+      required: [coding]
+      properties:
+        coding:
+          type: array
+          items:
+            $ref: '#/components/schemas/FhirCoding'
+    TrendPoint:
+      type: object
+      required: [day, occupancy_rate, admissions, discharges]
+      additionalProperties: false
+      properties:
+        day:
+          type: string
+          format: date
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        admissions:
+          type: integer
+          minimum: 0
+        discharges:
+          type: integer
+          minimum: 0
+    TrendReport:
+      type: object
+      required: [worked_out_at, points]
+      additionalProperties: false
+      properties:
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+    FhirEncounter:
+      type: object
+      additionalProperties: false
+      required: [resourceType, id, meta, subject, status]
+      properties:
+        resourceType:
+          type: string
+          const: Encounter
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        status:
+          type: string
+          enum: [planned, in-progress, finished, cancelled]
+        period:
+          type: object
+          additionalProperties: false
+          properties:
+            start:
+              $ref: ../common.yaml#/components/schemas/Time
+            end:
+              $ref: ../common.yaml#/components/schemas/Time
+    FhirAppointment:
+      type: object
+      additionalProperties: false
+      required: [resourceType, id, meta, subject, status]
+      properties:
+        resourceType:
+          type: string
+          const: Appointment
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        status:
+          type: string
+          enum: [proposed, booked, arrived, fulfilled, cancelled]
+        start:
+          $ref: ../common.yaml#/components/schemas/Time
+    FhirAllergy:
+      type: object
+      additionalProperties: false
+      required: [resourceType, id, meta, subject, code]
+      properties:
+        resourceType:
+          type: string
+          const: AllergyIntolerance
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        code:
+          $ref: '#/components/schemas/FhirCodeableConcept'
+        criticality:
+          type: string
+          enum: [low, high, unable-to-assess]
+    FhirMedicine:
+      type: object
+      additionalProperties: false
+      required: [resourceType, id, meta, subject, status, medicationCodeableConcept]
+      properties:
+        resourceType:
+          type: string
+          const: MedicationStatement
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          $ref: '#/components/schemas/FhirMeta'
+        subject:
+          $ref: '#/components/schemas/FhirReference'
+        status:
+          type: string
+          enum: [active, completed, stopped]
+        medicationCodeableConcept:
+          $ref: '#/components/schemas/FhirCodeableConcept'
     Region:
       type: string
       enum: [north, south]
