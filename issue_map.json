@@ -2379,8 +2379,8 @@
         "Both pages work at phone width"
       ],
       "replaces": 9,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #9.",
       "router": [
         "staff-dashboard",
