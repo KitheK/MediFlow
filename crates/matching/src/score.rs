@@ -11,7 +11,8 @@ const ADDRESS_WEIGHT: f64 = 0.10;
 const MATCH_AT: f64 = 0.93;
 const UNSURE_AT: f64 = 0.80;
 const MIN_FAMILY_FOR_MATCH: f64 = 0.90;
-const MIN_GIVEN_FOR_MATCH: f64 = 0.88;
+const IDENTICAL: f64 = 1.0;
+const SAME_ADDRESS: f64 = 0.95;
 const BIRTH_EXACT: f64 = 1.0;
 const BIRTH_DAY_MONTH_SWAPPED: f64 = 0.85;
 const BIRTH_ONE_FIELD_OFF: f64 = 0.6;
@@ -47,6 +48,12 @@ fn birth_similarity(a: &Prepared, b: &Prepared) -> f64 {
 }
 
 fn word_similarity(a: &str, b: &str) -> f64 {
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    if a == b {
+        return IDENTICAL;
+    }
     let base = jaro_winkler(a, b);
     if base < ONE_EDIT_NAME
         && a.chars().count() >= MIN_LENGTH_FOR_ONE_EDIT
@@ -97,10 +104,11 @@ pub fn score(a: &Prepared, b: &Prepared) -> Score {
         + GIVEN_WEIGHT * given
         + BIRTH_WEIGHT * birth
         + ADDRESS_WEIGHT * address;
-    let names_agree = family >= MIN_FAMILY_FOR_MATCH && given >= MIN_GIVEN_FOR_MATCH;
-    let verdict = if names_agree && value >= MATCH_AT {
+    let families_agree = family >= MIN_FAMILY_FOR_MATCH;
+    let possible_twins = families_agree && birth == BIRTH_EXACT && address >= SAME_ADDRESS;
+    let verdict = if families_agree && given == IDENTICAL && value >= MATCH_AT {
         Verdict::Match
-    } else if value >= UNSURE_AT {
+    } else if possible_twins || value >= UNSURE_AT {
         Verdict::Unsure
     } else {
         Verdict::NoMatch
