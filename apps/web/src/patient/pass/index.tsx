@@ -3,6 +3,9 @@ import { useAuth } from '../../app/AuthContext';
 import { usePatientClient } from '../record/client';
 import { createClock } from './clock';
 import { PassScreen } from './PassScreen';
+import { watchSignOut } from './watch';
+
+watchSignOut();
 
 export default function PassPage() {
   const { user } = useAuth();

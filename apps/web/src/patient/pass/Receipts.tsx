@@ -4,15 +4,12 @@ import { whenOf } from '../record/history';
 
 type Client = ReturnType<typeof createApiClient>;
 
-interface Receipt {
-  id: string;
-  how: 'scan' | 'without_scan';
-  reason?: string;
-  display_name: string;
-  opened_at: string;
-  sections: string[];
-  hidden_count: number;
-}
+interface Receipt { id: string; how: 'scan' | 'without_scan'; reason?: string; display_name: string; opened_at: string; sections: string[]; hidden_count: number }
+
+const merge = (first: Receipt[], second: Receipt[]) => {
+  const have = new Set(first.map((item) => item.id));
+  return [...first, ...second.filter((item) => !have.has(item.id))];
+};
 
 const readable = (name: string) => name.replace(/_/g, ' ');
 
@@ -33,31 +30,23 @@ export function Receipts({ client, refreshKey }: { client: Client; refreshKey: n
   const [loadingOlder, setLoadingOlder] = useState(false);
   const readOlder = useRef(false);
 
-  const read = useCallback(
-    async (after?: string) => {
-      const { data } = await client.GET('/my/receipts', { params: { query: { after } } });
-      if (!data) throw new Error('load failed');
-      return data as unknown as { items: Receipt[]; next: string | null };
-    },
-    [client],
-  );
+  const read = useCallback(async (after?: string) => {
+    const { data } = await client.GET('/my/receipts', { params: { query: { after } } });
+    if (!data) throw new Error('load failed');
+    return data as unknown as { items: Receipt[]; next: string | null };
+  }, [client]);
 
   useEffect(() => {
     let current = true;
     read()
       .then((page) => {
         if (!current) return;
-        setItems((now) => {
-          const fresh = new Set(page.items.map((item) => item.id));
-          return [...page.items, ...(now ?? []).filter((item) => !fresh.has(item.id))];
-        });
+        setItems((now) => merge(page.items, now ?? []));
         if (!readOlder.current) setNext(page.next);
         setFailed(false);
       })
       .catch(() => current && setFailed(true));
-    return () => {
-      current = false;
-    };
+    return () => void (current = false);
   }, [read, refreshKey]);
 
   const older = async () => {
@@ -66,17 +55,13 @@ export function Receipts({ client, refreshKey }: { client: Client; refreshKey: n
     try {
       const page = await read(next ?? undefined);
       readOlder.current = true;
-      setItems((now) => {
-        const have = new Set((now ?? []).map((item) => item.id));
-        return [...(now ?? []), ...page.items.filter((item) => !have.has(item.id))];
-      });
+      setItems((now) => merge(now ?? [], page.items));
       setNext(page.next);
       setFailed(false);
     } catch {
       setFailed(true);
-    } finally {
-      setLoadingOlder(false);
     }
+    setLoadingOlder(false);
   };
 
   return (

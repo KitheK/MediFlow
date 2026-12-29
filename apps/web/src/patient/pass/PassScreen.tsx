@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { createApiClient } from 'api-client';
 import { getAccessToken } from '../../app/session';
@@ -11,12 +11,7 @@ import { whenOf } from '../record/history';
 import './pass.css';
 
 type Client = ReturnType<typeof createApiClient>;
-interface PassItem {
-  pass_id: string;
-  appointment_id: string;
-  status: string;
-  opened_at: string;
-}
+interface PassItem { pass_id: string; appointment_id: string; status: string; opened_at: string }
 
 async function listPasses(client: Client) {
   const items: PassItem[] = [];
@@ -41,20 +36,16 @@ export function PassScreen({ client, clock, owner }: { client: Client; clock: Cl
   const [step, setStep] = useState(0);
   const onStep = useCallback((value: number) => setStep(value), []);
 
-  const open = useCallback(
+  const opening = useRef(new Map<string, Promise<void>>());
+
+  const openOnce = useCallback(
     async (appointmentId: string) => {
       setError('');
       try {
         const { data } = await client.POST('/my/passes', { body: { appointment_id: appointmentId } });
         if (!data) throw new Error('refused');
-        const opened = data as unknown as { pass_id: string; code_label: string; secret: string };
-        const made = {
-          owner,
-          passId: opened.pass_id,
-          appointmentId,
-          label: opened.code_label,
-          key: await importSecret(fromBase64Url(opened.secret)),
-        };
+        const o = data as unknown as { pass_id: string; code_label: string; secret: string };
+        const made = { owner, passId: o.pass_id, appointmentId, label: o.code_label, key: await importSecret(fromBase64Url(o.secret)) };
         await savePass(made);
         setStored(made);
       } catch {
@@ -62,6 +53,15 @@ export function PassScreen({ client, clock, owner }: { client: Client; clock: Cl
       }
     },
     [client, owner],
+  );
+
+  const open = useCallback(
+    (appointmentId: string) => {
+      const task = opening.current.get(appointmentId) ?? openOnce(appointmentId).finally(() => opening.current.delete(appointmentId));
+      opening.current.set(appointmentId, task);
+      return task;
+    },
+    [openOnce],
   );
 
   useEffect(() => {
@@ -96,21 +96,14 @@ export function PassScreen({ client, clock, owner }: { client: Client; clock: Cl
           setStored(null);
         }
         setPasses(active);
-        if (wanted && current?.appointmentId !== wanted && active.some((item) => item.appointment_id === wanted)) await open(wanted);
+        if (wanted && current?.appointmentId !== wanted) await open(wanted);
       }
       if (live) setReady(true);
     })();
-    return () => {
-      live = false;
-    };
+    return () => void (live = false);
   }, [client, clock, owner, wanted, open]);
 
-  useEffect(
-    () => () => {
-      if (!getAccessToken()) void forgetPass();
-    },
-    [],
-  );
+  useEffect(() => () => void (getAccessToken() || forgetPass()), []);
 
   return (
     <div className="mf-record">

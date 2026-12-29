@@ -14,6 +14,8 @@ import { importSecret, makeCode, fromBase64Url } from './passcode';
 import { createClock } from './clock';
 import { forgetPass, loadPass, savePass } from './store';
 import { PassScreen } from './PassScreen';
+import { watchSignOut } from './watch';
+import { StrictMode } from 'react';
 
 const vectors = JSON.parse(readFileSync(resolve(process.cwd(), '../../contracts/vectors/pass-code.json'), 'utf8'));
 const hex = (text: string) => Uint8Array.from(text.match(/../g)!.map((pair) => parseInt(pair, 16)));
@@ -207,5 +209,50 @@ test('signing out while the page is open deletes the pass', async () => {
   await screen.findByTestId('qr');
   setAccessToken(null);
   view.unmount();
+  await vi.waitFor(async () => expect(await loadPass()).toBeNull());
+});
+
+test('a first visit with an appointment and no pass yet creates the pass', async () => {
+  let posts = 0;
+  server.use(
+    http.get(`${base}/my/passes`, () => HttpResponse.json({ items: [], next: null })),
+    http.get(`${base}/my/receipts`, () => HttpResponse.json({ items: [], next: null })),
+    http.post(`${base}/my/passes`, () => {
+      posts += 1;
+      return HttpResponse.json({ ...passItem, code_label: label, secret: secretText }, { status: 201 });
+    }),
+  );
+  show(createClock(), '/patient/pass?appointment=a1');
+  expect(await screen.findByTestId('qr')).toBeInTheDocument();
+  expect(posts).toBe(1);
+  expect((await loadPass())?.appointmentId).toBe('a1');
+});
+
+test('strict mode opens the pass only once', async () => {
+  let posts = 0;
+  server.use(
+    http.get(`${base}/my/passes`, () => HttpResponse.json({ items: [], next: null })),
+    http.get(`${base}/my/receipts`, () => HttpResponse.json({ items: [], next: null })),
+    http.post(`${base}/my/passes`, () => {
+      posts += 1;
+      return HttpResponse.json({ ...passItem, code_label: label, secret: secretText }, { status: 201 });
+    }),
+  );
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={['/patient/pass?appointment=a1']}>
+        <PassScreen client={createApiClient(base)} clock={createClock()} owner="u1" />
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  expect(await screen.findByTestId('qr')).toBeInTheDocument();
+  expect(posts).toBe(1);
+});
+
+test('signing out from another page deletes the pass key', async () => {
+  await savePass({ owner: 'u1', passId: 'p1', appointmentId: 'a1', label, key: await importSecret(hex(vectors.secret_hex)) });
+  setAccessToken('token');
+  watchSignOut(10);
+  setAccessToken(null);
   await vi.waitFor(async () => expect(await loadPass()).toBeNull());
 });
