@@ -9,6 +9,7 @@ for now, so staff can find their way around but no records are shown yet.
 | --- | --- | --- |
 | Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
+| Admissions | The beds with their status, the patients now in a bed and how long each has stayed. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the bed, the length of stay and the reason, and nothing is sent until it is confirmed | Nurses, doctors and admins |
 
 The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
 reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
@@ -68,7 +69,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
@@ -96,4 +97,5 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 
 ## Not built yet
 
-- What goes in the 21 new pages, and the phone app.
+- What goes in the other new pages, and the phone app.
+- Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.
