@@ -76,7 +76,8 @@ fn name_similarity(a: &Prepared, b: &Prepared) -> (f64, f64) {
         word_similarity(&a.given, &b.family),
     );
     if swapped.0 + swapped.1 > straight.0 + straight.1 {
-        swapped
+        let weaker = swapped.0.min(swapped.1);
+        (weaker, weaker)
     } else {
         straight
     }

@@ -23,6 +23,7 @@ The code is split into crates, which are Rust's packages.
 **How matching decides.** `matching` compares two records (given name, family name, birth date, address), after removing case, accents and
 extra spaces, and tries the two names in both orders. The answer is `Match` (join them), `Unsure` (a person must decide) or `NoMatch`.
 - Two records join by themselves only if the given names are exactly the same. A family name may hold one typing mistake.
+- If the given and family names were entered the wrong way round, both must be exactly the same once swapped back.
 - Possible twins always go to a person: people with the same birth date and family name whose given names differ, even by one letter. So
   does a real person whose given name was mistyped once, because the two look the same.
 - Two newborns with one family name and no given name yet also go to a person.
