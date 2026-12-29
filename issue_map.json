@@ -1617,8 +1617,8 @@
         "Changing any one character is refused"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "pass-code"
