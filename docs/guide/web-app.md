@@ -3,14 +3,15 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. Admissions, Staff and departments and the scan page at `/staff/scan` work; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
+for now. Admissions, Staff and departments, Beds and equipment and the scan page at `/staff/scan` work; the rest only let staff find their way around. Admissions shows real beds and stays. The scan page shows a patient's name and date of birth, but it can't finish a scan until the pass server exists.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
-| Dashboard, Analytics, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
+| Dashboard, Analytics, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
 | Scan a Care Pass (`/staff/scan`) | A box for a Care Pass code, then the patient's name and date of birth to confirm, then the care view. Not in the menu yet | Nurses, doctors and admins. Managers and analysts can't open it |
 | Staff and departments (`/staff/people`) | The hospital's staff in a table with name, job, specialization, department and whether they are working, and its departments with their free beds. The staff can be filtered by job, doctors included. Managers and admins also see buttons to add a staff member, edit one (job, department, specialization, working or not) and add a department; nobody else sees them. If somebody else changed a person first, the server's refusal is shown. Departments can't be edited or removed, because the server has no way to do that. The sample Doctors page is no longer reached. Both lists load again when the hospital changes | All staff |
+| Beds and equipment (`/staff/beds`) | Every bed of the hospital with its department and status, a line that counts them (free, taken and in maintenance, worked out from the same beds Admissions shows), and the equipment with its type, department and status. Every page of each list is read. Managers and admins also see buttons to add a bed, take a bed out of service or make it free again, add equipment, and change a piece of equipment's status or department; nobody else sees them. A bed with a patient in it has no button, because only an admission fills a bed and only a discharge frees it. If somebody changed a record first, the server's refusal is shown. Beds and equipment can't be deleted, so retired equipment stays in the list | All staff |
 | Admissions | The beds with their status, the patients now in a bed (by name and record number) and how long each has stayed. Every page of beds, stays and search results is read, so nothing past the first 20 is hidden. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the patient, the bed, the length of stay and the reason, and nothing is sent until it is confirmed. The reason for leaving goes back to "Went home" after each discharge | Nurses, doctors and admins |
 
 The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
@@ -71,7 +72,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | Folder | Holds |
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
-| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions, `staff/scan` and Staff and departments (`staff/people`) |
+| [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders except staff admissions, `staff/scan`, Staff and departments (`staff/people`) and Beds and equipment (`staff/beds`) |
 | [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
