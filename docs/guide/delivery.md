@@ -23,7 +23,7 @@ flowchart TD
 | --- | --- | --- |
 | Choose | [issue_map.json](../../issue_map.json) lists 102 issues, what each needs first and which files it may change | Code |
 | Test | Only the lanes a change touches run, all at once. A changed page also has the whole web app type-checked, linted and built. A change over 400 lines of code is refused | Code |
-| Picture | Each web page that changed is opened with made-up people, on a phone and on a computer. The pictures appear in one comment on the pull request, and stay there after it is merged. A page that doesn't open is refused. If posting the comment fails, the pull request can still merge without it | Code |
+| Picture | Each web page that changed is opened, or every page if a part they share changed, with made-up people, on a phone and on a computer. The pictures appear in one comment on the pull request, and stay there after it is merged. A page that doesn't open is refused. If posting the comment fails, the pull request can still merge without it | Code |
 | Review | Cursor sorts what it finds into blocking and non-blocking | AI. It reads the change and can't alter anything |
 | Merge | Both must pass. A failed check of which files changed stops it too. One goes in at a time, and `main` must pass before the next | Code |
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
