@@ -2419,8 +2419,8 @@
         "A patient's page shows staff the recent changes to that record"
       ],
       "replaces": 10,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #10.",
       "router": [
         "staff-patients"

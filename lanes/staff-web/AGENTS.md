@@ -54,7 +54,6 @@ The shared look, every staff page, and the web app that runs today.
 - Pages with no server side yet show `SampleDataNotice`.
 - The utility classes come last in `index.css`, so that they win over the styles above them.
 - `setupTests.ts` adds what the test browser lacks: the charts measure their own size, and the pop-up messages ask about reduced motion.
-- The edit button on the Patients page does nothing yet.
 - `ui/overlays` uses Radix for the focus trap and Escape, and `react-hot-toast` for messages. Radix returns focus only to its own trigger, and these windows are opened by any button, so `useReturnFocus` remembers the element in focus at opening and refocuses it on close.
 - A message is `status` and polite, an error is `alert` and assertive. `react-hot-toast` ignores the role set in `toastOptions`, so `notify.error` sets it on each call. Errors stay for 8 seconds.
 - `ConfirmDialog` is an alert dialog, so a click outside doesn't close it, and Radix puts focus on the cancel button first. Overlay styles are in `overlays.css`, with token variables only.
@@ -101,3 +100,12 @@ The shared look, every staff page, and the web app that runs today.
 - A bed can only be switched between free and maintenance, because the contract says an admission alone fills a bed and a discharge alone frees it. A taken bed shows no button. Beds have no delete.
 - Equipment can be added, and its status and department changed, sending the loaded `version`, so a 409 shows the server's message and reloads. Equipment has no delete either, so "retired" is the way to take it out of use.
 - The old Resources page and the Beds and Equipment menu entries are one page here, with two sections, because the contract has no separate bed or equipment pages.
+
+## Patients page
+
+- `staff/patients` has a list at `/staff/patients` and a page per patient at `/staff/patients/<id>`, as nested routes under the `/*` that `app/pages.tsx` already gives it. It reads the hospital from `hospital_id` in `/session` only to find this patient's stays, and shows the other sections without it.
+- The list shows nothing until a search is made, because the contract's search needs at least one field and has no "list everyone". It sends only the filled fields and reads every page. A search never goes in the address, so a name or birth date cannot reach a log or the browser history.
+- A new patient sends only filled fields. An edit sends the loaded `version` and only the fields that changed, and a cleared optional field is sent as null. A 422 names fields, and `fieldMessages` turns each code into a sentence shown beside its field. A 409 `possible_duplicate` is shown beside the first name with a Register anyway button that sends `confirm_duplicate`.
+- Stays come from the hospital's admissions, filtered to this patient in the browser, because the contract has no list of one patient's stays. Allergies and medicines use the clinical list, which includes entries marked `entered_in_error`, and the page says so beside them so a removed entry is not mistaken for a current one. Allergies and medicines can only be read here, because adding them is not part of this issue.
+- Recent changes are the first 10 of the patient history. The contract names the fields but never their values, and the page shows the staff member's action but not their id.
+- Archiving always goes through `ConfirmDialog`, which says the record is kept, hidden from search and no longer changeable. Cancelling sends nothing. The server's refusal (still admitted, already archived, outdated) is shown and the record is loaded again.
