@@ -32,15 +32,47 @@ fn a_nurse_with_no_hospital_cannot_open_a_hospital_record() {
 
 #[test]
 fn emergency_access_needs_a_reason() {
-    let elsewhere = Some(Uuid::now_v7());
     for reason in ["", "   "] {
         let mut doctor = staff(Role::Doctor, Uuid::now_v7());
         doctor.emergency_reason = Some(reason.into());
-        assert!(allow(&doctor, "get_patient", elsewhere).is_err());
+        assert!(allow(&doctor, "get_patient", Some(Uuid::now_v7())).is_err());
     }
-    let mut doctor = staff(Role::Doctor, Uuid::now_v7());
-    doctor.emergency_reason = Some("collapsed on arrival".into());
-    assert!(allow(&doctor, "get_patient", elsewhere).is_ok());
+}
+
+#[test]
+fn a_reason_alone_opens_nothing_until_use_can_be_recorded() {
+    for role in [
+        Role::Doctor,
+        Role::Nurse,
+        Role::Manager,
+        Role::Analyst,
+        Role::Viewer,
+    ] {
+        let mut actor = staff(role, Uuid::now_v7());
+        actor.emergency_reason = Some("collapsed on arrival".into());
+        for operation in [
+            "get_patient",
+            "change_patient",
+            "archive_patient",
+            "list_people",
+        ] {
+            assert!(allow(&actor, operation, Some(Uuid::now_v7())).is_err());
+        }
+    }
+}
+
+#[test]
+fn admin_and_own_hospital_still_work() {
+    let here = Uuid::now_v7();
+    assert!(
+        allow(
+            &staff(Role::Admin, here),
+            "get_patient",
+            Some(Uuid::now_v7())
+        )
+        .is_ok()
+    );
+    assert!(allow(&staff(Role::Manager, here), "list_people", Some(here)).is_ok());
 }
 
 #[test]

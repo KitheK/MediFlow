@@ -71,18 +71,20 @@ pub fn allow(actor: &Actor, operation: &'static str, hospital: Option<Uuid>) -> 
     if !rule.roles.contains(&actor.role) {
         return Err(Denied);
     }
-    match actor.emergency_reason.as_deref() {
-        Some(reason) if reason.trim().is_empty() => Err(Denied),
-        Some(_) => {
-            tracing::warn!(person = %actor.person, operation, "emergency access");
-            Ok(())
-        }
-        None if actor.role == Role::Admin => Ok(()),
-        None => match (actor.hospital, hospital) {
-            (_, None) => Ok(()),
-            (Some(own), Some(asked)) if own == asked => Ok(()),
-            _ => Err(Denied),
-        },
+    if actor
+        .emergency_reason
+        .as_deref()
+        .is_some_and(|reason| reason.trim().is_empty())
+    {
+        return Err(Denied);
+    }
+    if actor.role == Role::Admin {
+        return Ok(());
+    }
+    match (actor.hospital, hospital) {
+        (_, None) => Ok(()),
+        (Some(own), Some(asked)) if own == asked => Ok(()),
+        _ => Err(Denied),
     }
 }
 

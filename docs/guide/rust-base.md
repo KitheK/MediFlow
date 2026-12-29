@@ -162,5 +162,5 @@ curl -i http://localhost:8080/nowhere
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
+- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what work (E2-3), but reading the sign-in token is still missing, and emergency access at another hospital is refused until its use can be saved in the patient's history.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.
