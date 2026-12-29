@@ -565,6 +565,31 @@ paths:
           $ref: '#/components/responses/StepRefused'
         '422':
           $ref: ../common.yaml#/components/responses/Invalid
+  /treatments/{treatment_id}:
+    parameters:
+      - $ref: '#/components/parameters/TreatmentId'
+    get:
+      operationId: get_treatment
+      summary: Open a treatment with its current version and every answer
+      x-callers:
+        roles:
+          - doctor
+      responses:
+        '200':
+          description: The treatment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Treatment'
+              examples:
+                answered:
+                  $ref: '#/components/examples/Answered'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
   /treatments/{treatment_id}/reply:
     parameters:
       - $ref: '#/components/parameters/TreatmentId'
@@ -600,7 +625,7 @@ paths:
                 $ref: '#/components/schemas/Treatment'
               examples:
                 replied:
-                  $ref: '#/components/examples/Answered'
+                  $ref: '#/components/examples/Replied'
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
@@ -617,7 +642,10 @@ paths:
     post:
       operationId: start_treatment
       summary: Mark that a treatment has started
-      description: After this, the patient's answer can no longer change.
+      description: >-
+        After this, the patient's answer can no longer change. Allowed only when the status is
+        `accepted`. A treatment that is proposed, declined or has an unanswered question answers 409
+        with `step_refused`.
       x-callers:
         roles:
           - doctor
@@ -802,7 +830,7 @@ components:
             - declined
             - question
             - started
-          description: Follows the newest answer. `started` ends any change of answer.
+          description: Follows the newest patient answer, and a doctor's reply leaves it unchanged. `started` ends any change of answer.
         answers:
           type: array
           description: Every answer and reply in order. None is ever overwritten.
@@ -978,6 +1006,27 @@ components:
             created_at: '2026-12-26T12:00:00Z'
         created_at: '2026-12-26T10:00:00Z'
         changed_at: '2026-12-26T12:00:00Z'
+    Replied:
+      value:
+        id: 019b5a00-0000-7000-8000-000000000301
+        version: 3
+        patient_id: 019b5a00-0000-7000-8000-000000000101
+        hospital_id: 019b5a00-0000-7000-8000-000000000001
+        summary: A course of physiotherapy, twice a week for six weeks.
+        status: question
+        answers:
+          - id: 019b5a00-0000-7000-8000-000000000402
+            by: patient
+            choice: question
+            note: Can the sessions be in the evening?
+            created_at: '2026-12-26T12:00:00Z'
+          - id: 019b5a00-0000-7000-8000-000000000403
+            by: doctor
+            choice: null
+            note: Yes, evening slots are available.
+            created_at: '2026-12-26T13:00:00Z'
+        created_at: '2026-12-26T10:00:00Z'
+        changed_at: '2026-12-26T13:00:00Z'
     Started:
       value:
         id: 019b5a00-0000-7000-8000-000000000301

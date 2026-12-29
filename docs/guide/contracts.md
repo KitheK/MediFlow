@@ -122,9 +122,9 @@ confirmed, moved, arrived, completed and cancelled:
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
 
 - A doctor proposes a treatment to a patient at `/patients/{patient_id}/treatments`, and writes the reply to a patient's
-  question. A patient lists their own treatments at `/my/treatments` and answers one: accepted, declined or a question.
+  question. A doctor opens one at `/treatments/{treatment_id}` to see its current `version` and every answer. A patient lists their own treatments at `/my/treatments` and answers one: accepted, declined or a question.
 - Every answer is a new entry in the treatment's `answers`, and none is overwritten. The patient can answer again until a
-  doctor marks the treatment started, and not after. A refused step answers 409 with `step_refused`.
+  doctor marks the treatment started, and not after. A doctor can start only an accepted treatment. A reply leaves the status unchanged. A refused step answers 409 with `step_refused`.
 
 Staff's list of appointments, the care pass service's own operation and the waiting list are still to come, as a later
 part of the same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
