@@ -8,9 +8,9 @@ force the passkey to live on the same device. Nothing in the services uses it ye
 
 The test starts a real Keycloak and a real browser with a pretend passkey device. It shows that:
 
-- a new patient can make a passkey with no password and no email, and sign in with it afterwards;
+- a new patient can make a passkey with no password and no email, and sign in with it afterwards. A stand-in for the accounts service first checks a card code and a date of birth, so only a checked card starts the passkey. The real check is E2-5;
 - a staff member can sign in with a passkey;
-- five wrong passwords lock an account, and the lock lasts 15 minutes;
+- five wrong passwords lock an account. The test does not wait 15 minutes. It reads back the settings that make the lock last 900 seconds;
 - changing a password ends every other session of that person.
 
 ## How it works

@@ -96,7 +96,29 @@ async function credentialTypes(admin, user) {
   return json.map((credential) => credential.type);
 }
 
-async function registerPasskeyThroughCard(admin, accounts, browser) {
+const issuedCards = new Map();
+
+function newCard() {
+  return { code: issueCard('1980-01-01'), birthDate: '1980-01-01' };
+}
+
+function issueCard(birthDate) {
+  const code = randomBytes(8).toString('hex');
+  issuedCards.set(code, { birthDate, used: false });
+  return code;
+}
+
+function redeemCard(code, birthDate) {
+  const card = issuedCards.get(code);
+  if (!card || card.used || card.birthDate !== birthDate) {
+    return false;
+  }
+  card.used = true;
+  return true;
+}
+
+async function registerPasskeyThroughCard(admin, accounts, browser, card) {
+  assert.ok(redeemCard(card.code, card.birthDate), 'the card must be checked first');
   const password = strongPassword();
   const user = await createUser(accounts, {
     requiredActions: ['webauthn-register-passwordless'],
@@ -128,7 +150,11 @@ test('a checked card lets a new patient make a passkey with no password and no e
   const accounts = await accountsToken(admin);
   const browser = await openBrowser();
   try {
-    const patient = await registerPasskeyThroughCard(admin, accounts, browser);
+    const card = newCard();
+    assert.equal(redeemCard(card.code, '1999-09-09'), false);
+    assert.equal(redeemCard('unknown', card.birthDate), false);
+    const patient = await registerPasskeyThroughCard(admin, accounts, browser, card);
+    assert.equal(redeemCard(card.code, card.birthDate), false);
     const { json: user } = await api(admin, 'GET', `/users/${patient.id}`);
     assert.equal(user.email, undefined);
     assert.deepEqual(await credentialTypes(admin, patient), ['webauthn-passwordless']);
@@ -144,7 +170,7 @@ test('a staff member signs in with a passkey', async () => {
   const accounts = await accountsToken(admin);
   const browser = await openBrowser();
   try {
-    const staff = await registerPasskeyThroughCard(admin, accounts, browser);
+    const staff = await registerPasskeyThroughCard(admin, accounts, browser, newCard());
     await api(admin, 'POST', `/users/${staff.id}/role-mappings/realm`, [(await api(admin, 'GET', '/roles/doctor')).json]);
     const back = await signInWithPasskey(browser);
     assert.ok(back.searchParams.get('code'));
