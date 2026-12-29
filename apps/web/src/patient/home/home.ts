@@ -2,6 +2,7 @@ export interface HomeTreatment {
   id: string;
   status: string;
   summary: string;
+  answers: { by: string }[];
 }
 
 export interface HomeAppointment {
@@ -12,7 +13,9 @@ export interface HomeAppointment {
 }
 
 export const waitingTreatments = <T extends HomeTreatment>(treatments: T[]): T[] =>
-  treatments.filter((treatment) => treatment.status === 'proposed');
+  treatments.filter(
+    ({ status, answers }) => status === 'proposed' || (status === 'question' && answers.at(-1)?.by === 'doctor'),
+  );
 
 export const nextAppointment = <T extends HomeAppointment>(appointments: T[], now: Date): T | undefined =>
   appointments
