@@ -61,3 +61,11 @@ The shared look, every staff page, and the web app that runs today.
 - `api-client/scripts/generate.mjs` writes `src/generated` from `contracts/openapi`: one types file for each contract, a merged `paths` type and the JSON examples that `fakeHandlers` serves. The folder is ignored by git. `test` and `typecheck` generate first, so they work before any install runs `prepare`.
 - `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
 - The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
+
+## Scan page
+
+- `staff/scan` asks `POST /scans` with the typed or scanned code. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
+- The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
+- The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
+- The page opens for every staff role until `app/pages.tsx` can limit it to nurses and doctors, as `/scans` does. The server refuses the others.

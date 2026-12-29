@@ -2656,8 +2656,8 @@
         "The view closes itself after 15 minutes"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-scan"

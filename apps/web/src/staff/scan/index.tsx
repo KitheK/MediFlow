@@ -1,5 +1,103 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { useCallback, useState, type FormEvent } from 'react';
+import { Heading } from 'ui/data';
+import { Button, TextField } from 'ui/forms';
+import { CameraScanner } from './CameraScanner';
+import { CareView } from './CareView';
+import { confirmScan, scanCode, type Scan } from './scan';
+
+type Step =
+  | { name: 'ready' }
+  | { name: 'confirm'; scan: Scan }
+  | { name: 'view'; scan: Scan };
 
 export default function ScanPage() {
-  return <NotBuilt page="Scan a Care Pass" />;
+  const [step, setStep] = useState<Step>({ name: 'ready' });
+  const [code, setCode] = useState('');
+  const [camera, setCamera] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const reset = useCallback(() => {
+    setStep({ name: 'ready' });
+    setCode('');
+    setError('');
+  }, []);
+
+  const submit = useCallback(async (value: string) => {
+    if (!value.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const scan = await scanCode(value);
+      setCamera(false);
+      setStep({ name: 'confirm', scan });
+    } catch {
+      setError('This could not be opened.');
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submit(code);
+  };
+
+  const confirm = async (scan: Scan) => {
+    setBusy(true);
+    setError('');
+    try {
+      await confirmScan(scan.scan_id);
+      setStep({ name: 'view', scan });
+    } catch {
+      setError('This could not be opened.');
+      setStep({ name: 'ready' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (step.name === 'view') {
+    return <CareView name={step.scan.display_name} onClose={reset} />;
+  }
+
+  if (step.name === 'confirm') {
+    const { scan } = step;
+    return (
+      <section aria-labelledby="confirm-title" className="card">
+        <Heading level={2} id="confirm-title">Is this the person in front of you?</Heading>
+        <dl>
+          <dt>Name</dt>
+          <dd>{scan.display_name}</dd>
+          <dt>Date of birth</dt>
+          <dd>{scan.date_of_birth}</dd>
+        </dl>
+        <p>Nothing else is shown until you confirm. The scan ends after two minutes.</p>
+        {error && <p role="alert">{error}</p>}
+        <Button variant="primary" disabled={busy} onClick={() => void confirm(scan)}>
+          Yes, this is the patient
+        </Button>
+        <Button onClick={reset}>No, cancel</Button>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="scan-title" className="card">
+      <Heading level={1} id="scan-title">Scan a Care Pass</Heading>
+      <form onSubmit={onSubmit}>
+        <TextField
+          label="Care Pass code"
+          hint="Point a hand scanner at the code, or type it, then press Enter."
+          value={code}
+          autoComplete="off"
+          onChange={(event) => setCode(event.target.value)}
+        />
+        <Button type="submit" variant="primary" disabled={busy}>Check the code</Button>
+      </form>
+      <Button onClick={() => setCamera((on) => !on)}>{camera ? 'Stop the camera' : 'Use the camera'}</Button>
+      {camera && <CameraScanner onCode={(value) => void submit(value)} />}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }

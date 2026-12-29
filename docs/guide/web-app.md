@@ -87,6 +87,12 @@ The page you are on is highlighted and announced as the current page. On a phone
 
 The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on) lead to the new pages under `/staff`. A patient who opens a staff address is sent to their own home page. The sign-in page says that every patient is made up.
 
+## Scanning a Care Pass
+
+Staff open `/staff/scan`. A hand scanner types the code into the box and presses Enter, or staff press "Use the camera" and hold the patient's QR code up. The page then shows only the patient's name and date of birth and asks whether this is the person in front of them. Nothing else shows until they answer yes. If the answer is no, or the code is refused for any reason, the page shows nothing about the patient, and a refusal always gives the same message.
+
+After yes, the care view opens. It lists what is shown (allergies, current medicines and safety notes) and what is not shown, and it closes by itself after 15 minutes. The sections themselves are not filled in yet, because core has no care view until E6-6. Nurses and doctors may scan, and the server refuses other roles, but the page itself is still listed for every staff role.
+
 ## Try it
 
 1. Run `make web-start`.
