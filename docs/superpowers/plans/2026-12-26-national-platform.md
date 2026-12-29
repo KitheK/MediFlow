@@ -600,7 +600,7 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 
 - **Needs first:** E0-1, E0-10
 - **Labels:** read-closely, session-only, size:M
-- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/label.yml`, `.github/workflows/scope.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`, `lanes/**`, `make/**`, `Makefile`, `.gitignore`, `AGENTS.md`, `router.json`, `README.md`, `.github/labels.json`
+- **Files:** `.github/workflows/build.yml`, `.github/workflows/review.yml`, `.github/workflows/label.yml`, `.github/workflows/scope.yml`, `.github/workflows/screenshots.yml`, `.github/workflows/claude-review.yml`, `.github/actions/**`, `.github/review-prompt.md`, `.github/CODEOWNERS`, `docs/github-setup.md`, `.github/workflows/ci.yml`, `.github/workflows/tests.yml`, `tools/**`, `tests/tools/**`, `lanes/**`, `make/**`, `Makefile`, `.gitignore`, `AGENTS.md`, `router.json`, `README.md`, `.github/labels.json`
 
 **Done when**
 
@@ -619,6 +619,7 @@ Take the approve or request-changes gate from CodeSweep and the Cursor reviewer 
 - [ ] Pull requests open ready for review, not as drafts
 - [ ] A denial starts the fixer within two minutes
 - [ ] Every pull request is labelled with the lanes it touches, and with author:Kithe unless a stranger opened it
+- [ ] A pull request that changes a web page gets pictures of it on a phone and on a computer, made by CI with made-up people
 
 ### E0-3 Kithe: turn on the merge rules and try one issue
 
@@ -967,11 +968,11 @@ Keycloak settings kept as files. Staff and patients sign in with a passkey. On a
 
 ### E2-3 Decide who may do what
 
-Check the token, the role and the hospital. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.
+Check the token, the role and the hospital. This includes Keycloak's address in the settings, the hospital in the token, and an identity for each service. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.
 
 - **Needs first:** E1-3, E2-1, E3-1, E3-2, E4-1, E5-1, E6-1, E7-1
 - **Labels:** read-closely, size:M
-- **Files:** `crates/access/**`
+- **Files:** `crates/access/**`, `crates/platform/**`, `infra/keycloak/**`
 
 **Done when**
 
@@ -980,6 +981,9 @@ Check the token, the role and the hospital. The rules are built from the role li
 - [ ] A nurse at one hospital cannot open a record at another
 - [ ] Emergency access without a reason is refused
 - [ ] An internal operation accepts only the service named in its contract
+- [ ] An expired token, one signed with another key and one from another issuer are refused
+- [ ] The role and hospital come from the signed token, and only an administrator can set them in Keycloak
+- [ ] `core`, `pass`, `mpi` and `worker` each sign in as themselves, and a person's token never counts as a service
 
 ### E2-4 Give patients accounts that open only their own record
 
