@@ -130,6 +130,7 @@ test('later steps send the version', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Mark arrived: Ada Example' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Confirm move: Ada Example' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Mark completed: Ada Example' }));
+  expect(screen.getByText(/move to/)).toBeInTheDocument();
   expect(sent.map((s) => s.url)).toEqual(['/appointments/a2/arrived', '/appointments/a3/confirm-move', '/appointments/a4/complete']);
   expect(sent.every((s) => (s.body as { version: number }).version === 2)).toBe(true);
 });

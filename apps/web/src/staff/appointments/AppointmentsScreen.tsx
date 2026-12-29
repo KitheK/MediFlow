@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { Button, TextField } from 'ui/forms';
 import { DataTable, Heading, StatusLabel } from 'ui/data';
@@ -22,6 +22,8 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [askingToDecline, setAskingToDecline] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
 
   const load = useCallback(async () => {
     let lists: [Appointment[] | undefined, Appointment[] | undefined];
@@ -82,6 +84,18 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
     });
   };
 
+  const guarded = async (work: () => Promise<void>) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      await work();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!answering) return;
@@ -90,6 +104,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       return;
     }
     const { appointment } = answering;
+    await guarded(async () => {
     const { response, error: refusal } = await client.POST('/appointments/{appointment_id}/confirm', {
       params: { path: { appointment_id: appointment.id } },
       body: { version: appointment.version, how_to_prepare: text.trim() },
@@ -99,6 +114,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       close();
     } else setError(failure(refusal, 'The appointment could not be confirmed.'));
     refreshAnswering(await load());
+    });
   };
 
   const askToDecline = (event: React.FormEvent) => {
@@ -115,6 +131,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
     if (!answering) return;
     const { appointment } = answering;
     setAskingToDecline(false);
+    await guarded(async () => {
     const { response, error: refusal } = await client.POST('/appointments/{appointment_id}/decline', {
       params: { path: { appointment_id: appointment.id } },
       body: { version: appointment.version, reason: text.trim() },
@@ -124,11 +141,13 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
       close();
     } else setError(failure(refusal, 'The request could not be turned down.'));
     refreshAnswering(await load());
+    });
   };
 
   const advance = async (appointment: Appointment) => {
     const step = nextStep(appointment.status);
     if (!step) return;
+    await guarded(async () => {
     const path = { appointment_id: appointment.id };
     const body = { version: appointment.version };
     const { response, error: refusal } =
@@ -140,6 +159,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
     if (response.ok) notify.success('Appointment updated.');
     else notify.error(failure(refusal, 'The appointment could not be changed.'));
     await load();
+    });
   };
 
   if (failed) return <p role="alert">Appointments could not be loaded. Try again in a moment.</p>;
@@ -181,7 +201,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
           <form onSubmit={confirm} noValidate aria-label="Confirm request">
             <p>{label}</p>
             <TextField label="How to prepare" value={text} onChange={(e) => setText(e.target.value)} error={error || undefined} />
-            <Button variant="primary" type="submit">Send confirmation</Button>
+            <Button variant="primary" type="submit" disabled={busy}>Send confirmation</Button>
             <Button onClick={close}>Cancel</Button>
           </form>
         )}
@@ -189,7 +209,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
           <form onSubmit={askToDecline} noValidate aria-label="Turn down request">
             <p>{label}</p>
             <TextField label="Reason" value={text} onChange={(e) => setText(e.target.value)} error={error || undefined} />
-            <Button variant="primary" type="submit">Turn down request</Button>
+            <Button variant="primary" type="submit" disabled={busy}>Turn down request</Button>
             <Button onClick={close}>Keep request</Button>
           </form>
         )}
@@ -218,7 +238,7 @@ export function AppointmentsScreen({ client, hospitalId }: Props) {
               header: 'Action',
               render: (a: Appointment) => {
                 const step = nextStep(a.status);
-                return step ? <Button onClick={() => advance(a)}>{`${stepLabel[step]}: ${personName(a.patient_id)}`}</Button> : '';
+                return step ? <Button disabled={busy} onClick={() => advance(a)}>{`${stepLabel[step]}: ${personName(a.patient_id)}`}</Button> : '';
               },
             },
           ]}
