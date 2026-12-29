@@ -13,7 +13,7 @@ The test starts a real Keycloak and a real browser with a pretend passkey device
 - five wrong passwords lock an account. The test does not wait 15 minutes. It reads back the settings that make the lock last 900 seconds;
 - changing a password ends every other session of that person;
 - none of the programs known to Keycloak (its clients), including the ones it adds itself, swaps a password for a sign-in;
-- an account that has a passkey is refused when it tries the password page.
+- on the password page, an account that already has a passkey must show that too. The password alone doesn't open it.
 
 ## How it works
 
@@ -37,7 +37,7 @@ sequenceDiagram
 - **Password change.** The change page always ends the person's other sessions. The usual tick box is hidden and fixed to on.
 - **Making the first passkey** uses a second client, `mediflow-enrol`, which is the only one that accepts a password. The
   accounts service (E2-5) uses it after it has checked a card or a setup code, then deletes the password. This client is private (its code can't be swapped for a token without a secret), has no
-  roles, and refuses the password at once if the account already has a passkey. The test does those steps itself,
+  roles, and asks for the passkey as well if the account already has one. The test does those steps itself,
   because that service does not exist yet.
 
 ## Where the code is
