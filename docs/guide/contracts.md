@@ -121,9 +121,13 @@ confirmed, moved, arrived, completed and cancelled:
 - An appointment is requested, confirmed, moved, arrived, completed or cancelled. An outdated `version` and a step
   that isn't allowed both answer 409, with the codes `outdated_version` and `step_refused`.
 
-Staff's list of appointments, the care pass service's own operations, proposed treatments with their answers, and the
-waiting list are still to come, as later parts of the same issue. No server enforces any of this yet, and Kithe still
-has to approve the whole contract.
+- A doctor proposes a treatment to a patient at `/patients/{patient_id}/treatments`, and writes the reply to a patient's
+  question. A patient lists their own treatments at `/my/treatments` and answers one: accepted, declined or a question.
+- Every answer is a new entry in the treatment's `answers`, and none is overwritten. The patient can answer again until a
+  doctor marks the treatment started, and not after. A refused step answers 409 with `step_refused`.
+
+Staff's list of appointments, the care pass service's own operation and the waiting list are still to come, as a later
+part of the same issue. No server enforces any of this yet, and Kithe still has to approve the whole contract.
 
 ### The national contract and the events
 

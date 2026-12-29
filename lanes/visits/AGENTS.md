@@ -12,3 +12,5 @@ Appointments, proposed treatments and the waiting list.
 - A procedure type is one of day surgery, MRI with contrast, blood test, vaccination or other. The Care Pass reads it to choose its sections, and `other` shows the full general view.
 - A patient's move request waits in `proposed_starts_at`, so `starts_at` stays true until staff confirm the move.
 - A step that isn't allowed and an outdated `version` both answer 409, with different codes, so a screen can tell them apart.
+- A treatment's status follows its newest answer. Each answer is a new entry, so what a patient said first is never lost, and a doctor's reply is an entry too.
+- Once a doctor marks a treatment started, an answer is refused with `step_refused`.
