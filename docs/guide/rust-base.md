@@ -153,8 +153,11 @@ older than a minute and every transaction that began before it has finished, so 
 `worker check` chains whatever is still waiting, recomputes the chain and names the first entry that was changed or removed;
 it fails if an old entry could not be chained. When `SEAL_BUCKET` is set, the worker also writes a seal once a day (day, last
 position, hash) to a bucket with object lock, once and with a lock that cannot be shortened, and only after every entry of
-that day is chained. The storage then refuses to change or delete that day. `worker check` also compares every seal with the
-chain, which catches a chain that was rewritten whole.
+that day is chained. The storage then refuses to
+remove what was written. A newer version or a delete mark can still be put on top of it, so `worker check` looks at every version
+of every seal, and fails if one was written over, deleted, not locked, or doesn't match the chain. That catches a chain that was
+rewritten whole. It also fails if a day after the first seal has none, or if nothing is sealed yet although the history is two days
+old. The two newest days may still be waiting. If the worker was stopped, it seals the days it missed when it starts again.
 
 ## Where the code is
 

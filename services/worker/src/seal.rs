@@ -1,4 +1,7 @@
-use std::time::{Duration, SystemTime};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, SystemTime},
+};
 
 use anyhow::Context;
 use aws_sdk_s3::{
@@ -6,7 +9,7 @@ use aws_sdk_s3::{
     primitives::{ByteStream, DateTime},
     types::ObjectLockMode,
 };
-use chrono::NaiveDate;
+use chrono::{Days, NaiveDate};
 use sqlx::PgPool;
 
 use crate::chain;
@@ -24,7 +27,7 @@ pub fn key(day: NaiveDate) -> String {
 
 pub async fn seal_day(db: &PgPool, store: &Store, day: NaiveDate) -> anyhow::Result<bool> {
     chain::extend_all(db).await?;
-    if chain::unchained_before(db, day + chrono::Days::new(1)).await? > 0 {
+    if chain::unchained_before(db, day + Days::new(1)).await? > 0 {
         return Ok(false);
     }
     let last: Option<(i64, Vec<u8>)> = sqlx::query_as(
@@ -62,48 +65,109 @@ pub async fn seal_day(db: &PgPool, store: &Store, day: NaiveDate) -> anyhow::Res
     }
 }
 
-pub async fn check_seals(db: &PgPool, store: &Store) -> anyhow::Result<usize> {
-    let mut names = Vec::new();
-    let mut pages = store
-        .client
-        .list_objects_v2()
-        .bucket(&store.bucket)
-        .prefix("seals/")
-        .into_paginator()
-        .send();
-    while let Some(page) = pages.next().await {
-        let page = page.context("the seals could not be listed")?;
-        for object in page.contents() {
-            names.push(object.key().context("a seal has no name")?.to_owned());
-        }
+pub async fn seal_missing(db: &PgPool, store: &Store, until: NaiveDate) -> anyhow::Result<()> {
+    let days = list(store).await?.written.into_iter().map(|(day, _)| day);
+    let newest = days.filter(|day| *day <= until).max();
+    let mut day = newest.map_or(until, |day| day + Days::new(1));
+    while day <= until {
+        seal_day(db, store, day).await?;
+        day = day + Days::new(1);
     }
-    let mut checked = 0;
-    for name in &names {
-        let bytes = store
-            .client
-            .get_object()
-            .bucket(&store.bucket)
-            .key(name)
+    Ok(())
+}
+
+#[derive(Default)]
+struct Listed {
+    written: Vec<(NaiveDate, String)>,
+    deleted: Vec<NaiveDate>,
+}
+
+fn day_of(key: Option<&str>) -> anyhow::Result<NaiveDate> {
+    let key = key.context("a seal has no name")?;
+    let day = key
+        .strip_prefix("seals/")
+        .and_then(|name| name.strip_suffix(".json"))
+        .and_then(|day| day.parse().ok());
+    day.with_context(|| format!("{key} is not a seal"))
+}
+
+async fn list(store: &Store) -> anyhow::Result<Listed> {
+    let mut listed = Listed::default();
+    let (mut key, mut version) = (None, None);
+    loop {
+        let request = store.client.list_object_versions().bucket(&store.bucket);
+        let page = request
+            .prefix("seals/")
+            .set_key_marker(key)
+            .set_version_id_marker(version)
             .send()
             .await
-            .with_context(|| format!("{name} could not be read"))?
-            .body
-            .collect()
-            .await?
-            .into_bytes();
-        let seal: serde_json::Value = serde_json::from_slice(&bytes)?;
-        let position = seal["position"]
-            .as_i64()
-            .context("a seal has no position")?;
-        let sealed = seal["hash"].as_str().context("a seal has no hash")?;
-        let held = chain::hash_at(db, position).await?;
-        anyhow::ensure!(
-            held.is_some_and(|hash| hex::encode(hash) == sealed),
-            "{name} does not match the history"
-        );
-        checked += 1;
+            .context("the seals could not be listed")?;
+        for found in page.versions() {
+            let id = found.version_id().context("a seal has no version")?;
+            listed.written.push((day_of(found.key())?, id.to_owned()));
+        }
+        for mark in page.delete_markers() {
+            listed.deleted.push(day_of(mark.key())?);
+        }
+        if !page.is_truncated().unwrap_or(false) {
+            return Ok(listed);
+        }
+        key = page.next_key_marker().map(str::to_owned);
+        version = page.next_version_id_marker().map(str::to_owned);
+        anyhow::ensure!(key.is_some(), "the list of seals was cut short");
     }
-    Ok(checked)
+}
+
+pub async fn check_seals(db: &PgPool, store: &Store) -> anyhow::Result<usize> {
+    let listed = list(store).await?;
+    if let Some(day) = listed.deleted.first() {
+        anyhow::bail!("the seal of {day} was deleted");
+    }
+    let mut days = BTreeSet::new();
+    for (day, version) in &listed.written {
+        anyhow::ensure!(days.insert(*day), "the seal of {day} was written over");
+        check_seal(db, store, *day, version).await?;
+    }
+    let due = chrono::Utc::now().date_naive() - Days::new(2);
+    let Some(mut day) = days.first().copied() else {
+        let waiting = chain::starts_by(db, due).await?;
+        anyhow::ensure!(!waiting, "no day is sealed");
+        return Ok(0);
+    };
+    while day <= due {
+        anyhow::ensure!(days.contains(&day), "{day} has no seal");
+        day = day + Days::new(1);
+    }
+    Ok(days.len())
+}
+
+async fn check_seal(
+    db: &PgPool,
+    store: &Store,
+    day: NaiveDate,
+    version: &str,
+) -> anyhow::Result<()> {
+    let request = store.client.get_object().bucket(&store.bucket);
+    let found = request
+        .key(key(day))
+        .version_id(version)
+        .send()
+        .await
+        .with_context(|| format!("the seal of {day} could not be read"))?;
+    let locked = found.object_lock_mode() == Some(&ObjectLockMode::Compliance);
+    anyhow::ensure!(locked, "the seal of {day} is not locked");
+    let seal: serde_json::Value = serde_json::from_slice(&found.body.collect().await?.into_bytes())?;
+    let position = seal["position"]
+        .as_i64()
+        .context("a seal has no position")?;
+    let sealed = seal["hash"].as_str().context("a seal has no hash")?;
+    let held = chain::hash_at(db, position).await?;
+    anyhow::ensure!(
+        seal["day"] == day.to_string() && held.is_some_and(|hash| hex::encode(hash) == sealed),
+        "the seal of {day} does not match the history"
+    );
+    Ok(())
 }
 
 impl Store {

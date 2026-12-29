@@ -103,6 +103,16 @@ pub async fn unchained_before(db: &PgPool, end: chrono::NaiveDate) -> anyhow::Re
     .await?)
 }
 
+pub async fn starts_by(db: &PgPool, day: chrono::NaiveDate) -> anyhow::Result<bool> {
+    Ok(sqlx::query_scalar(
+        "select exists (select from audit.entries \
+         where at < ($1::date + 1)::timestamp at time zone 'UTC')",
+    )
+    .bind(day)
+    .fetch_one(db)
+    .await?)
+}
+
 pub async fn check(db: &PgPool) -> anyhow::Result<usize> {
     extend_all(db).await?;
     let waiting = unchained(db).await?;

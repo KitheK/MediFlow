@@ -20,7 +20,7 @@ async fn keep(app: App, store: Option<Store>) {
         let outcome = async {
             worker::chain::extend_all(&app.db).await?;
             if let (Some(store), Some(day)) = (&store, yesterday) {
-                worker::seal::seal_day(&app.db, store, day).await?;
+                worker::seal::seal_missing(&app.db, store, day).await?;
             }
             anyhow::Ok(())
         };
