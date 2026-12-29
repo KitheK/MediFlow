@@ -98,6 +98,7 @@ didn't answer.
 | `REQUEST_TIMEOUT_SECONDS` | Longest a request may take. Without it, 30 |
 | `DELIVER_EVENTS` | Worker only. Set to `1` to send events. Without it, the worker sends nothing |
 | `NATIONAL_URL` | Worker only, optional. Address of the national service. Without it, events go to the modules only |
+| `SEAL_BUCKET` | Worker only, optional. Bucket for the daily seals, created with object lock on. Needs `SEAL_ACCESS_KEY` and `SEAL_SECRET_KEY`; `SEAL_ENDPOINT` and `SEAL_REGION` are optional. Without it, nothing is sealed |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional. Where to send traces. Without it, nothing is exported |
 
 **Limits, stopping and checks.** Every service wraps its addresses in the same rules:
@@ -131,6 +132,13 @@ transaction number, so the worker can't skip one that finished late.
 service when `NATIONAL_URL` is set, with the event and the worker's `region` as the contract's envelope. It notes each target that took an event and only then moves on, so stopping it at
 any moment loses no event and repeats none, except that a call that finished just before a crash is made once more, which
 the receivers must accept. A target that fails holds back every later event until it works.
+
+The worker also guards the national history. Each entry older than a minute is added to a chain in which every hash
+covers the one before, so changing or removing one old entry breaks the chain from there on. `worker check` recomputes
+the chain and names the first entry that was changed or removed. Once a day the worker writes a seal (day, last
+position, hash) to a bucket with object lock, once and with a lock that cannot be shortened; the storage then refuses
+to change or delete that day. `worker check` also compares every seal with the chain, which catches a chain that was
+rewritten whole.
 
 ## Where the code is
 

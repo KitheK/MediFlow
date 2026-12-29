@@ -3,7 +3,7 @@ use std::{env, time::Duration};
 use axum::{Router, http::StatusCode};
 use core_service::MODULES;
 use platform::{App, Settings};
-use worker::National;
+use worker::{National, seal::Store};
 
 async fn run(app: App, national: Option<National>) {
     loop {
@@ -14,12 +14,48 @@ async fn run(app: App, national: Option<National>) {
     }
 }
 
+async fn keep(app: App, store: Store) {
+    loop {
+        let yesterday = chrono::Utc::now().date_naive().pred_opt();
+        let outcome = async {
+            worker::chain::extend(&app.db, 1000).await?;
+            if let Some(day) = yesterday {
+                worker::seal::seal_day(&app.db, &store, day).await?;
+            }
+            anyhow::Ok(())
+        };
+        if let Err(error) = outcome.await {
+            tracing::warn!(error = %format!("{error:#}"), "the history was not sealed");
+        }
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+}
+
+async fn check(app: &App) -> anyhow::Result<()> {
+    let entries = worker::chain::check(&app.db).await?;
+    let seals = match Store::from_env()? {
+        Some(store) => worker::seal::check_seals(&app.db, &store).await?,
+        None => 0,
+    };
+    println!("{entries} entries and {seals} seals are intact");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     platform::start_logs("worker")?;
     let settings = Settings::from_env()?;
     let app = App::connect(&settings).await?;
     worker::MIGRATOR.run(&app.db).await?;
+    if env::args().nth(1).is_some_and(|word| word == "check") {
+        return check(&app).await;
+    }
+    match Store::from_env()? {
+        Some(store) => {
+            tokio::spawn(keep(app.clone(), store));
+        }
+        None => tracing::warn!("the history is not sealed, SEAL_BUCKET is not set"),
+    }
     let national = env::var("NATIONAL_URL")
         .ok()
         .filter(|url| !url.is_empty())
