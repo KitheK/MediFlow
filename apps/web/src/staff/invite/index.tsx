@@ -21,5 +21,5 @@ export default function InvitePage() {
   }, []);
 
   if (!patientId) return <p role="alert">Open this page from a patient, so the card is made for that patient.</p>;
-  return <InviteScreen client={client} patientId={patientId} />;
+  return <InviteScreen key={patientId} client={client} patientId={patientId} />;
 }

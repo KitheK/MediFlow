@@ -3,13 +3,14 @@
 ## What it does
 
 Hospital staff sign in in a browser and see a menu of the pages their role can open. Most pages are placeholders
-for now. Admissions works and shows real beds and stays; the rest only let staff find their way around.
+for now. Admissions and the patient sign-in card work; the rest only let staff find their way around.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
 | Dashboard, Analytics, Staff, Beds and equipment, Settings | A page that says it is not built yet. They hold no records | All staff |
 | Patients, Appointments | A page that says it is not built yet | Nurses, doctors and admins. Managers and analysts can't open them |
 | Admissions | The beds with their status, the patients now in a bed (by name and record number) and how long each has stayed. Every page of beds, stays and search results is read, so nothing past the first 20 is hidden. Staff can admit a patient to a free bed and discharge one. Only free beds can be chosen, a taken bed or one in maintenance is not offered, and if somebody takes a bed first the server's refusal is shown. Discharging asks first, naming the patient, the bed, the length of stay and the reason, and nothing is sent until it is confirmed. The reason for leaving goes back to "Went home" after each discharge | Nurses, doctors and admins |
+| Sign-in card (`/staff/invite?patient=<id>`) | Makes a sign-in card for one patient: a QR code and the written code, shown once, with Print card and Close card. It has no menu entry, because staff open it from a patient | Nurses, doctors and admins |
 
 The old pages (Dashboard figures, the Patients list, Resources, sample Appointments and Doctors) are no longer
 reached. Their old addresses lead to the new pages, and the code stays in `old` until the new pages replace it.
@@ -30,7 +31,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens its own page, so each page can be built alone without touching the
-  others. Only Admissions shows records; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
+  others. Only Admissions shows records and the sign-in card makes a card; the others say they aren't built yet. The menu links to the staff ones listed under The menu, except Care decisions.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The menu and page frame use them. The old
@@ -97,7 +98,7 @@ The old addresses (`/dashboard`, `/patients`, `/doctors`, `/resources` and so on
 
 ## The patient sign-in card
 
-Open `/staff/invite?patient=<id>` and choose Make card. The page shows a QR code and the written code. The QR code holds the address `/patient/join#<code>`; the part after the `#` is the code, which the browser never sends to a server. Print card opens the browser's print dialog.
+Open `/staff/invite?patient=<id>` and choose Make card. The page shows a QR code and the written code. The QR code holds the full address `<origin>/patient/join#<code>` (for example `https://clinic.example/patient/join#<code>`), so a phone can open it; the part after the `#` is the code, which the browser never sends to a server. Print card opens the browser's print dialog, and the menu and frame are hidden in print so the sheet is the card.
 
 The code is shown once. Close card removes it from the screen for good, and the page offers only a new card, which cancels the old one. Only a nurse, doctor or admin may make a card, and each lasts seven days.
 

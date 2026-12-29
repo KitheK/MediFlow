@@ -3,6 +3,7 @@ import type { createApiClient } from 'api-client';
 import { Button } from 'ui/forms';
 import { Heading } from 'ui/data';
 import { joinAddress, qrPath } from './card';
+import './invite.css';
 
 type Client = ReturnType<typeof createApiClient>;
 type Props = { client: Client; patientId: string; origin?: string; print?: () => void };
@@ -15,15 +16,21 @@ export function InviteScreen({ client, patientId, origin = window.location.origi
   const [error, setError] = useState('');
 
   async function create() {
+    if (busy) return;
     setBusy(true);
     setError('');
-    const { data } = await client.POST('/patients/{patient_id}/sign-in-code', { params: { path: { patient_id: patientId } } });
-    setBusy(false);
-    if (!data) {
+    try {
+      const { data } = await client.POST('/patients/{patient_id}/sign-in-code', { params: { path: { patient_id: patientId } } });
+      if (!data) {
+        setError('The card could not be made. Try again.');
+        return;
+      }
+      setIssued(data as Issued);
+    } catch {
       setError('The card could not be made. Try again.');
-      return;
+    } finally {
+      setBusy(false);
     }
-    setIssued(data as Issued);
   }
 
   if (issued) {
@@ -39,8 +46,10 @@ export function InviteScreen({ client, patientId, origin = window.location.origi
           <p><strong>{issued.code}</strong></p>
           <p>Valid until {new Date(issued.expires_at).toUTCString()}</p>
         </div>
-        <Button onClick={print}>Print card</Button>{' '}
-        <Button onClick={() => { setIssued(null); setClosed(true); }}>Close card</Button>
+        <div className="invite-actions">
+          <Button onClick={print}>Print card</Button>{' '}
+          <Button onClick={() => { setIssued(null); setClosed(true); }}>Close card</Button>
+        </div>
       </section>
     );
   }

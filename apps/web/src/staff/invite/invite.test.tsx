@@ -61,3 +61,11 @@ test('a failed request shows an error and no code', async () => {
   expect(await screen.findByRole('alert')).toBeInTheDocument();
   expect(screen.queryByTestId('qr')).toBeNull();
 });
+
+test('a network failure shows an error and frees the button', async () => {
+  server.use(http.post(`${base}/patients/:p/sign-in-code`, () => HttpResponse.error()));
+  show();
+  await userEvent.click(screen.getByRole('button', { name: 'Make card' }));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Make card' })).toBeEnabled();
+});
