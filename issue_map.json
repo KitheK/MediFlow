@@ -2589,8 +2589,8 @@
         "Cancelling asks first"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-appointments"

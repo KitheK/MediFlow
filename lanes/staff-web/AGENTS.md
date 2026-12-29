@@ -110,3 +110,12 @@ The shared look, every staff page, and the web app that runs today.
 - A bed can only be switched between free and maintenance, because the contract says an admission alone fills a bed and a discharge alone frees it. A taken bed shows no button. Beds have no delete.
 - Equipment can be added, and its status and department changed, sending the loaded `version`, so a 409 shows the server's message and reloads. Equipment has no delete either, so "retired" is the way to take it out of use.
 - The old Resources page and the Beds and Equipment menu entries are one page here, with two sections, because the contract has no separate bed or equipment pages.
+
+## Appointments page
+
+- `staff/appointments` reads every page of the waiting list (`/hospitals/{id}/waiting-list`) and of `/appointments` through `createApiClient` (`allPages` from Admissions), and takes the hospital from `hospital_id` in `/session`. Patient names come from `/patients/{id}`, and a patient that can't be loaded shows "Unknown patient".
+- The contract lets staff cancel only by declining a request that is not yet confirmed, so "Turn down" is the cancel. It needs a reason, then `ConfirmDialog` shows that reason, and nothing is sent until it is confirmed.
+- Confirm needs the one line on how to prepare. Every step sends the loaded `version`, and a 409 shows the server's message and reloads both lists.
+- Other appointments show only the one next step the contract allows: confirmed to arrived, moved to confirm-move, arrived to complete.
+- The test file is named `staff-appointments.test.tsx`, because the issue's check filters by that text and the folder is only `appointments`.
+- The sample Appointments page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
