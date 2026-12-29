@@ -269,7 +269,8 @@ async fn nurses_and_admins_may_list_too(db: PgPool) {
 
 #[sqlx::test(migrator = "audit::MIGRATOR")]
 async fn the_route_asks_access_before_reading(db: PgPool) {
-    let writer = doctor();
+    let mut writer = doctor();
+    writer.emergency_reason = Some(" ".into());
     let subject = Uuid::now_v7();
     let uri = format!("/history/records/{subject}");
     let (status, _) = ask(db.clone(), Some(writer), uri).await;
