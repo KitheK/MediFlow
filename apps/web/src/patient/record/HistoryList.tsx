@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { describeEntry, whenOf, type HistoryItem } from './history';
 
@@ -8,12 +8,13 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
-  const read = async (after?: string) => {
+  const read = useCallback(async (after?: string) => {
     const { data } = await client.GET('/my/history', { params: { query: { after } } });
     if (!data) throw new Error('load failed');
     return data as unknown as { items: HistoryItem[]; next: string | null };
-  };
+  }, [client]);
 
   useEffect(() => {
     let current = true;
@@ -28,15 +29,19 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
     return () => {
       current = false;
     };
-  }, [client, reloadKey]);
+  }, [read, reloadKey]);
 
   const older = async () => {
+    if (loadingOlder) return;
+    setLoadingOlder(true);
     try {
       const page = await read(next ?? undefined);
       setItems((now) => [...(now ?? []), ...page.items]);
       setNext(page.next);
     } catch {
       setFailed(true);
+    } finally {
+      setLoadingOlder(false);
     }
   };
 
@@ -57,7 +62,7 @@ export function HistoryList({ client, reloadKey = 0, heading }: { client: Client
         </ol>
       )}
       {next && (
-        <button type="button" className="mf-record-more" onClick={older}>
+        <button type="button" className="mf-record-more" onClick={older} disabled={loadingOlder}>
           Show older entries
         </button>
       )}

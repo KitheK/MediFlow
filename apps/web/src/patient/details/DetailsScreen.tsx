@@ -50,7 +50,16 @@ export function DetailsScreen({ client }: { client: Client }) {
       return;
     }
     setSaving(true);
-    const { data, error } = await client.PATCH('/my/patient', { body: { version: mine.version, ...changes } as never });
+    let result;
+    try {
+      result = await client.PATCH('/my/patient', { body: { version: mine.version, ...changes } as never });
+    } catch {
+      setSaving(false);
+      setProblem(true);
+      setMessage("MediFlow couldn't be reached, so we can't tell if your change was saved. Check your connection and look at Recent changes below before trying again.");
+      return;
+    }
+    const { data, error } = result;
     setSaving(false);
     if (data) {
       show(data as unknown as MyDetails);

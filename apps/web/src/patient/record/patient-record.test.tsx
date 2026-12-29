@@ -28,6 +28,7 @@ test('the history says what was touched without values or staff ids', async () =
   show();
   expect(await screen.findByText('A change was made to your details (phone)')).toBeInTheDocument();
   expect(screen.getByText('Someone looked at your allergies')).toBeInTheDocument();
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent).join(' ')).not.toMatch(/actor|\+000|\ba\b$/);
 });
 
 test('older entries load when asked', async () => {

@@ -90,3 +90,15 @@ test('a failed load shows an error', async () => {
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your details.");
 });
+
+test('a lost connection while saving shows a message and frees the button', async () => {
+  serve();
+  server.use(http.patch(`${base}/my/patient`, () => HttpResponse.error()));
+  show();
+  const phone = await screen.findByRole('textbox', { name: 'Phone' });
+  await userEvent.clear(phone);
+  await userEvent.type(phone, '+000 555 0100');
+  await userEvent.click(screen.getByRole('button', { name: 'Save my details' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("MediFlow couldn't be reached");
+  expect(screen.getByRole('button', { name: 'Save my details' })).toBeEnabled();
+});
