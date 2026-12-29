@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -44,9 +44,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
-far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, answers 404, "not found".
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` is built. The others are empty so
+far: their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
+every event. Any other address in `core`, except `/health/live` and the history of a record, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -70,9 +70,9 @@ keeps that history in its own table. A module calls `audit::record` inside the t
 if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
 (viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
 holds the values, and a field whose name contains `password`, `passcode`, `secret`, `token` or `code` is refused.
-The database refuses to update, delete or truncate an entry. `GET /audit/{record}` lists the newest entries for one
-record, up to 200, and opening that list is itself recorded. Until sign-in and the access rules are built, nobody
-is known and every request to it is refused.
+The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
+record to nurses, doctors and admins, one page at a time, and opening that list is itself recorded. Anyone else is
+refused, and so is anyone who is not signed in.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
@@ -162,7 +162,7 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
-- What the modules do. The issue that builds each one is in the table above.
+- What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
