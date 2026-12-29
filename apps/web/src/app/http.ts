@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAccessToken } from './session';
 
 const API_BASE_URL = import.meta.env.REACT_APP_API_URL ?? '';
 const API_TIMEOUT = 5000;
@@ -12,7 +13,7 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -38,29 +39,20 @@ api.interceptors.response.use(
   }
 );
 
+export const sessionApi = {
+  current: async (): Promise<{ person_id: string; role: string }> => {
+    try {
+      return (await api.get('/api/session')).data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 403) {
+        return (await api.get('/api/my/session')).data;
+      }
+      throw error;
+    }
+  },
+};
+
 export const authApi = {
-  login: async (username: string, password: string) => {
-    const formData = new FormData();
-    formData.append('username', username);
-    formData.append('password', password);
-    
-    const response = await api.post('/api/auth/login', formData, {
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    });
-    return response.data;
-  },
-
-  getCurrentUser: async (token: string) => {
-    const response = await api.get('/api/auth/me', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return response.data;
-  },
-
   changePassword: async (currentPassword: string, newPassword: string) => {
     const response = await api.put('/api/auth/change-password', {
       current_password: currentPassword,

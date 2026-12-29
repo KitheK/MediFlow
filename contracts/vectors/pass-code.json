@@ -1,0 +1,59 @@
+{
+  "format": "MFP1.<pass ID>.<step>.<proof>",
+  "step_seconds": 30,
+  "accepted_steps_either_side": 1,
+  "pass_id_hex": "000102030405060708090a0b0c0d0e0f",
+  "secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "valid": [
+    {
+      "unix_seconds": 1798700400,
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ"
+    },
+    {
+      "unix_seconds": 1798700430,
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956681.bS1lc6drX8TF8xphFAqznA"
+    }
+  ],
+  "checked_at": [
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700400,
+      "result": "ok"
+    },
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700459,
+      "result": "ok"
+    },
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700370,
+      "result": "ok"
+    },
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700490,
+      "result": "expired"
+    },
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700369,
+      "result": "expired"
+    },
+    {
+      "code": "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+      "unix_seconds": 1798700460,
+      "result": "expired"
+    }
+  ],
+  "malformed": [
+    "",
+    "MFP1",
+    "MFP2.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ",
+    "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680",
+    "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ.x",
+    "MFP1.AAECAwQFBgcICQoLDA0ODw.059956680.doXjucqxd2UEGt-Op3SYTQ",
+    "MFP1.AAECAwQFBgcICQoLDA0ODw.+59956680.doXjucqxd2UEGt-Op3SYTQ",
+    "MFP1.AAECAwQFBgcICQoLDA0ODw.59956680.doXjucqxd2UEGt-Op3SYTQ=="
+  ]
+}

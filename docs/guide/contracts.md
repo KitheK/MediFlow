@@ -89,8 +89,17 @@ staff. The two operations that use a code are public, give one answer for every 
 - one internal operation, `get_patient_matching_fields`, that only the `mpi` service may call. It takes patient IDs and
   returns names, birth dates, sex, addresses, phones and emails for matching, with no medical detail
 
-The patient's own `/my` addresses are still to come, as the last part of the same issue. They let patients read their
-details, and change their phone, email, address and emergency contact.
+The patient's own addresses start with `/my` and never take a patient number. The signed-in account is linked to one
+patient, and that is the record they reach:
+
+- `/my/patient` shows their name, birth date, sex, phone, email and address, and their insurance provider and number
+  as read-only. They may change only phone, email and address, with the `version`. Name, birth date, sex and insurance
+  stay with staff
+- `/my/contacts` lists their contacts, and they may change one, such as the emergency contact. A contact that belongs
+  to somebody else answers 404
+- an archived patient answers 409 `patient_archived` to any change
+
+This finishes the patients contract. No server answers it yet, and Kithe still has to approve it.
 
 ### The Care Pass contract
 
@@ -99,8 +108,7 @@ its confirmation, opening a record without a scan, and the receipts a patient re
 see only a name and date of birth, confirm, and receive a signed permission for that one appointment for 15 minutes. Every
 refused scan gives the same answer. A record opened without a scan is only for a patient with an appointment today at the
 staff member's own hospital, and the patient sees it in their receipts, marked as opened without their pass.
-[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code and the address core uses to save a receipt are still to come. No server answers it yet, and the
-pass code and the signed permission are built in later issues.
+[The three codes, the rules and how each could be misused](../design/care-pass.md). The clinic code is shown at `/hospitals/{hospital_id}/clinic-code`, a patient checks in at `/my/check-ins`, and core saves a receipt at `/receipts`. No server answers it yet. The changing code is built in `crates/pass-code`, and the signed permission is still to come in a later issue.
 
 ### The visits contract
 
@@ -132,12 +140,23 @@ part of the same issue. No server enforces any of this yet, and the contract is 
 
 ### The national contract and the events
 
-[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers so far the history:
+[contracts/openapi/national.yaml](../../contracts/openapi/national.yaml) covers the history, reports, patient matching and
+FHIR:
 
 - nurses, doctors and admins list the recent changes and views of one record, and patients list who looked at
   their own. Managers can't, because they are kept away from patient records. An entry names the fields that were touched, never what they held
 - the worker can ask for a check that no old entry was changed or removed
 - the worker delivers each event through `POST /internal/events`
+- reports hold counts and rates only. `/reports/dashboard` and `/reports/departments` are open to nurses, doctors, managers,
+  analysts, viewers and admins. A caller with a hospital reads only their own (naming another answers 403), and an
+  admin may name any. Each dashboard figure says when it was worked out, because it may be up to 30 seconds old. Rates run from 0 to 1
+- patient matching: `/matches` lists records that may belong to one person. A proposal holds two patient IDs and a
+  score, never a name. A doctor or admin decides with `POST /matches/{match_id}/decision`: `join`, `reject`, or `undo`
+  for a join that was wrong. An outdated `version` answers 409 `outdated_version`, and a decision that doesn't fit the
+  status answers 409 `step_refused`. An unsure match is never joined without a person
+- FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, for nurses, doctors and admins. It carries
+  only the ID, the version time, whether the patient is active and the gender so far. FHIR's own `versionId` is left out,
+  because the check requires every field ending in `Id` to be a UUID and FHIR writes it as a number
 
 [contracts/events](../../contracts/events/README.md) lists every event that services send each other. Each kind
 has an exact shape, and no key that isn't listed is accepted. The envelope holds the event's ID, its `kind`, the ID
@@ -178,8 +197,23 @@ them yet.
 - beds: list, add and change. A bed has a department, a number and a status. A manager or admin can only mark a bed
   available or in maintenance. `occupied` appears only when an admission takes the bed, so no one can type it in
 
-Admissions, discharges and outcomes are still to come, as a later part of the same issue, so the hospital contract is
-not finished yet.
+- admissions: list (`open=true` shows only stays without a discharge), admit and open one. Admitting sends only a
+  `patient_id` and a `bed_id`; the server sets the time. The bed becomes occupied in the same step. A bed that is taken
+  or in maintenance answers 409 `bed_unavailable`, and a patient who already has an open stay answers 409
+  `patient_already_admitted`
+- discharge: sends the `version`, the time and where the patient went (home, transfer, rehabilitation, deceased or left
+  against advice). The bed is freed in the same step. A stay can be closed once, and a second try answers 409
+  `already_discharged`. A discharge dated before the admission is refused with 422
+- outcomes: a closed stay has an outcome with its length in days, whether it was a return and a satisfaction score from 1 to 5.
+  `is_return` is worked out by the server and can't be sent. Staff record the score with `record_satisfaction`, which
+  needs the outcome's `version`. Nurses, doctors and admins open that outcome with `get_outcome` first (an open stay has
+  none and answers 404), and an outdated version answers 409. The outcome list carries no patient, so nurses, doctors,
+  managers and analysts may read it. Admissions name the patient, so only nurses,
+  doctors and admins may use them
+- the hospitals themselves are in the identity contract
+
+No server answers any of this yet, and Kithe still has to approve the contract. The 30-day return rule and the
+refusal of a discharge before its admission are for the servers to enforce; the contract only names the answers.
 
 ## Where the code is
 
@@ -212,12 +246,10 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md).
 
 ## Not built yet
 
-- The rest of the patients contract, as listed above.
-- The rest of the Care Pass contract: the clinic code addresses and the address core uses to save a receipt.
-- The rest of the hospital contract, as listed above.
+- A server for the Care Pass contract. Nothing answers its addresses yet.
 - The rest of the other contracts. Each area writes its own first; the visits contract is partly written.
 - The access rules that the servers will make from `x-callers`.
 - Who may add which kind of entry. Today any nurse, doctor or admin may add any kind, and the contract has no way to say more.
 - A server for the identity contract. Nothing yet limits a manager to their own hospital or ends a person's sessions when their role or hospital changes.
 - A check for the events that services send each other. Until it exists, `events.yaml` is only read by people.
-- The rest of the national contract: reports, patient matching and FHIR.
+- The rest of the national contract: the other FHIR resources (stays, appointments, allergies and medicines), the patient's name and birth date in FHIR, and a trend report.
