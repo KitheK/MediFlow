@@ -1,0 +1,209 @@
+use access::{Actor, Role, Service, protect_with};
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode},
+    routing::get,
+};
+use ed25519_dalek::{SigningKey, pkcs8::EncodePrivateKey};
+use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use platform::SignIn;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
+
+const ISSUER: &str = "https://sign-in.test/realms/mediflow";
+const PERSON: Uuid = Uuid::from_u128(0x101);
+const HOSPITAL: Uuid = Uuid::from_u128(0x1);
+
+fn base64url(bytes: &[u8]) -> String {
+    const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut text = String::new();
+    for chunk in bytes.chunks(3) {
+        let whole = chunk
+            .iter()
+            .fold(0_usize, |all, byte| all << 8 | usize::from(*byte))
+            << (8 * (3 - chunk.len()));
+        for place in 0..=chunk.len() {
+            text.push(char::from(LETTERS[whole >> (18 - 6 * place) & 63]));
+        }
+    }
+    text
+}
+
+fn public(id: &str, seed: u8) -> Value {
+    let key = SigningKey::from_bytes(&[seed; 32]).verifying_key();
+    json!({ "kid": id, "kty": "OKP", "crv": "Ed25519", "alg": "EdDSA", "use": "sig", "x": base64url(key.as_bytes()) })
+}
+
+fn signed(id: &str, seed: u8, claims: &Value) -> String {
+    let mut header = Header::new(Algorithm::EdDSA);
+    header.kid = Some(id.into());
+    let key = SigningKey::from_bytes(&[seed; 32]).to_pkcs8_der().unwrap();
+    encode(&header, claims, &EncodingKey::from_ed_der(key.as_bytes())).unwrap()
+}
+
+fn in_minutes(minutes: i64) -> i64 {
+    chrono::Utc::now().timestamp() + minutes * 60
+}
+
+fn claims(changes: Value) -> Value {
+    let mut claims = json!({
+        "iss": ISSUER, "aud": ["mediflow", "account"], "azp": "mediflow-web", "exp": in_minutes(5),
+        "sub": PERSON, "hospital_id": HOSPITAL,
+        "realm_access": { "roles": ["offline_access", "doctor", "default-roles-mediflow"] },
+    });
+    for (name, value) in changes.as_object().unwrap() {
+        claims[name] = value.clone();
+    }
+    claims
+}
+
+async fn keys(keys: Vec<Value>) -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(path("/certs"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "keys": keys })))
+        .mount(&server)
+        .await;
+    server
+}
+
+async fn routes(db: PgPool, server: &MockServer) -> Router {
+    let routes = Router::new()
+        .route(
+            "/person",
+            get(async |actor: Actor| {
+                assert!(actor.emergency_reason.is_none());
+                format!("{} {:?} {:?}", actor.person, actor.role, actor.hospital)
+            }),
+        )
+        .route("/service", get(async |service: Service| service.name))
+        .route("/open", get(async || "open"));
+    let sign_in = SignIn {
+        issuer: ISSUER.into(),
+        keys_url: format!("{}/certs", server.uri()),
+    };
+    protect_with(routes, platform::testing::app(db).await, Some(sign_in))
+}
+
+async fn ask(routes: &Router, address: &str, token: &str) -> (StatusCode, String) {
+    let request = Request::get(address)
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let answer = routes.clone().oneshot(request).await.unwrap();
+    let status = answer.status();
+    let body = axum::body::to_bytes(answer.into_body(), 10_000)
+        .await
+        .unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_token_says_who_the_person_is(db: PgPool) {
+    let server = keys(vec![json!({ "kty": "new-kind" }), public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    let token = signed("one", 1, &claims(json!({})));
+    let expected = format!("{PERSON} {:?} {:?}", Role::Doctor, Some(HOSPITAL));
+    assert_eq!(
+        ask(&routes, "/person", &token).await,
+        (StatusCode::OK, expected)
+    );
+    assert_eq!(
+        ask(&routes, "/service", &token).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    ask(&routes, "/person", &token).await;
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_service_is_known_by_its_own_client(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    let token = signed("one", 1, &claims(json!({ "azp": "mediflow-worker" })));
+    assert_eq!(
+        ask(&routes, "/service", &token).await,
+        (StatusCode::OK, "worker".into())
+    );
+    assert_eq!(
+        ask(&routes, "/person", &token).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_token_that_is_not_ours_or_not_clear_is_refused(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    for changes in [
+        json!({ "exp": in_minutes(-2) }),
+        json!({ "exp": null }),
+        json!({ "iss": "https://elsewhere.test/realms/mediflow" }),
+        json!({ "aud": "account" }),
+        json!({ "aud": null }),
+        json!({ "nbf": in_minutes(5) }),
+        json!({ "azp": "mediflow-enrol" }),
+        json!({ "azp": "worker" }),
+        json!({ "sub": "kim" }),
+        json!({ "hospital_id": "north" }),
+        json!({ "realm_access": { "roles": [] } }),
+        json!({ "realm_access": { "roles": ["nurse", "admin"] } }),
+    ] {
+        let token = signed("one", 1, &claims(changes.clone()));
+        let status = ask(&routes, "/person", &token).await.0;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{changes}");
+    }
+    for token in [
+        signed("one", 2, &claims(json!({}))),
+        signed("two", 2, &claims(json!({}))),
+        "made-up".into(),
+    ] {
+        assert_eq!(
+            ask(&routes, "/person", &token).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_token_signed_with_a_shared_secret_is_refused(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    let mut header = Header::new(Algorithm::HS256);
+    header.kid = Some("one".into());
+    let public = SigningKey::from_bytes(&[1; 32]).verifying_key();
+    let key = EncodingKey::from_secret(public.as_bytes());
+    let token = encode(&header, &claims(json!({})), &key).unwrap();
+    assert_eq!(
+        ask(&routes, "/person", &token).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn strange_keys_do_not_flood_the_sign_in_server(db: PgPool) {
+    let server = keys(vec![public("one", 1)]).await;
+    let routes = routes(db, &server).await;
+    for id in 0..20 {
+        let token = signed(&format!("strange-{id}"), 2, &claims(json!({})));
+        ask(&routes, "/person", &token).await;
+    }
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn without_any_keys_a_token_gets_503_and_an_open_address_still_works(db: PgPool) {
+    let server = MockServer::start().await;
+    let routes = routes(db, &server).await;
+    let token = signed("one", 1, &claims(json!({})));
+    let status = ask(&routes, "/person", &token).await.0;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let open = Request::get("/open").body(Body::empty()).unwrap();
+    assert_eq!(
+        routes.clone().oneshot(open).await.unwrap().status(),
+        StatusCode::OK
+    );
+}
