@@ -18,7 +18,7 @@ async fn a_sealed_day_cannot_be_rewritten_or_deleted(db: PgPool) {
     .execute(&db)
     .await
     .unwrap();
-    let container = GenericImage::new("minio/minio", "latest")
+    let container = GenericImage::new("quay.io/minio/minio", "RELEASE.2025-04-22T22-12-26Z")
         .with_exposed_port(ContainerPort::Tcp(9000))
         .with_wait_for(WaitFor::message_on_stdout("API:"))
         .with_env_var("MINIO_ROOT_USER", "sealuser")
