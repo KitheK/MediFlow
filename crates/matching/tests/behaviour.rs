@@ -127,6 +127,16 @@ fn possible_twins_without_an_address_go_to_a_person() {
 }
 
 #[test]
+fn swapped_names_join_only_when_both_are_exact_in_either_order() {
+    let a = person("Maria", "Novak", (1980, 5, 17), "4 Mill Street, Aldwick");
+    for (given, family) in [("Novak", "Marta"), ("Novka", "Maria")] {
+        let b = person(given, family, (1980, 5, 17), "4 Mill Street, Aldwick");
+        assert_eq!(verdict(&a, &b), Verdict::Unsure, "{given} {family}");
+        assert_eq!(score(&a, &b), score(&b, &a), "{given} {family}");
+    }
+}
+
+#[test]
 fn two_unnamed_newborns_go_to_a_person() {
     let a = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");
     let b = person("", "Novak", (2026, 12, 1), "4 Mill Street, Aldwick");
