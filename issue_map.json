@@ -72,6 +72,7 @@
         ".github/workflows/review.yml",
         ".github/workflows/label.yml",
         ".github/workflows/scope.yml",
+        ".github/workflows/screenshots.yml",
         ".github/workflows/claude-review.yml",
         ".github/actions/**",
         ".github/review-prompt.md",
@@ -934,6 +935,7 @@
       "depends_on": [
         "E1-3",
         "E2-1",
+        "E2-2",
         "E3-1",
         "E3-2",
         "E4-1",
@@ -948,22 +950,31 @@
         "size:M"
       ],
       "files_allowed": [
-        "crates/access/**"
+        "crates/access/**",
+        "crates/platform/**",
+        "infra/keycloak/**"
       ],
-      "what": "Check the token, the role and the hospital. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.",
+      "what": "Check the token, the role and the hospital. This includes Keycloak's address in the settings, the hospital in the token, and an identity for each service. The rules are built from the role lists in the contracts, so a new operation needs no edit here. Emergency access needs a reason and is always recorded.",
       "acceptance": [
         "$ cargo test -p access",
+        "$ cargo test -p platform",
+        "$ make keycloak-test",
         "An operation with no rule is refused",
         "A nurse at one hospital cannot open a record at another",
         "Emergency access without a reason is refused",
-        "An internal operation accepts only the service named in its contract"
+        "An internal operation accepts only the service named in its contract",
+        "An expired token, one signed with another key and one from another issuer are refused",
+        "The role and hospital come from the signed token, and only an administrator can set them in Keycloak",
+        "`core`, `pass`, `mpi` and `worker` each sign in as themselves, and a person's token never counts as a service"
       ],
       "replaces": null,
       "status": "todo",
       "passes": false,
       "notes": "",
       "router": [
-        "access"
+        "access",
+        "platform",
+        "infra-keycloak"
       ],
       "priority": 9
     },
