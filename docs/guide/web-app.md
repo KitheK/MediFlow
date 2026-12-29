@@ -17,13 +17,19 @@ sees depends on their role.
 It is a React app in TypeScript, built with Vite. In development, Vite serves the page on port 3000 and passes
 every request under `/api` to the Python server on port 8000. So the browser talks to one address only.
 
-- **Signing in:** the server returns a token, and the app sends it with each request. When it expires, the app
-  signs the person out and clears the data it had loaded.
-- **Roles:** the app hides what a role can't open, but that is only for convenience. The server checks every
-  request itself.
+- **Signing in:** the sign-in page says that every patient is made up, and its button goes to Keycloak, which asks for
+  a passkey. On a computer the browser may show a QR code, and the page tells the person to scan it only if they have
+  just seen it on their own screen. Keycloak returns to `/auth/callback` and the person lands on the page they first
+  asked for. The token is kept in the page's memory only and never in browser storage, so a reload signs in again,
+  which Keycloak makes quick. When the token expires, the app signs the person out and clears the data it had loaded.
+  Keycloak isn't set up in this repository yet, so signing in works only where it is, and the old pages can't load
+  their data until the server accepts its tokens.
+- **Roles:** the app asks the server who is signed in. A patient who opens a staff address is sent to their own home
+  page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
+  The server checks every request itself.
 - **Places for the new pages:** 21 new addresses exist already, 13 for staff under `/staff` and 8 for patients under
   `/patient`. Each opens a page that says it isn't built yet, so each page can be built alone without touching the
-  others. No menu links to them. They hold no records, so for now any signed-in person can open the patient ones.
+  others. No menu links to them. They hold no records.
 - **Shared look:** the `tokens` package sets the colours (teal and marigold), the lettering (Atkinson Hyperlegible)
   and the spacing once, as CSS variables that the web app loads and as values a future phone app can read. The colours
   and text sizes are the ones in the approved mock-ups, except the red for errors, which they don't show. The pages that
@@ -75,13 +81,13 @@ The pages are older than the plan. [#127](https://github.com/KitheK/MediFlow/pul
 
 ## Try it
 
-1. Run `make server-admin` once to create your account.
-2. Run `make server-start`, and `make web-start` in a second terminal.
-3. Open <http://localhost:3000> and sign in.
+1. Run `make web-start`.
+2. Open <http://localhost:3000>. Signing in needs a Keycloak, set with `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID`.
 
 `make web-test` runs the tests and checks that the app builds.
 
 ## Not built yet
 
+- The new menu, the phone menu and the redirects from the old addresses, which are the rest of the menu and sign-in work.
 - What goes in the 21 new pages, and the phone app.
 - The edit button on the Patients page does nothing.
