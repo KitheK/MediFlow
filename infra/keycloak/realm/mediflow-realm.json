@@ -116,8 +116,8 @@
       "builtIn": false,
       "authenticationExecutions": [
         { "authenticator": "conditional-user-configured", "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false, "autheticatorFlow": false },
-        { "authenticator": "deny-access-authenticator", "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false, "autheticatorFlow": false },
-        { "authenticator": "webauthn-authenticator-passwordless", "requirement": "REQUIRED", "priority": 30, "userSetupAllowed": false, "autheticatorFlow": false }
+        { "authenticator": "deny-access-authenticator", "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false, "autheticatorFlow": false },
+        { "authenticator": "webauthn-authenticator-passwordless", "requirement": "ALTERNATIVE", "priority": 30, "userSetupAllowed": false, "autheticatorFlow": false }
       ]
     },
     {

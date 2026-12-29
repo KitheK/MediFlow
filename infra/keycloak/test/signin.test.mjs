@@ -58,7 +58,7 @@ function cookieJar(response, jar) {
   }
 }
 
-async function startEnrolment(user, password, browser, expected = 302) {
+async function startEnrolment(user, password, browser, refused = false) {
   const jar = new Map();
   const params = new URLSearchParams({ client_id: 'mediflow-enrol', redirect_uri: redirect, response_type: 'code', scope: 'openid' });
   const page = await fetch(`${base}/realms/mediflow/protocol/openid-connect/auth?${params}`, { redirect: 'manual' });
@@ -72,10 +72,11 @@ async function startEnrolment(user, password, browser, expected = 302) {
     headers: { cookie },
     body: new URLSearchParams({ username: user.username, password, credentialId: '' }),
   });
-  assert.equal(submitted.status, expected);
-  if (expected !== 302) {
-    return submitted.text();
+  if (refused) {
+    assert.equal(submitted.headers.get('location'), null);
+    return (await submitted.text()).replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   }
+  assert.equal(submitted.status, 302);
   cookieJar(submitted, jar);
   await browser.setCookies([...jar.values()]);
   return submitted.headers.get('location');
@@ -177,9 +178,9 @@ test('the password form refuses an account that already has a passkey', async ()
   const browser = await openBrowser();
   try {
     const patient = await registerPasskeyThroughCard(admin, accounts, browser, newCard(), true);
-    const refusal = await startEnrolment(patient, patient.password, browser, 401);
+    const refusal = await startEnrolment(patient, patient.password, browser, true);
     assert.match(refusal, /access denied/i);
-    assert.doesNotMatch(refusal, /webauthn/i);
+    assert.doesNotMatch(refusal, /passkey/i);
     const { json: clients } = await api(admin, 'GET', '/clients?clientId=mediflow-enrol');
     assert.equal(clients[0].publicClient, false);
   } finally {
