@@ -7,9 +7,9 @@ import './frame.css';
 
 const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-function MenuLink({ item, pathname }: { item: MenuItem; pathname: string }) {
+function MenuLink({ item, pathname, onPick }: { item: MenuItem; pathname: string; onPick: () => void }) {
   return (
-    <Link to={item.href} className="mf-link" aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}>
+    <Link to={item.href} className="mf-link" onClick={onPick} aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}>
       <Icon name={item.icon} />
       {item.name}
     </Link>
@@ -54,7 +54,7 @@ export function StaffFrame({ children }: { children: ReactNode }) {
             <ul>
               {group.items.map((item) => (
                 <li key={item.href}>
-                  <MenuLink item={item} pathname={pathname} />
+                  <MenuLink item={item} pathname={pathname} onPick={() => setOpen(false)} />
                 </li>
               ))}
             </ul>

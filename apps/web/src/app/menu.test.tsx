@@ -95,3 +95,12 @@ test('signing out is a button in the menu', async () => {
   expect(within(menu).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   expect(within(menu).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/staff/settings');
 });
+
+test('choosing the page already open closes the phone menu', async () => {
+  const menu = await openAs('nurse', '/staff/dashboard');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  await userEvent.click(within(menu).getByRole('link', { name: 'Dashboard' }));
+
+  expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+});

@@ -2,8 +2,8 @@
 
 ## What it does
 
-Hospital staff sign in and work with patients, beds, staff, equipment and reports in a browser. What someone
-sees depends on their role.
+Hospital staff sign in in a browser and see a menu of the pages their role can open. Every page is a placeholder
+for now, so staff can find their way around but no records are shown yet.
 
 | Page | Shows | Who can open it |
 | --- | --- | --- |
@@ -23,8 +23,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   just seen it on their own screen. Keycloak returns to `/auth/callback` and the person lands on the page they first
   asked for. The token is kept in the page's memory only and never in browser storage, so a reload signs in again,
   which Keycloak makes quick. When the token expires, the app signs the person out and clears the data it had loaded.
-  Keycloak isn't set up in this repository yet, so signing in works only where it is, and the old pages can't load
-  their data until the server accepts its tokens.
+  Keycloak isn't set up in this repository yet, so signing in works only where it is.
 - **Roles:** the app asks the server who is signed in. A patient who opens a staff address is sent to their own home
   page, and staff who open a patient address are sent to the dashboard. The app only hides what a role can't open.
   The server checks every request itself.
@@ -70,7 +69,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
 | --- | --- |
 | [apps/web/src/app](../../apps/web/src/app/) | Routes, the sign-in state and the role rules |
 | [apps/web/src/staff](../../apps/web/src/staff/), [apps/web/src/patient](../../apps/web/src/patient/) | One folder for each new page. All are placeholders |
-| [apps/web/src/old](../../apps/web/src/old/) | Today's pages and styles. They go away as the new pages arrive |
+| [apps/web/src/old](../../apps/web/src/old/) | The old pages and styles. Staff no longer reach them, and they stay unused until E8-19 removes them |
 | [packages](../../packages/) | The shared packages |
 | [packages/ui/src/forms](../../packages/ui/src/forms/) | The button, fields and choices |
 | [packages/ui/src/overlays](../../packages/ui/src/overlays/) | Pop-up windows and messages |

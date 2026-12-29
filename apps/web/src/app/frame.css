@@ -55,7 +55,12 @@
   text-decoration: none;
 }
 
-.mf-link[aria-current='page'] {
+.mf-link:hover {
+  color: var(--color-ink-900);
+}
+
+.mf-link[aria-current='page'],
+.mf-link[aria-current='page']:hover {
   background: var(--color-teal-50);
   color: var(--color-teal-700);
   font-weight: 700;
