@@ -130,12 +130,13 @@ FHIR:
   their own. Managers can't, because they are kept away from patient records. An entry names the fields that were touched, never what they held
 - the worker can ask for a check that no old entry was changed or removed
 - the worker delivers each event through `POST /internal/events`
-- reports hold counts and rates only. `/reports/dashboard` and `/reports/departments` are open to doctors, managers,
-  analysts, viewers and admins, and each figure says when it was worked out, because it may be up to 30 seconds old
+- reports hold counts and rates only. `/reports/dashboard` and `/reports/departments` are open to nurses, doctors, managers,
+  analysts, viewers and admins. A caller with a hospital reads only their own (naming another answers 403), and an
+  admin may name any. Each dashboard figure says when it was worked out, because it may be up to 30 seconds old. Rates run from 0 to 1
 - patient matching: `/matches` lists records that may belong to one person. A proposal holds two patient IDs and a
   score, never a name. A doctor or admin decides with `POST /matches/{match_id}/decision`: `join`, `reject`, or `undo`
   for a join that was wrong. An outdated `version` answers 409 `outdated_version`, and a decision that doesn't fit the
-  status answers 409 `step_refused`. Nothing is joined without a person
+  status answers 409 `step_refused`. An unsure match is never joined without a person
 - FHIR: `/fhir/Patient/{patient_id}` reads one patient as a FHIR R4 resource, for nurses, doctors and admins. It carries
   only the ID, the version time, whether the patient is active and the gender so far. FHIR's own `versionId` is left out,
   because the check requires every field ending in `Id` to be a UUID and FHIR writes it as a number

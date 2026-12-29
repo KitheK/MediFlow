@@ -182,9 +182,12 @@ paths:
     get:
       operationId: get_dashboard_report
       summary: Read the hospital figures for the dashboard
-      description: Counts and rates only. The figures are at most 30 seconds old and say when they were worked out.
+      description: >-
+        Counts and rates only. The figures are at most 30 seconds old and say when they were worked out.
+        A caller with a hospital may read only their own: leaving `hospital_id` out means that hospital, and naming
+        another answers 403. An admin may name any hospital. Rates run from 0 to 1.
       x-callers:
-        roles: [doctor, manager, analyst, viewer, admin]
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
       parameters:
         - name: hospital_id
           in: query
@@ -217,8 +220,11 @@ paths:
     get:
       operationId: list_department_reports
       summary: List the figures of each department
+      description: >-
+        A caller with a hospital may read only their own: leaving `hospital_id` out means that hospital, and naming
+        another answers 403. An admin may name any hospital.
       x-callers:
-        roles: [doctor, manager, analyst, viewer, admin]
+        roles: [nurse, doctor, manager, analyst, viewer, admin]
       parameters:
         - name: hospital_id
           in: query
@@ -488,6 +494,7 @@ components:
           maximum: 1
     FhirPatient:
       type: object
+      additionalProperties: false
       required: [resourceType, id, meta, active]
       properties:
         resourceType:
@@ -497,6 +504,7 @@ components:
           $ref: ../common.yaml#/components/schemas/Id
         meta:
           type: object
+          additionalProperties: false
           required: [lastUpdated]
           properties:
             lastUpdated:
