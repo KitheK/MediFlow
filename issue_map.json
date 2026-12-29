@@ -2488,8 +2488,8 @@
         "Only managers and admins see the add and edit buttons"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-beds"

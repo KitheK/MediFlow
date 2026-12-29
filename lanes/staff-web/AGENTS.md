@@ -102,3 +102,11 @@ The shared look, every staff page, and the web app that runs today.
 - The old pages showed satisfaction, profit margin, costs and outcome rates. The contract has none of them, so they are gone until a contract adds them. Analytics therefore has no cost section and no role check for finances.
 - The Waiting list box on the dashboard is a placeholder until the waiting list exists (E5-4).
 - The page's files share `dashboard/Report.tsx` (loading, failed and retry) and `TrendChart`. `useLoad` takes a string key, not a dependency list, so the lint rule can check it.
+
+## Beds and equipment page
+
+- `staff/beds` reads every page of departments, beds and equipment through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. The bed counts are worked out from the loaded beds, the same list Admissions uses, so the two pages can't disagree.
+- `canEditBeds` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- A bed can only be switched between free and maintenance, because the contract says an admission alone fills a bed and a discharge alone frees it. A taken bed shows no button. Beds have no delete.
+- Equipment can be added, and its status and department changed, sending the loaded `version`, so a 409 shows the server's message and reloads. Equipment has no delete either, so "retired" is the way to take it out of use.
+- The old Resources page and the Beds and Equipment menu entries are one page here, with two sections, because the contract has no separate bed or equipment pages.
