@@ -28,6 +28,7 @@ flowchart LR
 | [The Python server](python-server.md) | Records, roles, sign-in, beds and stays in today's system |
 | [The Rust base](rust-base.md) | The services and modules of the new system |
 | [Service images](images.md) | The six container images and what the test checks in them |
+| [Sign-in with Keycloak](sign-in.md) | How staff and patients sign in with a passkey, and how an account gets its first one |
 | [Contracts](contracts.md) | How screens and servers agree on what they send each other |
 | [Safety documents](safety.md) | What could harm a patient, what stops it, what is kept and what to do when something fails |
 | [How a change reaches main](delivery.md) | Building, testing, reviewing and merging |
