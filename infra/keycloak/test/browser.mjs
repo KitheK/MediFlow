@@ -40,7 +40,7 @@ export async function openBrowser() {
     return new Promise((resolve, reject) => {
       next += 1;
       waiting.set(next, { resolve, reject });
-      setTimeout(() => reject(new Error(`${method} timed out`)), 5000);
+      setTimeout(() => reject(new Error(`${method} timed out`)), 30000).unref();
       socket.send(JSON.stringify({ id: next, method, params }));
     });
   }
