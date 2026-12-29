@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Heading } from 'ui/data';
 import { Button, TextField } from 'ui/forms';
 import { CameraScanner } from './CameraScanner';
@@ -16,6 +16,7 @@ export default function ScanPage() {
   const [camera, setCamera] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
 
   const reset = useCallback(() => {
     setStep({ name: 'ready' });
@@ -24,7 +25,8 @@ export default function ScanPage() {
   }, []);
 
   const submit = useCallback(async (value: string) => {
-    if (!value.trim()) return;
+    if (!value.trim() || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -34,9 +36,21 @@ export default function ScanPage() {
     } catch {
       setError('This could not be opened.');
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }, []);
+
+  const onCameraCode = useCallback((value: string) => void submit(value), [submit]);
+
+  const expiresAt = step.name === 'confirm' ? step.scan.expires_at : '';
+  useEffect(() => {
+    if (!expiresAt) return;
+    const wait = new Date(expiresAt).getTime() - Date.now();
+    if (Number.isNaN(wait)) return;
+    const timer = setTimeout(reset, Math.max(wait, 0));
+    return () => clearTimeout(timer);
+  }, [expiresAt, reset]);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -51,6 +65,7 @@ export default function ScanPage() {
       setStep({ name: 'view', scan });
     } catch {
       setError('This could not be opened.');
+      setCode('');
       setStep({ name: 'ready' });
     } finally {
       setBusy(false);
@@ -96,7 +111,7 @@ export default function ScanPage() {
         <Button type="submit" variant="primary" disabled={busy}>Check the code</Button>
       </form>
       <Button onClick={() => setCamera((on) => !on)}>{camera ? 'Stop the camera' : 'Use the camera'}</Button>
-      {camera && <CameraScanner onCode={(value) => void submit(value)} />}
+      {camera && <CameraScanner onCode={onCameraCode} />}
       {error && <p role="alert">{error}</p>}
     </section>
   );

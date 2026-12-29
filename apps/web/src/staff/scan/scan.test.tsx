@@ -13,7 +13,7 @@ const scan = {
   appointment_id: '019b5a00-0000-7000-8000-000000000501',
   display_name: 'Amara Example',
   date_of_birth: '1990-04-12',
-  expires_at: '2026-12-26T09:02:00Z',
+  expires_at: new Date(Date.now() + 2 * 60 * 1000).toISOString(),
 };
 const grant = {
   permission_id: '019b5a00-0000-7000-8000-000000000801',
@@ -92,5 +92,35 @@ describe('scan page', () => {
     });
     expect(screen.queryByText('Allergies')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Care Pass code')).toBeInTheDocument();
+  });
+
+  it('says the sections are not filled in', async () => {
+    const user = userEvent.setup();
+    render(<ScanPage />);
+    await scanTheCode(user);
+    await user.click(screen.getByRole('button', { name: 'Yes, this is the patient' }));
+    expect(await screen.findByText(/not filled in yet/)).toBeInTheDocument();
+  });
+
+  it('closes the confirm step when the scan expires', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<ScanPage />);
+    await scanTheCode(user);
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 1000 + 1000);
+    });
+    expect(screen.queryByText('Amara Example')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Care Pass code')).toHaveValue('');
+  });
+
+  it('clears the used code when confirming fails', async () => {
+    const user = userEvent.setup();
+    render(<ScanPage />);
+    await scanTheCode(user);
+    post.mockRejectedValueOnce(new Error('403'));
+    await user.click(screen.getByRole('button', { name: 'Yes, this is the patient' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This could not be opened.');
+    expect(screen.getByLabelText('Care Pass code')).toHaveValue('');
   });
 });

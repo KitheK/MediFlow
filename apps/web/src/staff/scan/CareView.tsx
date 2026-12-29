@@ -13,6 +13,7 @@ export function CareView({ name, onClose }: { name: string; onClose: () => void 
     <section aria-labelledby="care-view-title" className="card">
       <Heading level={2} id="care-view-title">Care view for {name}</Heading>
       <p>This view closes by itself after {VIEW_MINUTES} minutes.</p>
+      <p>These sections are not filled in yet. An empty list does not mean nothing is recorded.</p>
       <Heading level={3}>Shown</Heading>
       <ul aria-label="Sections shown">
         {shownSections.map((section) => (
