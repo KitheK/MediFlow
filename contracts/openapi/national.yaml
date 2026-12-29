@@ -178,8 +178,334 @@ paths:
           $ref: ../common.yaml#/components/responses/NotAllowed
         '422':
           $ref: ../common.yaml#/components/responses/Invalid
+  /reports/dashboard:
+    get:
+      operationId: get_dashboard_report
+      summary: Read the hospital figures for the dashboard
+      description: Counts and rates only. The figures are at most 30 seconds old and say when they were worked out.
+      x-callers:
+        roles: [doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardReport'
+              examples:
+                figures:
+                  value:
+                    worked_out_at: '2026-12-28T08:00:00Z'
+                    total_patients: 1200
+                    admitted_patients: 84
+                    occupancy_rate: 0.82
+                    average_length_of_stay_days: 4.5
+                    readmission_rate: 0.07
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /reports/departments:
+    get:
+      operationId: list_department_reports
+      summary: List the figures of each department
+      x-callers:
+        roles: [doctor, manager, analyst, viewer, admin]
+      parameters:
+        - name: hospital_id
+          in: query
+          required: false
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of department figures
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DepartmentReport'
+              examples:
+                figures:
+                  value:
+                    items:
+                      - department_id: 019b5a00-0000-7000-8000-000000000601
+                        worked_out_at: '2026-12-28T08:00:00Z'
+                        occupancy_rate: 0.9
+                        average_length_of_stay_days: 3.2
+                        readmission_rate: 0.05
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+  /matches:
+    get:
+      operationId: list_match_proposals
+      summary: List records that may belong to the same person
+      description: A proposal holds record IDs and a score, never a name. Staff open each record to compare them.
+      x-callers:
+        roles: [doctor, admin]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MatchStatus'
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of proposals, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/MatchProposal'
+              examples:
+                proposals:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000701
+                        version: 1
+                        status: proposed
+                        first_patient_id: 019b5a00-0000-7000-8000-000000000101
+                        second_patient_id: 019b5a00-0000-7000-8000-000000000102
+                        score: 0.87
+                        decided_by: null
+                        decided_at: null
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+  /matches/{match_id}/decision:
+    post:
+      operationId: decide_match
+      summary: Join two records, refuse the match, or undo a join
+      description: >-
+        An unsure match is never joined without a person deciding. `join` and `reject` need a proposed match, and
+        `undo` needs a joined one.
+      x-callers:
+        roles: [doctor, admin]
+      parameters:
+        - name: match_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              additionalProperties: false
+              properties:
+                decision:
+                  type: string
+                  enum: [join, reject, undo]
+                version:
+                  $ref: ../common.yaml#/components/schemas/Version
+      responses:
+        '200':
+          description: The proposal after the decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchProposal'
+              examples:
+                joined:
+                  value:
+                    id: 019b5a00-0000-7000-8000-000000000701
+                    version: 2
+                    status: joined
+                    first_patient_id: 019b5a00-0000-7000-8000-000000000101
+                    second_patient_id: 019b5a00-0000-7000-8000-000000000102
+                    score: 0.87
+                    decided_by: 019b5a00-0000-7000-8000-000000000201
+                    decided_at: '2026-12-28T09:00:00Z'
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
+        '409':
+          description: Somebody decided first, or the decision doesn't fit the status
+          content:
+            application/json:
+              schema:
+                $ref: ../common.yaml#/components/schemas/Error
+              examples:
+                outdated:
+                  value:
+                    code: outdated_version
+                    message: The match changed. Open it again.
+                refused:
+                  value:
+                    code: step_refused
+                    message: That decision does not fit this match.
+        '422':
+          $ref: ../common.yaml#/components/responses/Invalid
+  /fhir/Patient/{patient_id}:
+    get:
+      operationId: read_fhir_patient
+      summary: Read one patient as a FHIR R4 resource
+      description: Read-only. Only the patient's own record can be opened, and each read is recorded in the history.
+      x-callers:
+        roles: [nurse, doctor, admin]
+      parameters:
+        - name: patient_id
+          in: path
+          required: true
+          schema:
+            $ref: ../common.yaml#/components/schemas/Id
+      responses:
+        '200':
+          description: A FHIR Patient
+          content:
+            application/fhir+json:
+              schema:
+                $ref: '#/components/schemas/FhirPatient'
+              examples:
+                patient:
+                  value:
+                    resourceType: Patient
+                    id: 019b5a00-0000-7000-8000-000000000101
+                    meta:
+                      lastUpdated: '2026-12-27T09:30:00Z'
+                    active: true
+                    gender: female
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
+        '404':
+          $ref: ../common.yaml#/components/responses/NotFound
 components:
   schemas:
+    MatchStatus:
+      type: string
+      enum: [proposed, joined, rejected, undone]
+    MatchProposal:
+      type: object
+      required: [id, version, status, first_patient_id, second_patient_id, score, decided_by, decided_at]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        version:
+          $ref: ../common.yaml#/components/schemas/Version
+        status:
+          $ref: '#/components/schemas/MatchStatus'
+        first_patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        second_patient_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        decided_by:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Id
+            - type: 'null'
+        decided_at:
+          oneOf:
+            - $ref: ../common.yaml#/components/schemas/Time
+            - type: 'null'
+    DashboardReport:
+      type: object
+      required: [worked_out_at, total_patients, admitted_patients, occupancy_rate, average_length_of_stay_days, readmission_rate]
+      additionalProperties: false
+      properties:
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        total_patients:
+          type: integer
+          minimum: 0
+        admitted_patients:
+          type: integer
+          minimum: 0
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        average_length_of_stay_days:
+          type: number
+          minimum: 0
+        readmission_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+    DepartmentReport:
+      type: object
+      required: [department_id, worked_out_at, occupancy_rate, average_length_of_stay_days, readmission_rate]
+      additionalProperties: false
+      properties:
+        department_id:
+          $ref: ../common.yaml#/components/schemas/Id
+        worked_out_at:
+          $ref: ../common.yaml#/components/schemas/Time
+        occupancy_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+        average_length_of_stay_days:
+          type: number
+          minimum: 0
+        readmission_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+    FhirPatient:
+      type: object
+      required: [resourceType, id, meta, active]
+      properties:
+        resourceType:
+          type: string
+          const: Patient
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        meta:
+          type: object
+          required: [lastUpdated]
+          properties:
+            lastUpdated:
+              $ref: ../common.yaml#/components/schemas/Time
+        active:
+          type: boolean
+        gender:
+          type: string
+          enum: [male, female, other, unknown]
     Region:
       type: string
       enum: [north, south]
