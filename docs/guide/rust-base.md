@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but they do nothing useful yet.** Every address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers 401 to anyone not signed in and 403 to everyone else until the access rules are connected. Every other address except `/health/live` answers "not built" or "not found".
 
 ## How it works
 
@@ -44,9 +44,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. All of them are empty so
-far. Their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, answers 404, "not found".
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` is built. The others are empty so
+far: their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
+every event. Any other address in `core`, except `/health/live` and the history of a record, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -65,8 +65,18 @@ every event. Any other address in `core`, except `/health/live`, answers 404, "n
 | `reports` | Reports, kept away from the live tables | E7-6 |
 | `exchange` | Sharing records with other systems in the FHIR format | E7-7 |
 
-Every change must be written to the history in the same transaction. Until `audit` is built, writing to the history
-fails, so no module can save a change without it.
+Every change must be written to the history in the same transaction, and so must every view of a record. `audit`
+keeps that history in its own table. A module calls `audit::record` inside the transaction that makes the change, so
+if the entry cannot be saved the change is not saved either. An entry names who did it, their role, what they did
+(viewed, created, changed, archived or refused), which part and record, and the names of the fields touched. It never
+holds the values, and a field name or reason that contains `password`, `passcode`, `secret`, `token` or `code` is refused.
+In a typed reason, any word that mixes letters and digits, or has six or more digits, is saved as `[removed]`. An emergency reason
+is never refused, so it can't hold up care: if it mentions a password, passcode, secret or token, the whole text is saved as
+`[removed]`. A password made only of letters, with nothing to say it is one, can't be recognised.
+The database refuses to update, delete or truncate an entry. `GET /history/records/{record_id}` lists the newest entries for one
+record to nurses, doctors and admins, one page at a time, after `access::allow` has agreed (it refuses everyone until the access rules are built), and opening that list is itself recorded. Anyone else is
+refused, and so is anyone who is not signed in or has no hospital. Staff see only what their own hospital's staff did. If
+another hospital's staff opened the record, for example with a Care Pass, that isn't in the list yet.
 
 **Who is asking** is either a person, called an `Actor`, or another service. `access` finds out once for each
 request, and code that needs to know simply asks for one. If there is none, the answer is 401, "not signed in".
@@ -156,9 +166,9 @@ curl -i http://localhost:8080/nowhere
 
 ## Not built yet
 
-- What the modules do. The issue that builds each one is in the table above.
+- What the modules do, except `audit`. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `worker` (E7-3), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
-- Sign-in and the rules for who may do what (E2-2, E2-3).
+- Using sign-in. The Keycloak settings exist (E2-2) but no service uses them yet. The rules for who may do what are E2-3.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.

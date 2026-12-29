@@ -61,3 +61,52 @@ The shared look, every staff page, and the web app that runs today.
 - `api-client/scripts/generate.mjs` writes `src/generated` from `contracts/openapi`: one types file for each contract, a merged `paths` type and the JSON examples that `fakeHandlers` serves. The folder is ignored by git. `test` and `typecheck` generate first, so they work before any install runs `prepare`.
 - `fakeHandlers` answers each operation with its first example whose status is 2xx. A test that needs an error example builds its own handler.
 - The tests compile two small files in `src/fixtures`, one that uses a field the contract has and one that uses a missing field, and expect the second to fail. They have their own tsconfigs, because the package's one leaves them out so that `typecheck` stays clean.
+
+## Scan page
+
+- `staff/scan` calls `POST /scans` and `POST /scans/{scan_id}/confirm` through `createApiClient`, as Admissions does, never with `/api` paths. A confirm result counts only while its scan is still the current one, so a cancel or expiry during confirm can't open the view. Cancel is disabled while a confirm is sent, and the camera stops after its first decode. A hand scanner types the code and presses Enter, so one text field serves both. The camera is optional and reads frames with `qr/decode.js`.
+- Until the name and date of birth are confirmed, the page shows nothing else. A refusal of any kind shows one message, as the contract does.
+- The view closes 15 minutes after the confirmation on this computer's clock, not from `expires_at`, so a wrong clock can't keep it open longer.
+- The care view has no contract yet (E6-6). The page lists the sections that always show (allergies, medicines, safety notes) and the ones that don't, and loads no record data.
+- `app/pages.tsx` opens the page with `canOpenPatients` (nurses, doctors, admins). The contract lets only nurses and doctors scan, so the server refuses an admin.
+
+## Admissions page
+
+- The page takes its hospital from `hospital_id` in `/session` and says so when there is none. It calls the contract through `createApiClient`, with the token added in a request middleware, because the old axios instance has no typed calls.
+- Only beds with status `available` are options, so a taken bed can't be chosen. The server still refuses a bed taken a moment earlier with 409, and the page shows its message and loads the beds again.
+- Discharging always goes through `ConfirmDialog`, which names the bed and the length of stay in whole days, counted from `admitted_at`. The reason is chosen on the page before it, because the dialog holds only text.
+- There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
+
+- **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.
+
+## Sign-in card page
+
+- The page is opened as `/staff/invite?patient=<id>`, because the card is made for one patient. Without that it says so.
+- The code lives only in the screen's state. Closing the card clears it, and nothing is written to storage, the address or a log, so it cannot be reopened. Making a new card cancels the old one on the server.
+- The QR code carries `<origin>/patient/join#<code>`. The code is after the `#` so the browser never sends it to a server. `qr` draws it as one SVG path with its own quiet border, so a printed card scans on white paper.
+- Printing uses the browser's print dialog (`window.print`).
+
+## Staff and departments page
+
+- `staff/people` reads every page of departments and staff through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. It uses the list without salaries, because nothing on the page shows pay.
+- `canEditPeople` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
+- The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
+- The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
+
+## Dashboard and analytics pages
+
+- Both read `/reports/dashboard`, `/reports/trends` and `/reports/departments` through `createApiClient`. Leaving `hospital_id` out means the caller's own hospital, so the pages pass the one from `/session` only when there is one, and an admin without a hospital still gets the server's default. Department names come from the hospital's department list, and a missing name shows "Unnamed department".
+- Rates run from 0 to 1 and are shown as percentages with at most one decimal (`percent`), so a figure is never rounded away from what the server sent.
+- A chart is hidden from screen readers and always has the same numbers in a `DataTable` beside it. Lines differ by dash and marker shape, and bars carry their value as text, so colour is never the only difference. The charts use one teal because of that.
+- The old pages showed satisfaction, profit margin, costs and outcome rates. The contract has none of them, so they are gone until a contract adds them. Analytics therefore has no cost section and no role check for finances.
+- The Waiting list box on the dashboard is a placeholder until the waiting list exists (E5-4).
+- The page's files share `dashboard/Report.tsx` (loading, failed and retry) and `TrendChart`. `useLoad` takes a string key, not a dependency list, so the lint rule can check it.
+
+## Beds and equipment page
+
+- `staff/beds` reads every page of departments, beds and equipment through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. The bed counts are worked out from the loaded beds, the same list Admissions uses, so the two pages can't disagree.
+- `canEditBeds` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- A bed can only be switched between free and maintenance, because the contract says an admission alone fills a bed and a discharge alone frees it. A taken bed shows no button. Beds have no delete.
+- Equipment can be added, and its status and department changed, sending the loaded `version`, so a 409 shows the server's message and reloads. Equipment has no delete either, so "retired" is the way to take it out of use.
+- The old Resources page and the Beds and Equipment menu entries are one page here, with two sections, because the contract has no separate bed or equipment pages.

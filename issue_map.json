@@ -918,8 +918,8 @@
         "A working test shows a checked card letting a new patient create a passkey, with no password or email"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "infra-keycloak"
@@ -1442,8 +1442,8 @@
         "An appointment can be marked arrived, and carries a line on how to prepare"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-visits"
@@ -1833,8 +1833,8 @@
         "docs/guide/contracts.md explains it for Kithe, who reads it after the merge"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "contract-national",
@@ -1870,8 +1870,8 @@
         "The recent changes to one record can be listed for staff"
       ],
       "replaces": 15,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #15.",
       "router": [
         "audit"
@@ -2379,8 +2379,8 @@
         "Both pages work at phone width"
       ],
       "replaces": 9,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #9.",
       "router": [
         "staff-dashboard",
@@ -2454,8 +2454,8 @@
         "Only managers and admins see the add and edit buttons"
       ],
       "replaces": 11,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #11.",
       "router": [
         "staff-people"
@@ -2488,8 +2488,8 @@
         "Only managers and admins see the add and edit buttons"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-beds"
@@ -2555,8 +2555,8 @@
         "Discharging asks first and shows the length of stay"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-admissions"
@@ -2656,8 +2656,8 @@
         "The view closes itself after 15 minutes"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-scan"
@@ -2690,8 +2690,8 @@
         "The printed QR code carries the code after the # in the address"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "staff-invite"
