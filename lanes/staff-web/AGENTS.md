@@ -78,3 +78,11 @@ The shared look, every staff page, and the web app that runs today.
 - There is no move step, because the contract has no way to change an open stay's bed. It needs a contract change first.
 
 - **Admissions reads every page:** beds, open stays and patient search follow `next` until it is null (`paging.ts`), because the contract's default page is 20 and a hidden bed or stay is unsafe. Each open stay's patient is loaded so the table and the discharge question name who is leaving. The reason for leaving resets to "Went home" after a discharge so one "Died" is never carried to the next.
+
+## Staff and departments page
+
+- `staff/people` reads every page of departments and staff through `createApiClient` (`allPages` from Admissions) and takes the hospital from `hospital_id` in `/session`. It uses the list without salaries, because nothing on the page shows pay.
+- `canEditPeople` (manager and admin) decides who sees the add and edit buttons, the same roles the contract allows. The server still refuses anyone else.
+- Departments can only be listed and added, because the contract has no change or delete for them. A staff member is never deleted, only marked as not working. Editing sends the loaded `version`, so a 409 shows the server's message and reloads.
+- The job filter works in the browser on the loaded list, so doctors and every other job use one rule.
+- The sample Doctors page is no longer routed. Its files in `src/old` go in E8-19, because this issue may not touch them.
