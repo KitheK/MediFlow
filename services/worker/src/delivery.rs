@@ -21,11 +21,11 @@ impl National {
         })
     }
 
-    async fn send(&self, event: &Event) -> anyhow::Result<()> {
+    async fn send(&self, region: &str, event: &Event) -> anyhow::Result<()> {
         self.client
             .post(&self.url)
             .header("x-service-name", "worker")
-            .json(event)
+            .json(&Envelope { region, event })
             .send()
             .await
             .context("the national service did not answer")?
@@ -33,6 +33,13 @@ impl National {
             .context("the national service refused the event")?;
         Ok(())
     }
+}
+
+#[derive(serde::Serialize)]
+struct Envelope<'a> {
+    region: &'a str,
+    #[serde(flatten)]
+    event: &'a Event,
 }
 
 struct Waiting {
@@ -167,7 +174,7 @@ async fn hand_over(
             app,
             &waiting.event,
             "national",
-            national.send(&waiting.event),
+            national.send(app.region, &waiting.event),
         )
         .await?;
     }

@@ -144,6 +144,25 @@ async fn the_national_service_gets_each_event_once_through_its_internal_address(
     }
     worker::pump(&app, &[], Some(&national), 10).await.unwrap();
 
+    let bodies: Vec<serde_json::Value> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .map(|request| request.body_json().unwrap())
+        .collect();
+    for body in &bodies {
+        let mut keys: Vec<&str> = body
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort();
+        assert_eq!(keys, ["at", "data", "id", "kind", "region", "subject"]);
+        assert_eq!(body["region"], "north");
+    }
+
     let received: Vec<Event> = server
         .received_requests()
         .await
@@ -178,4 +197,26 @@ async fn a_refusal_from_the_national_service_is_retried_without_repeating_module
     assert_eq!(seen("first", &[id]), [id]);
     assert_eq!(seen("second", &[id]), [id]);
     assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_event_that_commits_late_is_not_skipped(db: PgPool) {
+    let app = setup(db).await;
+    let mut early = platform::testing::event();
+    early.kind = "plain".into();
+    let early_id = early.id;
+    let mut open = app.db.begin().await.unwrap();
+    platform::publish(&mut open, early).await.unwrap();
+    let later = publish(&app, "plain").await;
+
+    assert_eq!(worker::pump(&app, &[FIRST], None, 10).await.unwrap(), 0);
+    assert!(seen("first", &[early_id, later]).is_empty());
+
+    open.commit().await.unwrap();
+    let mut total = 0;
+    while total < 2 {
+        total += worker::pump(&app, &[FIRST], None, 10).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(seen("first", &[early_id, later]), [early_id, later]);
 }

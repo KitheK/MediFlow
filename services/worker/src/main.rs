@@ -25,7 +25,11 @@ async fn main() -> anyhow::Result<()> {
         .filter(|url| !url.is_empty())
         .map(|url| National::new(&url))
         .transpose()?;
-    tokio::spawn(run(app, national));
+    if env::var("DELIVER_EVENTS").is_ok_and(|value| value == "1") {
+        tokio::spawn(run(app, national));
+    } else {
+        tracing::warn!("events are saved but not sent, DELIVER_EVENTS is not 1");
+    }
     let router = Router::new().fallback(StatusCode::NOT_IMPLEMENTED);
     platform::serve(settings.listen, router).await
 }
