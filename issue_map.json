@@ -3056,8 +3056,8 @@
         "The pass secret is stored as a key the page cannot read back, and signing out deletes it"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "patient-pass"
