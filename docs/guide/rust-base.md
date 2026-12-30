@@ -42,7 +42,7 @@ extra spaces, and tries the two names in both orders. The answer is `Match` (joi
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
 | `worker` | Sends each event to every module and the national service | Can do so in a loop, in order, but only when `DELIVER_EVENTS=1`. By default it starts, and warns that events are saved but not sent |
 | `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
-| `mpi` | Finds records of the same person across regions | Answers 501 to everything except `/health/live`, which answers 200 |
+| `mpi` | Finds records of the same person across regions | Takes in patient events from the `worker`, gives each person one national number and saves unsure matches as proposals (below). Everything else answers 501 |
 
 Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
 
@@ -209,13 +209,23 @@ curl -i http://localhost:8080/resources
 curl -i http://localhost:8080/nowhere
 ```
 
+## The national patient index
+
+`mpi` gives each person one national number across regions. It keeps only a patient's ID, region, name, birth date and
+address for matching, never anything medical.
+
+- **How a record arrives.** The `worker` sends each `patient.created` and `patient.changed` event to `POST /internal/events`, which only the `worker` may call. The event holds IDs only, so `mpi` asks the event's region for that patient's matching fields. The addresses of the regions are the setting `REGION_URLS`, such as `north=http://north:8080,south=http://south:8080`. A region it has no address for, or that does not answer, makes `mpi` answer 502, so the `worker` tries again. The same event twice changes nothing.
+- **Same person in two regions.** The new record is scored against records with the same birth year or the same family name. A `Match` with a record from a different region joins them under one number at once. Two records of one region are never joined by themselves, because that region already treats them as two people.
+- **Unsure goes to a person.** An `Unsure` score is saved as a proposal and joins nothing. A proposal holds two patient IDs and a score, never a name. Each proposal and join is written to the history. A person cannot decide on one yet.
+
 ## Not built yet
 
-- Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
+- The rest of `mpi` (E7-5): listing proposals, a person's decision to join or reject one, undoing a join, and the `match.*` events. Until then a proposal can only be seen in the database, and a wrong automatic join cannot be undone.
+- `mpi` asking a region with its own token: until services get tokens (E2-3) it sends only the header `x-service-name: mpi`, which a region that checks tokens will refuse. A pair is also compared only when the birth years are the same or the family names are exactly alike, so a record with a mistyped year and a mistyped family name is never proposed.
 - What the modules do, except `audit` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
-- What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
+- What the services do: `gateway` (E1-6) and `pass` (E6-3, E6-4, E6-7).
 - One command that starts the whole system (E1-4).
 - Services asking for their own token before they call each other. Reading such a token works.
 - Emergency access at another hospital is refused until its use can be saved in the patient's history.
