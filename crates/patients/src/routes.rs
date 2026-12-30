@@ -2,6 +2,7 @@ use access::{Actor, Denied};
 use audit::{Action, Entry};
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -88,14 +89,63 @@ fn entry<'a>(actor: &'a Actor, action: Action, id: Uuid, fields: &'a [&'static s
     }
 }
 
+const FIELDS: [&str; 11] = [
+    "first_name",
+    "last_name",
+    "birth_date",
+    "sex",
+    "phone",
+    "email",
+    "address",
+    "insurance_provider",
+    "insurance_number",
+    "medical_record_number",
+    "confirm_duplicate",
+];
+
+const REQUIRED: [&str; 4] = ["first_name", "last_name", "birth_date", "sex"];
+
+fn parse(body: &[u8]) -> Result<NewPatient, Refusal> {
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return Err(Refusal::Invalid(vec![]));
+    };
+    if let Ok(new) = serde_json::from_value(value.clone()) {
+        return Ok(new);
+    }
+    let Some(sent) = value.as_object() else {
+        return Err(Refusal::Invalid(vec![]));
+    };
+    let mut problems = Problems::new();
+    for field in REQUIRED {
+        if !sent.contains_key(field) {
+            problems.push((field, "required"));
+        }
+    }
+    for field in FIELDS {
+        let Some(given) = sent.get(field) else {
+            continue;
+        };
+        let mut probe = json!({
+            "first_name": "a", "last_name": "a", "birth_date": "2000-01-01", "sex": "unknown"
+        });
+        probe[field] = given.clone();
+        if serde_json::from_value::<NewPatient>(probe).is_err() {
+            problems.push((field, "invalid"));
+        }
+    }
+    Err(Refusal::Invalid(problems))
+}
+
 async fn register(
     State(app): State<App>,
     actor: Actor,
-    Json(mut new): Json<NewPatient>,
+    body: Bytes,
 ) -> Result<(StatusCode, Json<Patient>), Refusal> {
     access::allow(&actor, "register_patient", None)?;
+    let mut new = parse(&body)?;
     checked(new.check())?;
     let mut tx = app.db.begin().await?;
+    store::lock_name(&mut tx, &new).await?;
     if !new.confirm_duplicate && store::has_twin(&mut tx, &new).await? {
         return Err(Refusal::Conflict(
             "possible_duplicate",
@@ -117,9 +167,10 @@ async fn register(
 async fn open(
     State(app): State<App>,
     actor: Actor,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<Patient>, Refusal> {
     access::allow(&actor, "get_patient", None)?;
+    let id = id.parse::<Uuid>().map_err(|_| Refusal::NotFound)?;
     let mut tx = app.db.begin().await?;
     let patient = store::fetch(&mut tx, id).await?.ok_or(Refusal::NotFound)?;
     audit::record(&mut tx, entry(&actor, Action::Viewed, id, &[])).await?;

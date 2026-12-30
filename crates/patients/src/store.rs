@@ -5,6 +5,19 @@ use uuid::Uuid;
 
 use crate::model::{NewPatient, Patient};
 
+pub async fn lock_name(tx: &mut PgConnection, patient: &NewPatient) -> sqlx::Result<()> {
+    sqlx::query(
+        "select pg_advisory_xact_lock(hashtextextended(\
+         lower($1) || '|' || lower($2) || '|' || $3::text, 0))",
+    )
+    .bind(&patient.last_name)
+    .bind(&patient.first_name)
+    .bind(patient.birth_date)
+    .execute(tx)
+    .await
+    .map(|_| ())
+}
+
 pub async fn has_twin(tx: &mut PgConnection, patient: &NewPatient) -> sqlx::Result<bool> {
     sqlx::query_scalar(
         "select exists (select 1 from patients.patients where not archived and birth_date = $1 \

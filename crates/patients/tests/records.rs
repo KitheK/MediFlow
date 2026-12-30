@@ -114,7 +114,7 @@ async fn a_duplicate_name_and_birth_date_asks_for_confirmation(db: PgPool) {
 async fn opening_a_patient_is_recorded_and_an_unknown_one_is_404(db: PgPool) {
     migrated(&db).await;
     let patient = registered(&db).await;
-    call(
+    let (status, opened) = call(
         &db,
         Role::Doctor,
         Method::GET,
@@ -122,6 +122,8 @@ async fn opening_a_patient_is_recorded_and_an_unknown_one_is_404(db: PgPool) {
         json!(null),
     )
     .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(opened, patient);
     let viewed: i64 =
         sqlx::query_scalar("select count(*) from audit.entries where action = 'viewed'")
             .fetch_one(&db)
@@ -192,4 +194,49 @@ async fn a_medical_record_number_belongs_to_one_patient(db: PgPool) {
     let (status, error) = register(&db, first).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(error["fields"][0]["field"], "medical_record_number");
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_bad_type_is_refused_without_echoing_it(db: PgPool) {
+    migrated(&db).await;
+    let mut bad = amara();
+    bad["confirm_duplicate"] = json!("Amara");
+    bad["sex"] = json!("Amara");
+    let (status, error) = register(&db, bad).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(!error.to_string().contains("Amara\""));
+    let fields: Vec<_> = error["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["field"].as_str().unwrap())
+        .collect();
+    assert_eq!(fields, ["sex", "confirm_duplicate"]);
+    let (status, error) = register(&db, json!("Amara")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(!error.to_string().contains("Amara"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_name_in_the_address_is_not_echoed(db: PgPool) {
+    migrated(&db).await;
+    let (status, error) = call(
+        &db,
+        Role::Doctor,
+        Method::GET,
+        "/patients/Amara%20Testwell",
+        json!(null),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(!error.to_string().contains("Amara"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn two_overlapping_registers_do_not_both_skip_the_question(db: PgPool) {
+    migrated(&db).await;
+    let (first, second) = tokio::join!(register(&db, amara()), register(&db, amara()));
+    let mut statuses = [first.0, second.0];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::CREATED, StatusCode::CONFLICT]);
 }
