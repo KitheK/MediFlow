@@ -1,13 +1,28 @@
 const SHELL = 'shell-v1';
 const WARM = ['/', '/manifest.json', '/logo192.png', '/logo512.png', '/favicon.ico'];
 
+const appFile = (address) => {
+  const url = new URL(address);
+  return url.origin === self.location.origin && !url.search && (WARM.includes(url.pathname) || url.pathname.startsWith('/assets/'));
+};
+
+async function warm() {
+  const cache = await caches.open(SHELL);
+  await cache.addAll(WARM);
+  const start = await (await cache.match('/')).text();
+  await cache.addAll([...start.matchAll(/"(\/assets\/[^"]+)"/g)].map((found) => found[1]));
+}
+
+async function forget() {
+  const names = await caches.keys();
+  await Promise.all(names.filter((name) => name !== SHELL).map((name) => caches.delete(name)));
+  const cache = await caches.open(SHELL);
+  const kept = await cache.keys();
+  await Promise.all(kept.filter((request) => !appFile(request.url)).map((request) => cache.delete(request)));
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(SHELL)
-      .then((cache) => cache.addAll(WARM))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(warm().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -15,13 +30,8 @@ self.addEventListener('activate', (event) => {
 });
 
 function keepable(request) {
-  if (request.method !== 'GET') return false;
-  if (request.headers.get('Authorization')) return false;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return false;
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/my/')) return false;
-  if (url.pathname.startsWith('/patient/') || url.pathname.startsWith('/staff/')) return request.mode === 'navigate';
-  return true;
+  if (request.method !== 'GET' || request.headers.get('Authorization')) return false;
+  return request.mode === 'navigate' || appFile(request.url);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -43,7 +53,5 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'forget') {
-    event.waitUntil(caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name)))));
-  }
+  if (event.data && event.data.type === 'forget') event.waitUntil(forget());
 });
