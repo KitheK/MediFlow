@@ -7,7 +7,7 @@ import { startInstallSupport } from './register';
 const root = resolve(__dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
-type Handler = (event: any) => void;
+type Handler = (event: Record<string, unknown>) => void;
 
 function loadWorker() {
   const handlers: Record<string, Handler> = {};
