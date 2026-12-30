@@ -70,8 +70,12 @@ fn base(patient: Uuid, kind: &str) -> String {
 }
 
 fn allergy(name: &str, code: &str) -> Value {
-    json!({"code": {"system": "mediflow-sample", "value": code}, "name": name,
-        "on_date": "2026-12-20", "source": {"type": "patient", "name": null}, "severity": "severe"})
+    let mut entry = json!({"code": {"system": "mediflow-sample", "value": code}, "name": name,
+        "on_date": "2026-12-20", "source": {"type": "patient", "name": null}});
+    if code != "NKA" {
+        entry["severity"] = json!("severe");
+    }
+    entry
 }
 
 fn medicine(name: &str) -> Value {
@@ -261,4 +265,35 @@ async fn a_refused_role_cannot_add(db: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_author_is_the_signed_in_person_and_cannot_be_sent(db: PgPool) {
+    let amara = patient(&db).await;
+    let url = base(amara, "medicine");
+    let (status, saved) = nurse(&db, Method::POST, &url, medicine("Example tablet")).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(saved["author_id"], json!(Uuid::from_u128(7)));
+    let mut forged = medicine("Other tablet");
+    forged["author_id"] = json!(Uuid::from_u128(9));
+    let (status, _) = nurse(&db, Method::POST, &url, forged).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = false)]
+async fn no_known_allergies_carries_no_severity(db: PgPool) {
+    let amara = patient(&db).await;
+    let mut entry = allergy("No known allergies", "NKA");
+    entry["severity"] = json!("severe");
+    let (status, _) = nurse(&db, Method::POST, &base(amara, "allergy"), entry).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_entry_cannot_be_added_as_entered_in_error(db: PgPool) {
+    let amara = patient(&db).await;
+    let mut entry = medicine("Example tablet");
+    entry["status"] = json!("entered_in_error");
+    let (status, _) = nurse(&db, Method::POST, &base(amara, "medicine"), entry).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }

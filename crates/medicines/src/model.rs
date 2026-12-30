@@ -111,6 +111,9 @@ impl NewEntry {
         {
             problems.push(("severity", "invalid"));
         }
+        if self.severity.is_some() && self.is_no_known_allergies(kind) {
+            problems.push(("severity", "invalid"));
+        }
         if self.dose.is_some() && kind != "medicine" {
             problems.push(("dose", "invalid"));
         }
