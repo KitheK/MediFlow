@@ -26,8 +26,8 @@ export const yourAnswer = (decision: Decision): string => {
 };
 
 export const doctorReply = (decision: Decision): string | null => {
-  const last = decision.answers.at(-1);
-  return last?.by === 'doctor' ? (last.note ?? '') : null;
+  const last = decision.answers.filter((answer) => answer.by === 'doctor').at(-1);
+  return last ? (last.note ?? '') : null;
 };
 
 export const needsAnswer = (decision: Decision) =>

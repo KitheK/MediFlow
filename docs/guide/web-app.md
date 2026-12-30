@@ -164,5 +164,5 @@ The page needs the signed-in account to be linked to a hospital, and only a nurs
 
 ## Not built yet
 
-- The Visits and Decisions patient pages, and the phone app.
+- The Visits patient page, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.

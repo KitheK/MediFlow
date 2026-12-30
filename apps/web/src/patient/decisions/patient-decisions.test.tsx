@@ -86,6 +86,8 @@ test('a started treatment can no longer be answered', async () => {
   show();
   expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Ask a question' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull();
 });
 
 test('a doctor reply is shown and a failed load is not an empty page', async () => {
@@ -96,6 +98,13 @@ test('a doctor reply is shown and a failed load is not an empty page', async () 
   server.use(http.get(`${base}/my/treatments`, () => HttpResponse.json({}, { status: 500 })));
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent("couldn't load");
+});
+
+test('a doctor reply stays visible after a later patient answer', async () => {
+  serve([make('1', 'accepted', 'Physiotherapy.', [entry('patient', 'question', 'Evenings?'), entry('doctor', null, 'Yes, evenings work.'), entry('patient', 'accepted')])]);
+  show();
+  expect(await screen.findByText('Your doctor replied: Yes, evenings work.')).toBeInTheDocument();
+  expect(screen.getByText('You accepted this.')).toBeInTheDocument();
 });
 
 test('waiting treatments come first', () => {
