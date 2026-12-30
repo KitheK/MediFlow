@@ -6,13 +6,22 @@ import subprocess
 import time
 
 from tools.check_commits import CO_AUTHOR
+from tools.issue_map import glob_to_regex
 from tools.review import STATUS
 from tools.sync_github import GitHub
 
 CREDIT = f"Co-authored-by: {CO_AUTHOR}"
 AFTER = re.compile(r"^After #(\d+)\b", re.M)
 CLOSES = re.compile(r"Closes #(\d+)\b")
+OF_ISSUE = re.compile(r"(?:Closes|Part of) #(\d+)\b")
 HELD = {"hold", "needs-you"}
+SHOW, SEEN = "design-review", "design-ok"
+TOKENS = "packages/tokens/src/tokens.css"
+LOOK = [glob_to_regex(pattern) for pattern in (
+    TOKENS, "packages/ui/src/**/*.css", "apps/web/tailwind.config.js", "apps/web/src/old/*.css",
+    "apps/web/src/app/*.css", "apps/web/src/app/StaffFrame.tsx",
+    "apps/web/src/patient/frame/*.css", "apps/web/src/patient/frame/PatientFrame.tsx")]
+MAJOR = 20
 NOT_A_RESULT = {"cancelled", "action_required"}
 LOOKS = 20
 
@@ -61,7 +70,40 @@ def ask_kithe(gh, number: int, what: str, error: object = "") -> None:
 
 def ours(gh, pull: dict) -> bool:
     return ((pull["head"]["repo"] or {}).get("full_name") == gh.repo
-            and not HELD & {label["name"] for label in pull["labels"]})
+            and not HELD & names(pull))
+
+
+def names(row: dict) -> set[str]:
+    return {label["name"] for label in row["labels"]}
+
+
+def reason_to_show(gh, pull: dict) -> str | None:
+    issue = OF_ISSUE.match(pull["body"] or "")
+    if issue and SHOW in names(gh.run("GET", f"issues/{issue[1]}")):
+        return "You asked to see this visual change."
+    look = [(paths, row["changes"]) for row in gh.list(f"pulls/{pull['number']}/files")
+            if (paths := [path for path in (row["filename"], row.get("previous_filename"))
+                          if path and any(p.fullmatch(path) for p in LOOK)])]
+    if sum(changes for _, changes in look) >= MAJOR or any(TOKENS in paths for paths, _ in look):
+        return "This changes the look that every page shares."
+    return None
+
+
+def waits_for_kithe(gh, pull: dict) -> bool:
+    if SEEN in names(pull):
+        return False
+    if SHOW in names(pull):
+        return True
+    reason = reason_to_show(gh, pull)
+    if not reason:
+        return False
+    number = pull["number"]
+    gh.run("POST", f"issues/{number}/labels", {"labels": [SHOW]})
+    gh.run("POST", f"issues/{number}/comments", {
+        "body": f"{reason} It passed its tests and its review, and it waits for Kithe. The pictures "
+                f"are in the comment \"What this looks like\". Add the label `{SEEN}` to let it "
+                "merge, or write here what should be different."})
+    return True
 
 
 def parts_before(gh, pull: dict) -> list[dict]:
@@ -145,6 +187,9 @@ def merge_one(gh, green: list[dict]) -> int | None:
         if verdict != "success" or not in_scope(gh, sha):
             print(f"#{number} waits: its review says {verdict}"
                   f"{'' if in_scope(gh, sha) else ', and its scope check has not passed'}")
+            continue
+        if waits_for_kithe(gh, pull):
+            print(f"#{number} waits: Kithe looks at its design first")
             continue
         fits = look(gh, number, "mergeable")
         if fits is False and pull["user"]["type"] != "Bot":
