@@ -92,7 +92,7 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 ## Not built yet
 
-- Pictures show a page as it first opens. They don't show what appears after a click, an error, or a long list, unless that
+- Pictures show the whole page, as it first opens. They don't show what appears after a click, an error, or a long list, unless that
   view has its own address. Except for a waiting design, a pull request merges whether or not you have looked at them.
 - The loop has been on since 28 December 2026 and starts issues by itself. The first pull request it built and repaired
   without a person was #164, a part of the patients contract. No new Rust code built this way has been merged yet.
