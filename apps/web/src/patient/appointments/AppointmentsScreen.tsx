@@ -200,9 +200,7 @@ export function AppointmentsScreen({ client }: { client: Client }) {
               <p>{kindAndPlace(visit)}</p>
               {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
               {visit.status === 'moved' && visit.proposed_starts_at && (
-                <p className="mf-visit-note">
-                  <Icon name="waiting" size={20} /> You asked to move this visit to {dayAndTime(visit.proposed_starts_at)}. Come at the time above unless the hospital confirms the new one.
-                </p>
+                <p className="mf-visit-note"><Icon name="waiting" size={20} /> You asked to move this visit to {dayAndTime(visit.proposed_starts_at)}. Come at the time above unless the hospital confirms the new one.</p>
               )}
               {moveForm(visit)}
               {actions(visit)}
