@@ -3,7 +3,7 @@ use platform::Event;
 use sqlx::{PgConnection, PgTransaction, QueryBuilder};
 use uuid::Uuid;
 
-use crate::model::{NewPatient, Patient, Search, Summary};
+use crate::model::{Matching, NewPatient, Patient, Search, Summary};
 
 pub async fn lock_name(tx: &mut PgConnection, patient: &NewPatient) -> sqlx::Result<()> {
     sqlx::query(
@@ -167,4 +167,14 @@ pub async fn find(
     }
     query.push(" order by id limit ").push_bind(limit);
     query.build_query_as().fetch_all(tx).await
+}
+
+pub async fn matching(tx: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<Matching>> {
+    sqlx::query_as(
+        "select id, version, first_name, last_name, birth_date, sex, address, phone, email \
+         from patients.patients where id = any($1) order by id",
+    )
+    .bind(ids)
+    .fetch_all(tx)
+    .await
 }

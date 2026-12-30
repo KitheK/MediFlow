@@ -63,7 +63,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
 | `audit` | The history of who saw and changed what | E7-2 |
-| `patients` | Patients and their own details. E3-3 parts 1 to 4 have registering, opening, search, change, archive, and contacts | E3-3, E3-6 |
+| `patients` | Patients and their own details. E3-3 parts 1 to 5 have registering, opening, search, change, archive, contacts, history and matching fields | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes | E3-4 |
@@ -211,7 +211,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6), its history address, the matching-fields call for `mpi` and the refusal to archive a patient in a bed (the rest of E3-3).
+- What the modules do, except `audit` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed (the rest of E3-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
@@ -235,6 +235,8 @@ curl -i http://localhost:8080/nowhere
 | `POST /patients/{patient_id}/contacts` | Adds a contact with a name and relationship, and optionally a phone, an email and `emergency`. An archived patient answers 409 `patient_archived` |
 | `PATCH /patients/{patient_id}/contacts/{contact_id}` | Changes only the fields sent, with the contact's `version`. An old one answers 409 `outdated_version`. A change that alters nothing saves nothing |
 | `DELETE /patients/{patient_id}/contacts/{contact_id}?version=` | Removes a contact. The `version` is required, so a stale screen can't remove a contact somebody just changed |
+| `GET /patients/{patient_id}/history` | Lists who registered, opened, changed or archived the patient and who changed contacts, newest first, in pages. Each entry names the fields that changed, never their values. It shows what the caller's own hospital did. Reading it is recorded. An unknown patient answers 404 |
+| `POST /internal/patients/matching-fields` | Only the `mpi` service may call it. Takes 1 to 100 patient ids and returns each existing patient's name, birth date, sex, address, phone and email, with no insurance or medical detail. Unknown ids are left out. Anything else answers 403 or 422 |
 
 Only nurses, doctors and admins may use them. Registering writes to the history in the same transaction and announces
 `patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving announce `patient.changed` and `patient.archived`.

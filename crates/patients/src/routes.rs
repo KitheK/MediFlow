@@ -1,4 +1,4 @@
-use access::{Actor, Denied};
+use access::{Actor, Denied, Service};
 use audit::{Action, Entry};
 use axum::{
     Json, Router,
@@ -13,7 +13,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::contacts;
-use crate::model::{Archive, Change, NewPatient, Patient, Problems, Search, Summary};
+use crate::model::{Archive, Change, Matching, NewPatient, Patient, Problems, Search, Summary};
 use crate::store;
 
 #[derive(Debug)]
@@ -70,6 +70,8 @@ pub fn router() -> Router<App> {
         .route("/patients/search", post(search))
         .route("/patients/{patient_id}", get(open).patch(change))
         .route("/patients/{patient_id}/archive", post(archive))
+        .route("/patients/{patient_id}/history", get(history))
+        .route("/internal/patients/matching-fields", post(matching_fields))
         .route(
             "/patients/{patient_id}/contacts",
             get(contacts::list).post(contacts::add),
@@ -336,4 +338,105 @@ async fn archive(
     store::announce(&mut tx, "patient.archived", &saved).await?;
     tx.commit().await?;
     Ok(Json(saved))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wanted {
+    patient_ids: Vec<Uuid>,
+}
+
+#[derive(serde::Serialize)]
+struct Matches {
+    patients: Vec<Matching>,
+}
+
+async fn matching_fields(
+    State(app): State<App>,
+    service: Service,
+    body: Bytes,
+) -> Result<Json<Matches>, Refusal> {
+    access::allow_service(&service, "get_patient_matching_fields")?;
+    let Ok(Wanted { mut patient_ids }) = serde_json::from_slice(&body) else {
+        return Err(Refusal::Invalid(vec![("patient_ids", "invalid")]));
+    };
+    patient_ids.sort();
+    patient_ids.dedup();
+    if patient_ids.is_empty() || patient_ids.len() > 100 {
+        return Err(Refusal::Invalid(vec![("patient_ids", "invalid")]));
+    }
+    let mut tx = app.db.begin().await?;
+    let patients = store::matching(&mut tx, &patient_ids).await?;
+    Ok(Json(Matches { patients }))
+}
+
+#[derive(serde::Serialize)]
+struct Moment {
+    id: Uuid,
+    action: &'static str,
+    fields: Vec<String>,
+    person_id: Uuid,
+    happened_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(serde::Serialize)]
+struct Changes {
+    items: Vec<Moment>,
+    next: Option<String>,
+}
+
+fn history_word(action: &str, part: &str) -> Option<&'static str> {
+    match (part, action) {
+        ("patients", "created") => Some("registered"),
+        ("patients", "viewed") => Some("viewed"),
+        ("patients", "changed") => Some("changed"),
+        ("patients", "archived") => Some("archived"),
+        ("contact_added", _) => Some("contact_added"),
+        ("contact_changed", _) => Some("contact_changed"),
+        ("contact_removed", _) => Some("contact_removed"),
+        _ => None,
+    }
+}
+
+async fn history(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(paging): Query<Paging>,
+) -> Result<Json<Changes>, Refusal> {
+    access::allow(&actor, "list_patient_history", None)?;
+    let id = patient_id(&id)?;
+    let hospital = actor.hospital.ok_or(Refusal::Denied)?;
+    let after = match paging.after {
+        Some(cursor) => Some(
+            cursor
+                .parse::<i64>()
+                .map_err(|_| Refusal::Failed(ApiError::BadRequest))?,
+        ),
+        None => None,
+    };
+    let limit = paging.limit.unwrap_or(20).clamp(1, 100);
+    let mut tx = app.db.begin().await?;
+    store::fetch(&mut tx, id).await?.ok_or(Refusal::NotFound)?;
+    let mut found = audit::recent(&mut *tx, id, hospital, after, limit + 1).await?;
+    let more = found.len() as i64 > limit;
+    found.truncate(limit as usize);
+    let next = more
+        .then(|| found.last().map(|last| last.position.to_string()))
+        .flatten();
+    audit::record(&mut tx, entry(&actor, Action::Viewed, id, &[])).await?;
+    tx.commit().await?;
+    let items = found
+        .into_iter()
+        .filter_map(|logged| {
+            Some(Moment {
+                action: history_word(&logged.action, &logged.part)?,
+                id: logged.id,
+                fields: logged.fields,
+                person_id: logged.person,
+                happened_at: logged.at,
+            })
+        })
+        .collect();
+    Ok(Json(Changes { items, next }))
 }

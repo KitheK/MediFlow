@@ -1192,8 +1192,8 @@
         "Finding one patient in a million takes under 50 ms"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "patients"
