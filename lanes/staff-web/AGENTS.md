@@ -127,3 +127,23 @@ The shared look, every staff page, and the web app that runs today.
 - Stays come from the hospital's admissions, filtered to this patient in the browser, because the contract has no list of one patient's stays. Allergies and medicines use the clinical list, which includes entries marked `entered_in_error`, and the page says so beside them so a removed entry is not mistaken for a current one. Allergies and medicines can only be read here, because adding them is not part of this issue.
 - Recent changes are the first 10 of the patient history. The contract names the fields but never their values, and the page shows the staff member's action but not their id.
 - Archiving always goes through `ConfirmDialog`, which says the record is kept, hidden from search and no longer changeable. Cancelling sends nothing. The server's refusal (still admitted, already archived, outdated) is shown and the record is loaded again.
+
+## Clinic code page
+
+- `staff/clinic-code` fills the whole screen with no menu and takes the hospital from `hospital_id` in `/session`. It asks `GET /hospitals/{hospital_id}/clinic-code` and fetches the next code when `expires_at` arrives, never less than one second later, so a wrong clock cannot make it call in a tight loop. The contract changes the code every 30 seconds and the server accepts an old one for only two minutes, so a photo stops working.
+- The screen draws only the QR code (`qrPath` from the sign-in card page). The code is not also written out, and the page shows no name or patient detail, because anyone in the waiting room can read it.
+- A failed request removes the old code and shows that it is trying again every 5 seconds, so a stale code is never left on the screen.
+- QR colours are black on white and not from the tokens, so any scanner reads them.
+
+## Settings page
+
+- Only what works is on the page: the signed-in person's name, username, email and role as read-only text (from `useAuth`, which reads them from the Keycloak profile), and Change password. The old Profile save, Notifications switches and System figures had no server behind them and are gone, so nothing is invented. Add a section only when a contract makes it work.
+- Change password calls `authApi.changePassword` as before. The browser checks only what the server would refuse anyway (an empty current password, fewer than 8 characters, a mismatch) so a typing slip sends nothing. The server's own `detail` is shown when it refuses, and what was typed stays. The passwords are cleared only after success and are never stored or logged. Problems show as an `alert` under the fields and success as a `status`, not as toasts, so the form is testable without the Toaster. The old Python server doesn't accept Keycloak tokens yet, so the call works only behind the gateway (see E8-19).
+
+## Unsure matches page
+
+- `staff/matches` reads the proposals with status `proposed` and `joined` (every page, through `allPages`) and opens one at a time. A proposal holds only record IDs and a score, so the page loads both patients with `GET /patients/{id}` and shows nothing to decide on until both have loaded.
+- The comparison is `compare.ts`. A field differs when its shown text is not identical, and an empty value reads "Not recorded", so a missing value against a filled one is a difference. A differing row has a marigold background and the word "Differs" in its own column, and a matching row says "Same", so colour is never the only mark. The count of differing fields is shown above the table and in the join question.
+- Join always goes through `ConfirmDialog`. Keep apart sends `reject` at once, because it changes no record. Decide later sends nothing and only closes the comparison, so the proposal stays waiting.
+- A joined proposal stays in the list with an Undo join button on the same page. Every decision sends the loaded `version`, and a refusal (409) shows the server's message and loads the proposals again.
+- The contract lets only doctors and admins use matches. `app/pages.tsx` opens the page for the roles that can open Patients, so a nurse sees the server's refusal as "could not be loaded".

@@ -4,21 +4,21 @@ import { Button, SelectField, TextField } from 'ui/forms';
 import { ConfirmDialog } from 'ui/overlays';
 import { Icon } from 'ui/icons';
 import {
-  canCancel, canMove, dayAndTime, hospitalToUse, isBooked, isRequest, procedureLabel, procedureOptions, requestNote, toUtc,
-  type Visit,
+  canCancel, canMove, dayAndTime, isBooked, isRequest, procedureLabel, procedureOptions, requestNote, toUtc, usualHospital,
+  type Hospital, type Visit,
 } from './visits';
 import './appointments.css';
 
 type Client = ReturnType<typeof createApiClient>;
-type Page = { items: Visit[]; next: string | null };
+type Page<T> = { items: T[]; next: string | null };
 
 const failure = (error: unknown, fallback: string) => (error as { message?: string } | undefined)?.message ?? fallback;
 
-async function everyVisit(client: Client): Promise<Visit[]> {
-  const all: Visit[] = [];
+async function everyOne<T>(client: Client, address: '/my/appointments' | '/my/hospitals'): Promise<T[]> {
+  const all: T[] = [];
   let after: string | undefined;
   do {
-    const result = (await client.GET('/my/appointments', { params: { query: { after } } })).data as Page | undefined;
+    const result = (await client.GET(address, { params: { query: { after } } })).data as Page<T> | undefined;
     if (!result) throw new Error('load failed');
     all.push(...result.items);
     after = result.next ?? undefined;
@@ -26,9 +26,11 @@ async function everyVisit(client: Client): Promise<Visit[]> {
   return all;
 }
 
-export function AppointmentsScreen({ client, hospitalId }: { client: Client; hospitalId: string | null }) {
+export function AppointmentsScreen({ client }: { client: Client }) {
   const [visits, setVisits] = useState<Visit[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [hospitals, setHospitals] = useState<Hospital[] | null>([]);
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [procedure, setProcedure] = useState('');
@@ -38,7 +40,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
 
   const load = useCallback(async () => {
     try {
-      setVisits(await everyVisit(client));
+      setVisits(await everyOne<Visit>(client, '/my/appointments'));
       setFailed(false);
     } catch {
       setVisits(null);
@@ -48,7 +50,8 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
 
   useEffect(() => {
     void load();
-  }, [load]);
+    everyOne<Hospital>(client, '/my/hospitals').then(setHospitals, () => setHospitals(null));
+  }, [client, load]);
 
   const act = async (send: () => Promise<{ data?: unknown; error?: unknown }>, fallback: string) => {
     if (busy) return false;
@@ -70,12 +73,16 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
     }
   };
 
-  const hospital = visits ? hospitalToUse(visits, hospitalId) : null;
+  const hospital = picked ?? usualHospital(visits ?? [], hospitals ?? []);
+  const kindAndPlace = (visit: Visit) => {
+    const place = hospitals?.find((one) => one.id === visit.hospital_id)?.title;
+    return procedureLabel(visit.procedure_type) + (place ? ` at ${place}` : '');
+  };
 
   const request = async () => {
     const startsAt = toUtc(wanted);
     if (!procedure || !startsAt || !hospital) {
-      setError('Choose the kind of visit and a time.');
+      setError('Choose the hospital, the kind of visit and a time.');
       return;
     }
     const sent = await act(
@@ -151,8 +158,9 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
       {visits && (
         <section aria-labelledby="visits-new" className="mf-visits-form">
           <h2 id="visits-new">Request an appointment</h2>
-          {hospital ? (
+          {hospitals ? (
             <>
+              <SelectField label="Hospital" options={hospitals.map((one) => ({ value: one.id, label: one.title }))} placeholder="Choose" value={hospital} onChange={(event) => setPicked(event.target.value)} />
               <SelectField label="Kind of visit" options={procedureOptions} placeholder="Choose" value={procedure} onChange={(event) => setProcedure(event.target.value)} />
               <TextField label="Time you would like" type="datetime-local" value={wanted} onChange={(event) => setWanted(event.target.value)} />
               <Button variant="primary" disabled={busy} onClick={() => void request()}>
@@ -160,7 +168,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
               </Button>
             </>
           ) : (
-            <p>We can't tell which hospital to ask yet. Please contact the hospital to book your first visit.</p>
+            <p role="alert">We couldn't load the hospitals, so you can't send a new request right now. Please try again in a moment.</p>
           )}
         </section>
       )}
@@ -172,7 +180,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
             <article key={visit.id} className="mf-visit mf-visit-request">
               <p className="mf-visit-tag"><Icon name="waiting" size={20} /> Request, not confirmed</p>
               <p className="mf-visit-when">{dayAndTime(visit.proposed_starts_at ?? visit.starts_at)}</p>
-              <p>{procedureLabel(visit.procedure_type)}</p>
+              <p>{kindAndPlace(visit)}</p>
               <p className="mf-visit-note">{requestNote(visit)}</p>
               {visit.status === 'moved' && <p>Current time: {dayAndTime(visit.starts_at)}</p>}
               {actions(visit)}
@@ -189,7 +197,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
             <article key={visit.id} className="mf-visit mf-visit-booked">
               <p className="mf-visit-tag"><Icon name="done" size={20} /> Confirmed</p>
               <p className="mf-visit-when">{dayAndTime(visit.starts_at)}</p>
-              <p>{procedureLabel(visit.procedure_type)}</p>
+              <p>{kindAndPlace(visit)}</p>
               {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
               {moveForm(visit)}
               {actions(visit)}
@@ -204,7 +212,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
           {past.map((visit) => (
             <article key={visit.id} className="mf-visit mf-visit-past">
               <p className="mf-visit-tag">{visit.status === 'cancelled' ? 'Cancelled' : 'Done'}</p>
-              <p>{dayAndTime(visit.starts_at)}, {procedureLabel(visit.procedure_type)}</p>
+              <p>{dayAndTime(visit.starts_at)}, {kindAndPlace(visit)}</p>
               {visit.decline_reason && <p>The hospital said: {visit.decline_reason}</p>}
             </article>
           ))}
@@ -214,7 +222,7 @@ export function AppointmentsScreen({ client, hospitalId }: { client: Client; hos
       <ConfirmDialog
         open={cancelling !== null}
         title="Cancel this appointment?"
-        description={cancelling ? `${procedureLabel(cancelling.procedure_type)}, ${dayAndTime(cancelling.starts_at)}. You would need to ask again to get a new time.` : ''}
+        description={cancelling ? `${kindAndPlace(cancelling)}, ${dayAndTime(cancelling.starts_at)}. You would need to ask again to get a new time.` : ''}
         confirmLabel="Yes, cancel it"
         cancelLabel="No, keep it"
         danger

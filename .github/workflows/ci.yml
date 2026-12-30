@@ -83,9 +83,43 @@ jobs:
           CHECKS: ${{ join(matrix.job.checks, ' ') }}
         run: python3 -m tools.lanes run "$LANE" $CHECKS
 
+  screenshots:
+    name: Screenshots
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+        run: python3 -m tools.screenshots plan --base "$BASE"
+      - if: steps.plan.outputs.pages != '[]'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - if: steps.plan.outputs.pages != '[]'
+        env:
+          PAGES: ${{ steps.plan.outputs.pages }}
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter web build
+          node tools/take_screenshots.mjs apps/web/build "$RUNNER_TEMP/shots"
+      - if: steps.plan.outputs.pages != '[]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          retention-days: 7
+
   ci:
     if: always()
-    needs: [size, plan, lane]
+    needs: [size, plan, lane, screenshots]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -94,9 +128,11 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           JOBS: ${{ needs.plan.outputs.jobs }}
           LANE: ${{ needs.lane.result }}
+          SHOTS: ${{ needs.screenshots.result }}
         run: |
-          echo "size: $SIZE, plan: $PLAN, lanes: $LANE"
+          echo "size: $SIZE, plan: $PLAN, lanes: $LANE, screenshots: $SHOTS"
           test "$SIZE" = success || test "$SIZE" = skipped
+          test "$SHOTS" = success || test "$SHOTS" = skipped
           test "$PLAN" = success
           test "$LANE" = success || { test "$LANE" = skipped && test "$JOBS" = '[]'; }
 

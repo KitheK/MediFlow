@@ -2,8 +2,8 @@
 
 ## What it does
 
-It takes a pull request to `main` with tests, a review by a different AI, and no clicks. You read this guide
-to follow what was built, and step in only when something carries the label `needs-you`.
+It takes a pull request to `main` with tests, a review by a different AI, and usually no clicks. You read this guide
+to follow what was built, and step in only when something carries the label `needs-you` or `design-review`.
 
 ## How it works
 
@@ -14,7 +14,9 @@ flowchart TD
   ci -- no --> fix[Fix it] --> pr
   ci -- yes --> review{Cursor finds nothing blocking?}
   review -- no --> fix
-  review -- yes --> merge[Merged by itself]
+  review -- yes --> look{Major design change, or one you asked for?}
+  look -- no --> merge[Merged by itself]
+  look -- yes --> you[You look at the pictures] -- design-ok --> merge
   merge --> main[main is tested again]
   main --> draft[The next part leaves draft] --> pr
 ```
@@ -23,8 +25,10 @@ flowchart TD
 | --- | --- | --- |
 | Choose | [issue_map.json](../../issue_map.json) lists 102 issues, what each needs first and which files it may change | Code |
 | Test | Only the lanes a change touches run, all at once. A changed page also has the whole web app type-checked, linted and built. A change over 400 lines of code is refused | Code |
+| Picture | Each web page that changed is opened, or every page if a part they share changed, with made-up people, on a phone and on a computer. The pictures appear in one comment on the pull request, and stay there after it is merged. A page that doesn't open is refused. If posting the comment fails, the pull request can still merge without it | Code |
 | Review | Cursor sorts what it finds into blocking and non-blocking | AI. It reads the change and can't alter anything |
 | Merge | Both must pass. A failed check of which files changed stops it too. One goes in at a time, and `main` must pass before the next | Code |
+| Design | Most web changes merge without you. Two kinds wait with the label `design-review`: a visual change you asked for, and a major change to the look all pages share. Major means any change to the colours and sizes in `tokens.css`, or 20 or more changed lines in the shared styles, the Tailwind settings and the two page frames | Code |
 | Next part | A draft that names `After #12` gets the newest `main` and is marked ready once 12 is merged | Code |
 | Guide | A change to code without a change to a chapter here is refused | Code |
 
@@ -71,6 +75,7 @@ tests on `main` fail, everything waits until you merge a fix.
 | [tools/merge.py](../../tools/merge.py) | Merging, starting reviews and releasing drafts |
 | [tools/review.py](../../tools/review.py), [review-prompt.md](../../.github/review-prompt.md) | The review, and what Cursor is told |
 | [tools/lanes.py](../../tools/lanes.py), [lanes](../../lanes/) | Which tests a change needs |
+| [tools/screenshots.py](../../tools/screenshots.py), [tools/take_screenshots.mjs](../../tools/take_screenshots.mjs) | Which pages to picture, and how |
 | [tools/loop.py](../../tools/loop.py), [tools/publish.py](../../tools/publish.py) | Building issues without a person |
 | [.github/workflows](../../.github/workflows/) | Where all of it runs |
 
@@ -80,11 +85,15 @@ Decisions: [lanes/platform](../../lanes/platform/AGENTS.md) and [lanes/polish](.
 
 - To hold a pull request back, give it the label `hold`. To stop all merging, set the variable `AUTO_MERGE` to
   `false`. [The setup guide](../github-setup.md) shows where.
+- To let a waiting design merge, add the label `design-ok` to the pull request. It merges within about half an hour. The label also covers later commits, so remove it if you want to look again. If you want something different, write it on the pull request.
+- To judge a design, open a web pull request and look for the comment "What this looks like". Click a picture to enlarge it.
 - To watch it decide, open a run of **Build** under Actions and read the job `merge`.
 - `python3 tools/issue_map.py ready` lists what can be built now.
 
 ## Not built yet
 
+- Pictures show a page as it first opens. They don't show what appears after a click, an error, or a long list, unless that
+  view has its own address. Except for a waiting design, a pull request merges whether or not you have looked at them.
 - The loop has been on since 28 December 2026 and starts issues by itself. The first pull request it built and repaired
   without a person was #164, a part of the patients contract. No new Rust code built this way has been merged yet.
 - No web issue has been built this way yet either. The web packages are installed before Claude begins, and if the

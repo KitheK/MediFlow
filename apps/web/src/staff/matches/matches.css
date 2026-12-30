@@ -1,0 +1,23 @@
+.mf-differs {
+  background: var(--color-marigold-100);
+  color: var(--color-ink-900);
+}
+
+.mf-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.mf-compare {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mf-compare th,
+.mf-compare td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-line);
+}

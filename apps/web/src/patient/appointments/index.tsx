@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { createApiClient } from 'api-client';
-import api, { sessionApi } from '../../app/http';
+import api from '../../app/http';
 import { getAccessToken } from '../../app/session';
 import { AppointmentsScreen } from './AppointmentsScreen';
 
 export default function AppointmentsPage() {
-  const [hospitalId, setHospitalId] = useState<string | null | undefined>(undefined);
   const client = useMemo(() => {
     const made = createApiClient(api.defaults.baseURL || window.location.origin);
     made.use({
@@ -17,14 +16,5 @@ export default function AppointmentsPage() {
     });
     return made;
   }, []);
-
-  useEffect(() => {
-    sessionApi
-      .current()
-      .then((session) => setHospitalId((session as { hospital_id?: string | null }).hospital_id ?? null))
-      .catch(() => setHospitalId(null));
-  }, []);
-
-  if (hospitalId === undefined) return <p role="status">Loading your visits.</p>;
-  return <AppointmentsScreen client={client} hospitalId={hospitalId} />;
+  return <AppointmentsScreen client={client} />;
 }
