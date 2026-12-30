@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { Button, TextField } from 'ui/forms';
 import { canScan, Scanner } from './Scanner';
@@ -6,12 +6,6 @@ import { cleanCode, refusalFor, startsAtText, type CheckIn } from './checkin';
 import './checkin.css';
 
 type Client = ReturnType<typeof createApiClient>;
-
-function takeCodeFromAddress() {
-  const code = cleanCode(window.location.hash.slice(1));
-  if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-  return code;
-}
 
 async function placeName(client: Client, hospitalId: string): Promise<string | null> {
   try {
@@ -66,11 +60,6 @@ export function CheckInScreen({ client }: { client: Client }) {
     },
     [client],
   );
-
-  useEffect(() => {
-    const fromAddress = takeCodeFromAddress();
-    if (fromAddress) submit(fromAddress);
-  }, [submit]);
 
   const onCode = useCallback((code: string) => submit(code), [submit]);
   const onFail = useCallback(() => {

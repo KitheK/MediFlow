@@ -19,7 +19,10 @@ export function Scanner({ onCode, onFail }: { onCode: (code: string) => void; on
     async function start() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (!live || !video.current || !Detector) return;
+        if (!live || !video.current || !Detector) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         video.current.srcObject = stream;
         await video.current.play();
         const detector = new Detector({ formats: ['qr_code'] });

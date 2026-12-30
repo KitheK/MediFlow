@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { createApiClient } from 'api-client';
 import { CheckInScreen } from './CheckInScreen';
-import { cleanCode } from './checkin';
+import { cleanCode, NOT_ACCEPTED, SERVER_TROUBLE } from './checkin';
 
 const base = 'http://fake.test';
 const hospital = '019b5a00-0000-7000-8000-000000000001';
@@ -66,22 +66,12 @@ test('the place is a plain line when the hospital list cannot load', async () =>
   expect(screen.getByText('Bring your medicine list.')).toBeInTheDocument();
 });
 
-test('a code in the address is sent once, then taken out of the address', async () => {
-  const bodies: unknown[] = [];
-  serve(() => HttpResponse.json(visit), bodies);
-  window.history.replaceState(null, '', '/patient/checkin#MFC1.fromscan');
-  show();
-  expect(await screen.findByText('You are checked in')).toBeInTheDocument();
-  expect(bodies).toEqual([{ code: 'MFC1.fromscan' }]);
-  expect(window.location.hash).toBe('');
-});
-
 test('every refusal shows the same message and keeps the page usable', async () => {
   serve(() => HttpResponse.json({ code: 'not_found', message: 'x' }, { status: 404 }));
   show();
   typeAndSend('MFC1.old');
   expect(await screen.findByRole('alert')).toHaveTextContent("That code didn't work");
-  expect(screen.getByRole('alert')).not.toHaveTextContent('appointment today at');
+  expect(screen.getByRole('alert').textContent).toBe(NOT_ACCEPTED);
   expect(screen.getByRole('button', { name: 'Check in' })).toBeEnabled();
 });
 
@@ -122,7 +112,65 @@ test('a scanned code checks in and the camera stops', async () => {
   await waitFor(() => expect(stop).toHaveBeenCalled());
 });
 
-test('a code is cleaned of the address wrapping', () => {
-  expect(cleanCode('code=MFC1.a%20b')).toBe('MFC1.a b');
-  expect(cleanCode('#MFC1.x')).toBe('MFC1.x');
+test('a code is only trimmed, so a percent sign is kept', () => {
+  expect(cleanCode('  50% off ')).toBe('50% off');
+});
+
+test('typing a percent sign sends it as it is', async () => {
+  const bodies: unknown[] = [];
+  serve(() => HttpResponse.json({}, { status: 404 }), bodies);
+  show();
+  typeAndSend('50%');
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(bodies).toEqual([{ code: '50%' }]);
+});
+
+test('a server failure and an expired sign-in have their own message', async () => {
+  serve(() => HttpResponse.json({}, { status: 500 }));
+  show();
+  typeAndSend('MFC1.abc');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(SERVER_TROUBLE));
+});
+
+function cameraWith(getUserMedia: () => Promise<unknown>) {
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector = class {
+    detect = async () => [];
+  };
+}
+
+test('a refused camera shows its message', async () => {
+  cameraWith(() => Promise.reject(new Error('denied')));
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the code' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("The camera couldn't be used");
+});
+
+test('a scanned percent sign still stops the camera and checks in', async () => {
+  const stop = vi.fn();
+  cameraWith(() => Promise.resolve({ getTracks: () => [{ stop }] }));
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector = class {
+    detect = async () => [{ rawValue: '50% off' }];
+  };
+  const bodies: unknown[] = [];
+  serve(() => HttpResponse.json({}, { status: 404 }), bodies);
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the code' }));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(bodies).toEqual([{ code: '50% off' }]);
+  await waitFor(() => expect(stop).toHaveBeenCalled());
+});
+
+test('closing the scanner before the camera answers still stops the camera', async () => {
+  const stop = vi.fn();
+  let allow: (stream: unknown) => void = () => undefined;
+  cameraWith(() => new Promise((resolve) => (allow = resolve)));
+  serve(() => HttpResponse.json(visit));
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the code' }));
+  typeAndSend('MFC1.abc');
+  expect(await screen.findByText('You are checked in')).toBeInTheDocument();
+  allow({ getTracks: () => [{ stop }] });
+  await waitFor(() => expect(stop).toHaveBeenCalled());
 });
