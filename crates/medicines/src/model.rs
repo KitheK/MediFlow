@@ -42,6 +42,69 @@ pub struct NewEntry {
     pub others: Map<String, Value>,
 }
 
+fn clearable<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub version: i32,
+    pub name: Option<String>,
+    pub on_date: Option<NaiveDate>,
+    pub status: Option<String>,
+    #[serde(default, deserialize_with = "clearable")]
+    pub severity: Option<Option<String>>,
+    #[serde(default, deserialize_with = "clearable")]
+    pub dose: Option<Option<String>>,
+    #[serde(default, deserialize_with = "clearable")]
+    pub notes: Option<Option<String>>,
+}
+
+impl Change {
+    pub fn merge(self, stored: &Row) -> NewEntry {
+        NewEntry {
+            code: Code {
+                system: stored.code.system.clone(),
+                value: stored.code.value.clone(),
+            },
+            name: self.name.unwrap_or_else(|| stored.name.clone()),
+            on_date: self.on_date.unwrap_or(stored.on_date),
+            source: Source {
+                kind: stored.source.kind.clone(),
+                name: stored.source.name.clone(),
+            },
+            status: Some(self.status.unwrap_or_else(|| stored.status.clone())),
+            severity: self.severity.unwrap_or_else(|| stored.severity.clone()),
+            dose: self.dose.unwrap_or_else(|| stored.dose.clone()),
+            notes: self.notes.unwrap_or_else(|| stored.notes.clone()),
+            others: Map::new(),
+        }
+    }
+}
+
+impl Row {
+    pub fn differs(&self, new: &NewEntry) -> Vec<&'static str> {
+        let mut fields = Vec::new();
+        let pairs = [
+            ("name", self.name != new.name),
+            ("on_date", self.on_date != new.on_date),
+            ("status", Some(&self.status) != new.status.as_ref()),
+            ("severity", self.severity != new.severity),
+            ("dose", self.dose != new.dose),
+            ("notes", self.notes != new.notes),
+        ];
+        for (field, changed) in pairs {
+            if changed {
+                fields.push(field);
+            }
+        }
+        fields
+    }
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Row {
     pub id: Uuid,
@@ -79,7 +142,7 @@ impl NewEntry {
         kind == "allergy" && self.code.value == NKA
     }
 
-    pub fn check(&mut self, kind: &str) -> Problems {
+    pub fn check(&mut self, kind: &str, statuses: &[&str]) -> Problems {
         let mut problems = Vec::new();
         self.name = self.name.trim().to_string();
         self.code.system = self.code.system.trim().to_string();
@@ -117,7 +180,7 @@ impl NewEntry {
         if self.dose.is_some() && kind != "medicine" {
             problems.push(("dose", "invalid"));
         }
-        if !["active", "resolved"].contains(&self.status.as_deref().unwrap_or("")) {
+        if !statuses.contains(&self.status.as_deref().unwrap_or("")) {
             problems.push(("status", "invalid"));
         }
         let sources = ["staff", "patient", "laboratory", "import", "other"];

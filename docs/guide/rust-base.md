@@ -56,7 +56,7 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients` and part 1 of `medicines` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients` and `medicines` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
 every event. Any other address in `core`, except `/health/live`, the history of a record, the `patients` addresses and the clinical addresses for allergies, medicines and safety notes below, answers 404, "not found".
 
@@ -66,7 +66,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | `patients` | Patients and their own details. E3-3 parts 1 to 5 have registering, opening, search, change, archive, contacts, history and matching fields | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
-| `medicines` | Allergies, medicines and safety notes. Adding and listing are built, and `core` serves them | E3-4 |
+| `medicines` | Allergies, medicines and safety notes. Adding, listing, opening and correcting are built, and `core` serves them | E3-4 |
 | `findings` | Conditions, procedures, vaccinations and tests | E3-5 |
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
@@ -212,7 +212,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit`, part of `patients` and the first part of `medicines`. Opening one entry, changing, stopping and correcting an allergy, medicine or safety note, and keeping each old version, is the next part of E3-4. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
+- What the modules do, except `audit`, `medicines` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
@@ -250,5 +250,9 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 | --- | --- |
 | `GET .../{kind}` | Lists entries, newest first, in pages, and records the view. An empty list means nobody has asked yet |
 | `POST .../{kind}` | Adds an entry with a code, name, date and source. The server sets the author. An allergy may have a severity, a medicine a dose, and a field that does not suit the kind answers 422. An archived patient answers 409 |
+| `GET .../{kind}/{entry_id}` | Opens one entry with its current `version`, and records the view. An entry of another kind or patient answers 404 |
+| `PATCH .../{kind}/{entry_id}` | Corrects, stops (`resolved`) or withdraws (`entered_in_error`) an entry. It needs the `version` read last; an outdated one answers 409 `outdated_version` and changes nothing. Only name, date, status, severity, dose and notes may be sent, and `null` clears severity, dose or notes. Sending what is already saved changes nothing, but the answer shows the entry, so it is recorded as a view. A withdrawn entry answers 409 `entry_withdrawn`, and an archived patient answers 409 |
 
 **"No known allergies" is an answer, "not asked yet" is an empty list.** The first is one active allergy named `No known allergies` with the code value `NKA`. It cannot be added beside another active allergy, and an active allergy cannot be added beside it: both answer 409. An entry whose status is not `active`, such as a resolved childhood allergy, is never refused for this reason. The name `No known allergies` is accepted only with the code `NKA`, and `NKA` only with that name, and it carries no severity. An entry cannot be added as `entered_in_error`, and a sent `author_id` is refused, because the author is always the signed-in person. Entries are never deleted, and the code, author and source never change. The history names who added or viewed an entry, never what it says.
+
+**Corrections keep the old version.** Every save, including the first, writes the entry as it was saved into `medicines.entry_versions`, one row per version, so a correction never overwrites what was written before. A stopped medicine is only marked `resolved`, so it stays in the list and the history. Making a resolved allergy active again follows the same `No known allergies` rule as adding one. The history of a change names the fields that changed, never their values.

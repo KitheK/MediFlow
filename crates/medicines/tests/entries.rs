@@ -297,3 +297,248 @@ async fn an_entry_cannot_be_added_as_entered_in_error(db: PgPool) {
     let (status, _) = nurse(&db, Method::POST, &base(amara, "medicine"), entry).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+async fn saved(db: &PgPool, patient: Uuid, kind: &str, entry: Value) -> Value {
+    let (status, row) = nurse(db, Method::POST, &base(patient, kind), entry).await;
+    assert_eq!(status, StatusCode::CREATED);
+    row
+}
+
+fn at(patient: Uuid, kind: &str, row: &Value) -> String {
+    format!("{}/{}", base(patient, kind), row["id"].as_str().unwrap())
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_entry_can_be_opened_with_its_version(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let (status, one) = nurse(&db, Method::GET, &at(amara, "medicine", &row), json!(null)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(one["version"], json!(1));
+    let (status, _) = nurse(&db, Method::GET, &at(amara, "allergy", &row), json!(null)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_stopped_medicine_stays_in_the_history(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let url = at(amara, "medicine", &row);
+    let (status, stopped) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "status": "resolved"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stopped["status"], json!("resolved"));
+    assert_eq!(stopped["version"], json!(2));
+    let (_, list) = nurse(&db, Method::GET, &base(amara, "medicine"), json!(null)).await;
+    assert_eq!(list["items"].as_array().unwrap().len(), 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_correction_keeps_the_old_version(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tabet")).await;
+    let url = at(amara, "medicine", &row);
+    let (status, fixed) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "name": "Example tablet", "dose": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(fixed["dose"], json!(null));
+    let id: Uuid = row["id"].as_str().unwrap().parse().unwrap();
+    let old: Value = sqlx::query_scalar(
+        "select snapshot from medicines.entry_versions where entry_id = $1 and version = 1",
+    )
+    .bind(id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(old["name"], json!("Example tabet"));
+    assert_eq!(old["dose"], json!("as written by the prescriber"));
+    let count: i64 =
+        sqlx::query_scalar("select count(*) from medicines.entry_versions where entry_id = $1")
+            .bind(id)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(count, 2);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_outdated_save_answers_409_and_changes_nothing(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let url = at(amara, "medicine", &row);
+    nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "notes": "first"}),
+    )
+    .await;
+    let (status, body) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "notes": "second"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], json!("outdated_version"));
+    let (_, one) = nurse(&db, Method::GET, &url, json!(null)).await;
+    assert_eq!(one["notes"], json!("first"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn nothing_is_saved_when_nothing_differs(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let url = at(amara, "medicine", &row);
+    let (status, same) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "name": " Example tablet "}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(same["version"], json!(1));
+    let actions: Vec<String> = sqlx::query_scalar(
+        "select action from audit.entries where part = 'medicine' order by position",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(actions, ["created", "viewed"]);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_withdrawn_entry_cannot_come_back(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "allergy", allergy("Penicillin", "ALG-PEN")).await;
+    let url = at(amara, "allergy", &row);
+    let (status, _) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "status": "entered_in_error"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 2, "status": "active"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], json!("entry_withdrawn"));
+    let (_, list) = nurse(&db, Method::GET, &base(amara, "allergy"), json!(null)).await;
+    assert_eq!(list["items"].as_array().unwrap().len(), 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn code_author_source_and_unsuitable_fields_cannot_change(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "allergy", allergy("Penicillin", "ALG-PEN")).await;
+    let url = at(amara, "allergy", &row);
+    for bad in [
+        json!({"version": 1, "code": {"system": "x", "value": "y"}}),
+        json!({"version": 1, "author_id": Uuid::from_u128(9)}),
+        json!({"version": 1, "source": {"type": "staff", "name": null}}),
+        json!({"version": 1, "dose": "two"}),
+        json!({"version": 1, "name": ""}),
+        json!({"version": 1, "status": "bogus"}),
+        json!({"version": 1, "name": "No known allergies"}),
+    ] {
+        let (status, _) = nurse(&db, Method::PATCH, &url, bad).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_resolved_allergy_cannot_return_beside_no_known_allergies(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "allergy", allergy("Penicillin", "ALG-PEN")).await;
+    let url = at(amara, "allergy", &row);
+    nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "status": "resolved"}),
+    )
+    .await;
+    saved(&db, amara, "allergy", allergy("No known allergies", "NKA")).await;
+    let (status, body) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 2, "status": "active"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], json!("allergy_list_contradicts"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn change_roles_and_archived_patients_are_handled(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let url = at(amara, "medicine", &row);
+    let (status, _) = send(
+        &db,
+        Role::Viewer,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "notes": "x"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(&db, Role::Viewer, Method::GET, &url, json!(null)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    sqlx::query("update patients.patients set archived = true where id = $1")
+        .bind(amara)
+        .execute(&db)
+        .await
+        .unwrap();
+    let (status, body) = nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "notes": "x"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], json!("patient_archived"));
+}
+
+#[sqlx::test(migrations = false)]
+async fn opening_and_changing_are_written_to_the_history(db: PgPool) {
+    let amara = patient(&db).await;
+    let row = saved(&db, amara, "medicine", medicine("Example tablet")).await;
+    let url = at(amara, "medicine", &row);
+    nurse(&db, Method::GET, &url, json!(null)).await;
+    nurse(
+        &db,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "notes": "x"}),
+    )
+    .await;
+    let id: Uuid = row["id"].as_str().unwrap().parse().unwrap();
+    let words: Vec<String> =
+        sqlx::query_scalar("select action from audit.entries where record = $1 order by position")
+            .bind(id)
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(words, ["created", "viewed", "changed"]);
+}
