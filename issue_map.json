@@ -3090,8 +3090,8 @@
         "No medical detail is kept on the device after sign-out"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "web-install",

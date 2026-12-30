@@ -283,3 +283,16 @@ impl NewPatient {
             .collect()
     }
 }
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Matching {
+    pub id: Uuid,
+    pub version: i32,
+    pub first_name: String,
+    pub last_name: String,
+    pub birth_date: NaiveDate,
+    pub sex: String,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub email: Option<String>,
+}
