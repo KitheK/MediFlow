@@ -30,13 +30,17 @@ self.addEventListener('activate', (event) => {
 });
 
 function keepable(request) {
-  if (request.method !== 'GET' || request.headers.get('Authorization')) return false;
+  if (request.headers.get('Authorization')) return false;
   return request.mode === 'navigate' || appFile(request.url);
 }
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (!keepable(request)) return;
+  if (request.method !== 'GET') return;
+  if (!keepable(request)) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match('/')));
     return;

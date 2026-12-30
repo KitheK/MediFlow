@@ -21,6 +21,7 @@ async function tell(handler: Handler, event: Record<string, unknown> = {}) {
 
 function loadWorker() {
   const handlers: Record<string, Handler> = {};
+  const sent: [string, string | undefined][] = [];
   const stores = new Map<string, Map<string, unknown>>();
   const caches = {
     open: async (name: string) => {
@@ -57,9 +58,12 @@ function loadWorker() {
   new Function('self', 'caches', 'fetch', read('public/sw.js'))(
     self,
     caches,
-    async () => new Response('fresh', { status: 200 }),
+    async (request: Request, options?: RequestInit) => {
+      sent.push([request.url, options?.cache]);
+      return new Response('fresh', { status: 200 });
+    },
   );
-  return { handlers, stores, caches };
+  return { handlers, stores, caches, sent };
 }
 
 async function fetchThrough(handlers: Record<string, Handler>, url: string, init?: RequestInit) {
@@ -112,15 +116,20 @@ describe('service worker', () => {
     expect(kept.some((k) => k.includes('/api') || k.includes('/my/'))).toBe(false);
   });
 
-  it('ignores requests that are not plain page and file reads', async () => {
-    const { handlers, stores } = loadWorker();
+  it('leaves anything that is not a read alone', async () => {
+    const { handlers, sent } = loadWorker();
     expect(await fetchThrough(handlers, 'https://clinic.example/assets/a.js', { method: 'POST' })).toBeUndefined();
-    expect(await fetchThrough(handlers, 'https://other.example/a.js')).toBeUndefined();
-    expect(
-      await fetchThrough(handlers, 'https://clinic.example/assets/a.js', {
-        headers: { Authorization: 'Bearer x' },
-      }),
-    ).toBeUndefined();
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ['https://clinic.example/my/patient', { headers: { Authorization: 'Bearer x' } }],
+    ['https://clinic.example/assets/a.js', { headers: { Authorization: 'Bearer x' } }],
+    ['https://other.example/patients/1', undefined],
+  ])('tells the browser not to keep the answer from %s either', async (url, init) => {
+    const { handlers, stores, sent } = loadWorker();
+    await fetchThrough(handlers, url, init);
+    expect(sent).toEqual([[url, 'no-store']]);
     expect([...stores.values()].every((s) => s.size === 0)).toBe(true);
   });
 
