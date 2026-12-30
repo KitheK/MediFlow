@@ -63,17 +63,17 @@ pub async fn list(
     .await
 }
 
-pub async fn announce(tx: &mut PgTransaction<'_>, kind: &str, entry: &Entry) -> sqlx::Result<()> {
+pub async fn announce(tx: &mut PgTransaction<'_>, actor: Uuid, entry: &Entry) -> sqlx::Result<()> {
     platform::publish(
         tx,
         Event {
             id: Uuid::now_v7(),
-            kind: kind.into(),
+            kind: "record.changed".into(),
             subject: entry.patient_id,
             at: Utc::now(),
             data: serde_json::json!({
-                "patient_id": entry.patient_id, "entry_id": entry.id,
-                "kind": entry.kind, "version": entry.version,
+                "patient_id": entry.patient_id, "record_id": entry.id,
+                "actor_id": actor, "version": entry.version,
             }),
         },
     )

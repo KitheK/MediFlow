@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit`, `patients` and part 1 of `findings` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history and the `patients` addresses below answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit`, `patients` and part 1 of `findings` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history, the `patients` addresses and the `findings` addresses below answers "not built" or "not found".
 
 ## How it works
 
@@ -56,9 +56,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 to 5 of `patients` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients` and part 1 of `findings` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, the history of a record and the `patients` addresses below, answers 404, "not found".
+every event. Any other address in `core`, except `/health/live`, the history of a record and the `patients` and `findings` addresses below, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -253,4 +253,4 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 
 - A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
 - A new test request is always `active`.
-- Adding is in the history and sends the event `finding.added`, with ids and the kind only.
+- Adding is in the history and sends the listed event `record.changed`, with only the patient, the entry, the author and the version.

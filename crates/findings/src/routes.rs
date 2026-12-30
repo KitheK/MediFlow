@@ -136,7 +136,7 @@ async fn add(
     }
     let entry = store::insert(&mut tx, patient, kind, &new, actor.person).await?;
     audit::record(&mut tx, logged(&actor, Action::Created, &entry)).await?;
-    store::announce(&mut tx, "finding.added", &entry).await?;
+    store::announce(&mut tx, actor.person, &entry).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(entry.json())))
 }

@@ -120,12 +120,20 @@ async fn an_entry_is_added_with_the_author_history_and_an_event(db: PgPool) {
     .await
     .unwrap();
     assert_eq!(logged, 1);
-    let events: i64 =
-        sqlx::query_scalar("select count(*) from platform.events where kind = 'finding.added'")
-            .fetch_one(&db)
+    let events: Vec<(String, Value)> =
+        sqlx::query_as("select kind, data from platform.events")
+            .fetch_all(&db)
             .await
             .unwrap();
-    assert_eq!(events, 1);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].0, "record.changed");
+    assert_eq!(
+        events[0].1,
+        json!({
+            "patient_id": patient, "record_id": id,
+            "actor_id": Uuid::from_u128(0x201), "version": 1
+        })
+    );
     assert_eq!(listed(&db, patient, "condition").await["name"], "Asthma");
     let kept: i64 = sqlx::query_scalar("select count(*) from findings.entries where id = $1")
         .bind(id)

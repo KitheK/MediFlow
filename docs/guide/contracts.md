@@ -199,8 +199,7 @@ kinds, named in the address:
 Every entry has a code, a plain name, the date it is about, the staff account that wrote it, and a source (staff,
 patient, laboratory, import or other). The code, author and source can't be changed afterwards. The server sets the
 author, so a caller can't claim to be someone else. A medicine may carry a dose written by the prescriber, which
-MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. No server answers
-them yet.
+MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. `core` answers only list and add, for conditions, procedures, vaccinations, test requests and test results. Changing an entry and the other three kinds are not answered yet.
 
 ### The hospital contract
 
