@@ -3,7 +3,7 @@ use audit::{Action, Entry};
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -12,7 +12,7 @@ use platform::{ApiError, App};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::model::{NewPatient, Patient, Problems};
+use crate::model::{NewPatient, Patient, Problems, Search, Summary};
 use crate::store;
 
 #[derive(Debug)]
@@ -66,6 +66,7 @@ impl IntoResponse for Refusal {
 pub fn router() -> Router<App> {
     Router::new()
         .route("/patients", post(register))
+        .route("/patients/search", post(search))
         .route("/patients/{patient_id}", get(open))
 }
 
@@ -176,4 +177,50 @@ async fn open(
     audit::record(&mut tx, entry(&actor, Action::Viewed, id, &[])).await?;
     tx.commit().await?;
     Ok(Json(patient))
+}
+
+#[derive(serde::Deserialize)]
+struct Paging {
+    limit: Option<i64>,
+    after: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+struct Found {
+    items: Vec<Summary>,
+    next: Option<String>,
+}
+
+async fn search(
+    State(app): State<App>,
+    actor: Actor,
+    Query(paging): Query<Paging>,
+    body: Bytes,
+) -> Result<Json<Found>, Refusal> {
+    access::allow(&actor, "search_patients", None)?;
+    let after = match paging.after {
+        Some(cursor) => Some(
+            cursor
+                .parse::<Uuid>()
+                .map_err(|_| Refusal::Failed(ApiError::BadRequest))?,
+        ),
+        None => None,
+    };
+    let limit = paging.limit.unwrap_or(20).clamp(1, 100);
+    let Ok(mut wanted) = serde_json::from_slice::<Search>(&body) else {
+        return Err(Refusal::Invalid(vec![]));
+    };
+    checked(wanted.check())?;
+    let mut tx = app.db.begin().await?;
+    let mut items = store::find(&mut tx, &wanted, after, limit + 1).await?;
+    let more = items.len() as i64 > limit;
+    items.truncate(limit as usize);
+    let next = more
+        .then(|| items.last().map(|last| last.id.to_string()))
+        .flatten();
+    for patient in &items {
+        audit::record(&mut tx, entry(&actor, Action::Viewed, patient.id, &[])).await?;
+    }
+    tx.commit().await?;
+    Ok(Json(Found { items, next }))
 }
