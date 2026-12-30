@@ -1,5 +1,6 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { usePatientClient } from '../record/client';
+import { DecisionsScreen } from './DecisionsScreen';
 
 export default function DecisionsPage() {
-  return <NotBuilt page="Care decisions" />;
+  return <DecisionsScreen client={usePatientClient()} />;
 }

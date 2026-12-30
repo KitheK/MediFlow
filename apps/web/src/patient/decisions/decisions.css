@@ -1,0 +1,55 @@
+.mf-decisions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.mf-decisions h1 {
+  margin: 0;
+  font-size: var(--font-size-heading);
+  line-height: 1.2;
+}
+
+.mf-decisions p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.mf-decision h2 {
+  margin: 0;
+  font-size: var(--font-size-reading);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.mf-decision-buttons,
+.mf-decision-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mf-decision-state {
+  font-weight: 700;
+}
+
+.mf-decision-hint,
+.mf-decisions-notice {
+  color: var(--color-ink-600);
+}
+
+.mf-decision-error {
+  color: var(--color-danger-700);
+}

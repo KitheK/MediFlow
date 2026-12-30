@@ -3021,8 +3021,8 @@
         "A patient can change an answer until treatment starts"
       ],
       "replaces": 20,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #20.",
       "router": [
         "patient-decisions"
