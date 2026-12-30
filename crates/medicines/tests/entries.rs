@@ -410,6 +410,13 @@ async fn nothing_is_saved_when_nothing_differs(db: PgPool) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(same["version"], json!(1));
+    let actions: Vec<String> = sqlx::query_scalar(
+        "select action from audit.entries where part = 'medicine' order by position",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(actions, ["created", "viewed"]);
 }
 
 #[sqlx::test(migrations = false)]

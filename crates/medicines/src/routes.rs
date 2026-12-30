@@ -323,6 +323,8 @@ async fn change(
     checked(merged.check(kind, &["active", "resolved", "entered_in_error"]))?;
     let fields = stored.differs(&merged);
     if fields.is_empty() {
+        note(&mut tx, &actor, Action::Viewed, kind, entry, patient, &[]).await?;
+        tx.commit().await?;
         return Ok(Json(stored));
     }
     if kind == "allergy" && merged.status.as_deref() == Some("active") && stored.status != "active"
