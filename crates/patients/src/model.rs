@@ -122,3 +122,64 @@ pub struct Patient {
     pub created_at: DateTime<Utc>,
     pub changed_at: DateTime<Utc>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Search {
+    #[serde(default)]
+    pub first_name: Option<String>,
+    #[serde(default)]
+    pub last_name: Option<String>,
+    #[serde(default)]
+    pub birth_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub medical_record_number: Option<String>,
+    #[serde(default)]
+    pub include_archived: bool,
+}
+
+fn prefix(field: &'static str, value: &mut Option<String>, problems: &mut Problems) {
+    *value = value
+        .take()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty());
+    if value
+        .as_ref()
+        .is_some_and(|text| text.chars().count() > 100)
+    {
+        problems.push((field, "too_long"));
+    }
+}
+
+impl Search {
+    pub fn check(&mut self) -> Problems {
+        let mut problems = Vec::new();
+        prefix("first_name", &mut self.first_name, &mut problems);
+        prefix("last_name", &mut self.last_name, &mut problems);
+        prefix(
+            "medical_record_number",
+            &mut self.medical_record_number,
+            &mut problems,
+        );
+        if problems.is_empty()
+            && self.first_name.is_none()
+            && self.last_name.is_none()
+            && self.birth_date.is_none()
+            && self.medical_record_number.is_none()
+        {
+            problems.push(("search", "required"));
+        }
+        problems
+    }
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Summary {
+    pub id: Uuid,
+    pub version: i32,
+    pub first_name: String,
+    pub last_name: String,
+    pub birth_date: NaiveDate,
+    pub medical_record_number: Option<String>,
+    pub archived: bool,
+}

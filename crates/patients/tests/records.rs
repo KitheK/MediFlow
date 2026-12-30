@@ -240,3 +240,140 @@ async fn two_overlapping_registers_do_not_both_skip_the_question(db: PgPool) {
     statuses.sort();
     assert_eq!(statuses, [StatusCode::CREATED, StatusCode::CONFLICT]);
 }
+
+async fn search(db: &PgPool, role: Role, path: &str, body: Value) -> (StatusCode, Value) {
+    call(db, role, Method::POST, path, body).await
+}
+
+#[sqlx::test(migrations = false)]
+async fn search_finds_by_name_prefix_birth_date_or_record_number(db: PgPool) {
+    migrated(&db).await;
+    let mut numbered = amara();
+    numbered["medical_record_number"] = json!("MRN-0001");
+    register(&db, numbered).await;
+    let mut other = amara();
+    other["first_name"] = json!("Bo_");
+    other["last_name"] = json!("Other");
+    register(&db, other).await;
+    let count = |found: &Value| found["items"].as_array().unwrap().len();
+    let by = |body: Value| {
+        let db = db.clone();
+        async move { search(&db, Role::Nurse, "/patients/search", body).await }
+    };
+    let (status, found) = by(json!({"last_name": " TEST"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(count(&found), 1);
+    assert_eq!(found["items"][0]["first_name"], "Amara");
+    assert!(found["items"][0].get("phone").is_none());
+    assert_eq!(count(&by(json!({"birth_date": "1985-03-14"})).await.1), 2);
+    assert_eq!(
+        count(&by(json!({"medical_record_number": "MRN-0001"})).await.1),
+        1
+    );
+    assert_eq!(count(&by(json!({"first_name": "bo_"})).await.1), 1);
+    assert_eq!(count(&by(json!({"first_name": "%"})).await.1), 0);
+    assert_eq!(count(&by(json!({"first_name": "Zed"})).await.1), 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn search_hides_archived_pages_and_is_recorded(db: PgPool) {
+    migrated(&db).await;
+    for _ in 0..3 {
+        let mut twin = amara();
+        twin["confirm_duplicate"] = json!(true);
+        register(&db, twin).await;
+    }
+    sqlx::query("update patients.patients set archived = true where id = (select id from patients.patients order by id limit 1)")
+        .execute(&db)
+        .await
+        .unwrap();
+    let body = json!({"last_name": "Testwell"});
+    let (_, first) = search(&db, Role::Doctor, "/patients/search?limit=1", body.clone()).await;
+    assert_eq!(first["items"].as_array().unwrap().len(), 1);
+    let cursor = first["next"].as_str().unwrap().to_string();
+    let (_, second) = search(
+        &db,
+        Role::Doctor,
+        &format!("/patients/search?limit=1&after={cursor}"),
+        body.clone(),
+    )
+    .await;
+    assert_ne!(second["items"][0]["id"], first["items"][0]["id"]);
+    assert_eq!(second["next"], Value::Null);
+    let all = json!({"last_name": "Testwell", "include_archived": true});
+    let (_, with_archived) = search(&db, Role::Admin, "/patients/search", all).await;
+    assert_eq!(with_archived["items"].as_array().unwrap().len(), 3);
+    let viewed: i64 =
+        sqlx::query_scalar("select count(*) from audit.entries where action = 'viewed'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(viewed, 1 + 1 + 3);
+}
+
+#[sqlx::test(migrations = false)]
+async fn search_refuses_empty_unknown_and_unallowed_requests(db: PgPool) {
+    migrated(&db).await;
+    for body in [
+        json!({}),
+        json!({"last_name": "  "}),
+        json!({"nickname": "Sam"}),
+    ] {
+        let (status, error) = search(&db, Role::Nurse, "/patients/search", body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(error["code"], "invalid");
+    }
+    let bad_cursor = search(
+        &db,
+        Role::Nurse,
+        "/patients/search?after=Testwell",
+        json!({"last_name": "a"}),
+    )
+    .await;
+    assert_eq!(bad_cursor.0, StatusCode::BAD_REQUEST);
+    let manager = search(
+        &db,
+        Role::Manager,
+        "/patients/search",
+        json!({"last_name": "a"}),
+    )
+    .await;
+    assert_eq!(manager.0, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrations = false)]
+async fn finding_one_patient_in_a_million_takes_under_50_ms(db: PgPool) {
+    migrated(&db).await;
+    sqlx::query(
+        "insert into patients.patients (id, first_name, last_name, birth_date, sex, medical_record_number) \
+         select gen_random_uuid(), 'First' || (n % 5000), 'Last' || (n % 20011), \
+         date '1940-01-01' + (n % 30000), 'unknown', 'MRN-' || n \
+         from generate_series(1, 1000000) as n",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query("analyze patients.patients")
+        .execute(&db)
+        .await
+        .unwrap();
+    let (first, last, born): (String, String, chrono::NaiveDate) = sqlx::query_as(
+        "select first_name, last_name, birth_date from patients.patients \
+         where medical_record_number = 'MRN-777777'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let wanted = [
+        json!({"medical_record_number": "MRN-777777"}),
+        json!({"last_name": last, "first_name": first, "birth_date": born}),
+    ];
+    for body in wanted {
+        let started = std::time::Instant::now();
+        let (status, found) = search(&db, Role::Nurse, "/patients/search", body).await;
+        let took = started.elapsed();
+        assert_eq!(status, StatusCode::OK);
+        assert!(!found["items"].as_array().unwrap().is_empty());
+        assert!(took < std::time::Duration::from_millis(50), "took {took:?}");
+    }
+}

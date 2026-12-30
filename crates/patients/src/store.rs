@@ -1,9 +1,9 @@
 use chrono::Utc;
 use platform::Event;
-use sqlx::{PgConnection, PgTransaction};
+use sqlx::{PgConnection, PgTransaction, QueryBuilder};
 use uuid::Uuid;
 
-use crate::model::{NewPatient, Patient};
+use crate::model::{NewPatient, Patient, Search, Summary};
 
 pub async fn lock_name(tx: &mut PgConnection, patient: &NewPatient) -> sqlx::Result<()> {
     sqlx::query(
@@ -74,4 +74,54 @@ pub async fn announce(
         },
     )
     .await
+}
+
+fn like_prefix(text: &str) -> String {
+    let mut pattern = String::with_capacity(text.len() + 1);
+    for letter in text.to_lowercase().chars() {
+        if matches!(letter, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    pattern.push('%');
+    pattern
+}
+
+pub async fn find(
+    tx: &mut PgConnection,
+    search: &Search,
+    after: Option<Uuid>,
+    limit: i64,
+) -> sqlx::Result<Vec<Summary>> {
+    let mut query = QueryBuilder::new(
+        "select id, version, first_name, last_name, birth_date, medical_record_number, archived \
+         from patients.patients where true",
+    );
+    if let Some(name) = &search.last_name {
+        query
+            .push(" and lower(last_name) like ")
+            .push_bind(like_prefix(name));
+    }
+    if let Some(name) = &search.first_name {
+        query
+            .push(" and lower(first_name) like ")
+            .push_bind(like_prefix(name));
+    }
+    if let Some(day) = search.birth_date {
+        query.push(" and birth_date = ").push_bind(day);
+    }
+    if let Some(number) = &search.medical_record_number {
+        query
+            .push(" and medical_record_number = ")
+            .push_bind(number);
+    }
+    if !search.include_archived {
+        query.push(" and not archived");
+    }
+    if let Some(id) = after {
+        query.push(" and id > ").push_bind(id);
+    }
+    query.push(" order by id limit ").push_bind(limit);
+    query.build_query_as().fetch_all(tx).await
 }
