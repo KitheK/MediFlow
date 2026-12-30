@@ -256,3 +256,19 @@ test('signing out from another page deletes the pass key', async () => {
   setAccessToken(null);
   await vi.waitFor(async () => expect(await loadPass()).toBeNull());
 });
+
+test('a page load after signing out deletes the pass key before anything else', async () => {
+  await savePass({ owner: 'u1', passId: 'p1', appointmentId: 'a1', label, key: await importSecret(hex(vectors.secret_hex)) });
+  setAccessToken(null);
+  vi.resetModules();
+  const fresh = await import('./watch');
+  fresh.watchSignOut(10);
+  await vi.waitFor(async () => expect(await loadPass()).toBeNull());
+});
+
+test('leaving the page without a token deletes the pass key', async () => {
+  await savePass({ owner: 'u1', passId: 'p1', appointmentId: 'a1', label, key: await importSecret(hex(vectors.secret_hex)) });
+  setAccessToken(null);
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(async () => expect(await loadPass()).toBeNull());
+});

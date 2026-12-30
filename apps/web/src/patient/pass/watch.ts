@@ -3,13 +3,18 @@ import { forgetPass } from './store';
 
 let started = false;
 
-export function watchSignOut(every = 500) {
+export function watchSignOut(every = 100) {
   if (started) return;
   started = true;
   let had = getAccessToken() !== null;
-  setInterval(() => {
+  if (!had) void forgetPass();
+  const check = () => {
     const has = getAccessToken() !== null;
-    if (had && !has) void forgetPass();
+    if (!has && had) void forgetPass();
     had = has;
-  }, every);
+  };
+  setInterval(check, every);
+  window.addEventListener('pagehide', () => {
+    if (getAccessToken() === null) void forgetPass();
+  });
 }
