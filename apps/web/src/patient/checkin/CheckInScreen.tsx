@@ -64,7 +64,7 @@ export function CheckInScreen({ client }: { client: Client }) {
   const onCode = useCallback((code: string) => submit(code), [submit]);
   const onFail = useCallback(() => {
     setScanning(false);
-    setProblem("The camera couldn't be used. Type the code instead, or allow the camera and try again.");
+    setProblem("The camera couldn't be used. Allow the camera and try again, or ask at the front desk.");
   }, []);
 
   if (done) {

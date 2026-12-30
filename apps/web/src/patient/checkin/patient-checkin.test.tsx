@@ -3,7 +3,10 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { createApiClient } from 'api-client';
 import { CheckInScreen } from './CheckInScreen';
+import { decodeQR } from 'qr/decode.js';
 import { cleanCode, NOT_ACCEPTED, SERVER_TROUBLE } from './checkin';
+
+vi.mock('qr/decode.js', () => ({ decodeQR: vi.fn() }));
 
 const base = 'http://fake.test';
 const hospital = '019b5a00-0000-7000-8000-000000000001';
@@ -90,9 +93,31 @@ test('Check in waits for a code', () => {
   expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled();
 });
 
-test('the scan button is only offered when the phone can read codes', () => {
+test('the scan button is only offered when the phone has a camera', () => {
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
   show();
   expect(screen.queryByRole('button', { name: 'Scan the code' })).toBeNull();
+});
+
+test('without BarcodeDetector the camera picture is still read', async () => {
+  const stop = vi.fn();
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop }] }) } });
+  delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector;
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(2);
+  vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(2);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: () => undefined,
+    getImageData: () => ({ width: 2, height: 2, data: new Uint8ClampedArray(16) }),
+  } as unknown as CanvasRenderingContext2D);
+  vi.mocked(decodeQR).mockReturnValue('MFC1.picture');
+  const bodies: unknown[] = [];
+  serve(() => HttpResponse.json(visit), bodies);
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan the code' }));
+  expect(await screen.findByText('You are checked in')).toBeInTheDocument();
+  expect(bodies).toEqual([{ code: 'MFC1.picture' }]);
+  await waitFor(() => expect(stop).toHaveBeenCalled());
 });
 
 test('a scanned code checks in and the camera stops', async () => {
@@ -125,7 +150,14 @@ test('typing a percent sign sends it as it is', async () => {
   expect(bodies).toEqual([{ code: '50%' }]);
 });
 
-test('a server failure and an expired sign-in have their own message', async () => {
+test('an expired sign-in tells the patient to sign in again', async () => {
+  serve(() => HttpResponse.json({}, { status: 401 }));
+  show();
+  typeAndSend('MFC1.abc');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(SERVER_TROUBLE));
+});
+
+test('a server failure has its own message', async () => {
   serve(() => HttpResponse.json({}, { status: 500 }));
   show();
   typeAndSend('MFC1.abc');
