@@ -66,7 +66,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | `patients` | Patients and their own details. E3-3 parts 1 to 5 have registering, opening, search, change, archive, contacts, history and matching fields | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
-| `medicines` | Allergies, medicines and safety notes | E3-4 |
+| `medicines` | Allergies, medicines and safety notes. Adding and listing are built, but not yet mounted in a service | E3-4 |
 | `findings` | Conditions, procedures, vaccinations and tests | E3-5 |
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
@@ -212,7 +212,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
+- What the modules do, except `audit`, part of `patients` and the first part of `medicines`. Opening one entry, changing, stopping and correcting an allergy, medicine or safety note, and keeping each old version, is the next part of E3-4. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
@@ -241,3 +241,14 @@ curl -i http://localhost:8080/nowhere
 
 Only nurses, doctors and admins may use them, except the matching-fields call, which answers only to `mpi`. `mpi` reading a patient is written to the history as a view of the part `matching_fields`, under one fixed ID that stands for `mpi`. Registering writes to the history in the same transaction and announces
 `patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving announce `patient.changed` and `patient.archived`.
+
+## Allergies, medicines and safety notes
+
+`medicines` keeps these three lists for a patient in `medicines.entries`, under the clinical contract's address `/patients/{patient_id}/clinical/{kind}`, where `kind` is `allergy`, `medicine` or `safety_note`. Any other kind answers 404, because `findings` (E3-5) owns it. Nothing mounts this address in a service yet, so it is tested but not reachable. Only nurses, doctors and admins may use it. It holds lists only: a medicine's dose is text the prescriber wrote, and MediFlow never works out or checks one.
+
+| Address | What it does |
+| --- | --- |
+| `GET .../{kind}` | Lists entries, newest first, in pages, and records the view. An empty list means nobody has asked yet |
+| `POST .../{kind}` | Adds an entry with a code, name, date and source. The server sets the author. An allergy may have a severity, a medicine a dose, and a field that does not suit the kind answers 422. An archived patient answers 409 |
+
+**"No known allergies" is an answer, "not asked yet" is an empty list.** The first is one active allergy named `No known allergies` with the code value `NKA`. It cannot be added beside another active allergy, and an allergy cannot be added beside it: both answer 409. Entries are never deleted, and the code, author and source never change. The history names who added or viewed an entry, never what it says.
