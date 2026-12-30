@@ -92,7 +92,9 @@ impl NewEntry {
         if self.name.is_empty() || self.name.chars().count() > 200 {
             problems.push(("name", "invalid"));
         }
-        if self.is_no_known_allergies(kind) && self.name != NO_KNOWN_ALLERGIES {
+        if kind == "allergy"
+            && (self.code.value == NKA) != self.name.eq_ignore_ascii_case(NO_KNOWN_ALLERGIES)
+        {
             problems.push(("name", "invalid"));
         }
         if self.code.system.is_empty() || self.code.value.is_empty() {

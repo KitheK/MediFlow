@@ -200,3 +200,65 @@ async fn pages_run_newest_first(db: PgPool) {
     assert_eq!(second["items"][0]["name"], "One");
     assert_eq!(second["next"], Value::Null);
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_resolved_allergy_can_sit_beside_no_known_allergies(db: PgPool) {
+    let amara = patient(&db).await;
+    let url = base(amara, "allergy");
+    let nka = json!({"code": {"system": "mediflow-sample", "value": "NKA"}, "name": "No known allergies",
+        "on_date": "2026-12-20", "source": {"type": "staff", "name": null}});
+    nurse(&db, Method::POST, &url, nka).await;
+    let mut childhood = allergy("Penicillin", "ALG-PEN");
+    childhood["status"] = json!("resolved");
+    let (status, _) = nurse(&db, Method::POST, &url, childhood).await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_resolved_no_known_allergies_can_sit_beside_an_allergy(db: PgPool) {
+    let amara = patient(&db).await;
+    let url = base(amara, "allergy");
+    nurse(&db, Method::POST, &url, allergy("Penicillin", "ALG-PEN")).await;
+    let nka = json!({"code": {"system": "mediflow-sample", "value": "NKA"}, "name": "No known allergies",
+        "on_date": "2026-12-20", "source": {"type": "staff", "name": null}, "status": "resolved"});
+    let (status, _) = nurse(&db, Method::POST, &url, nka).await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_active_allergy_cannot_be_added_beside_no_known_allergies(db: PgPool) {
+    let amara = patient(&db).await;
+    let url = base(amara, "allergy");
+    let nka = json!({"code": {"system": "mediflow-sample", "value": "NKA"}, "name": "No known allergies",
+        "on_date": "2026-12-20", "source": {"type": "staff", "name": null}});
+    nurse(&db, Method::POST, &url, nka).await;
+    let (status, _) = nurse(&db, Method::POST, &url, allergy("Penicillin", "ALG-PEN")).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_name_no_known_allergies_needs_the_code_nka(db: PgPool) {
+    let amara = patient(&db).await;
+    let (status, _) = nurse(
+        &db,
+        Method::POST,
+        &base(amara, "allergy"),
+        allergy("No known allergies", "nka"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_refused_role_cannot_add(db: PgPool) {
+    let amara = patient(&db).await;
+    let (status, _) = send(
+        &db,
+        Role::Viewer,
+        Method::POST,
+        &base(amara, "allergy"),
+        allergy("Penicillin", "ALG-PEN"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}

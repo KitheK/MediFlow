@@ -216,7 +216,7 @@ async fn add(
     let mut tx = app.db.begin().await?;
     open_patient(&mut tx, patient).await?;
     let entry = Uuid::now_v7();
-    if kind == "allergy" {
+    if kind == "allergy" && new.status.as_deref() == Some("active") {
         guard_allergies(&mut tx, patient, entry, no_known_allergies).await?;
     }
     let saved: Row = sqlx::query_as(
