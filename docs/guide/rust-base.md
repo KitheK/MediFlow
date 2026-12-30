@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` does real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. Every other address except `/health/live` answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register and open a patient (below). Every other address except `/health/live`, the history and those two answers "not built" or "not found".
 
 ## How it works
 
@@ -56,14 +56,14 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` is built. The others are empty so
-far: their address, such as `/patients`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live` and the history of a record, answers 404, "not found".
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and the first part of `patients` are built. The others are empty so
+far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
+every event. Any other address in `core`, except `/health/live`, the history of a record and the two `patients` addresses below, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
 | `audit` | The history of who saw and changed what | E7-2 |
-| `patients` | Patients and their own details | E3-3, E3-6 |
+| `patients` | Patients and their own details. E3-3 part 1 has registering and opening | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes | E3-4 |
@@ -130,7 +130,7 @@ didn't answer.
 - A request with a body over the size limit is refused with 413, and one that takes longer than the time limit with 408. Neither reaches the handler's answer, and both are refused cleanly.
 - When a service is told to stop (Ctrl+C or the stop signal of a restart), it stops taking new requests, finishes every request already in progress and only then exits. No answer is cut off.
 - `/health/live` answers 200 while the program runs. `platform::ready` gives a `/health/ready` address that answers 200 while the database answers and 503 when it doesn't. A service adds it to its router when it wants it.
-- Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
+- Errors use `ApiError`: 400, 404, 409 or 500 with the shared shape from `contracts/common.yaml`, such as `{"code":"outdated_version","message":"Somebody else changed this. Open it again, then make your change."}`. The 409 code is `outdated_version`, except that registering a patient who may already exist answers 409 `possible_duplicate`. A database or other internal error always answers 500 `internal`, and its text is never sent or logged, because it could hold a value.
 - Logs are JSON, one INFO line per request with its method, address, status and time, for successful requests too. The address is written as the program defines it, such as `/patients/{patient_id}`, and never as it was typed. An unknown one is written as `no such address`. So a name typed into an address, a body, a header or a query never appears. Tests send made-up names through each of these and check that none was written.
 - Traces are sent with OpenTelemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each request is one span holding its method and route pattern, the same two things the log holds, and nothing else: no log lines, no headers, no body. A test sends made-up names through an address, a header, a query and a body and checks that no exported span has any of them.
 
@@ -204,17 +204,31 @@ cargo run -p core-service
 Then ask it for something in another. The first answers 501 and the second 404. Ctrl+C stops `core`.
 
 ```bash
-curl -i http://localhost:8080/patients
+curl -i http://localhost:8080/resources
 curl -i http://localhost:8080/nowhere
 ```
 
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit`. The issue that builds each one is in the table above.
+- What the modules do, except `audit` and part of `patients`. `patients` still lacks search (E3-3 part 2), changing and archiving (part 3), contacts, a patient's own `/my` addresses, its history address, the matching-fields call for `mpi` and the refusal to archive a patient in a bed (the rest of E3-3).
+- What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
 - One command that starts the whole system (E1-4).
 - Services asking for their own token before they call each other. Reading such a token works.
 - Emergency access at another hospital is refused until its use can be saved in the patient's history.
 - Everything about passes except the changing code itself: issuing, scanning and the signed permission.
+
+## Patients
+
+`patients` keeps one table, `patients.patients`. A new patient starts at `version` 1; later saves will raise it by one.
+
+| Address | What it does |
+| --- | --- |
+| `POST /patients` | Registers a patient. The same first name, last name and birth date as an active patient answers 409 `possible_duplicate` until the request sends `confirm_duplicate`. A medical record number already in use answers 422 |
+| `GET /patients/{patient_id}` | Opens one patient and records the view. An unknown one answers 404 |
+
+Only nurses, doctors and admins may use them. Registering writes to the history in the same transaction and announces
+`patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Search, changing and archiving come
+in the next parts of E3-3.
