@@ -190,14 +190,15 @@ async fn mpi_reads_matching_fields_and_unknown_ids_are_left_out(db: PgPool) {
     assert_eq!(list[0]["email"], Value::Null);
     assert!(list[0].get("insurance_number").is_none());
     assert!(list[0].get("medical_record_number").is_none());
-    let recorded: i64 = sqlx::query_scalar(
-        "select count(*) from audit.entries where part = 'matching_fields' and action = 'viewed' and record = $1::text::uuid",
+    let readers: Vec<Uuid> = sqlx::query_scalar(
+        "select person from audit.entries where part = 'matching_fields' and action = 'viewed' and record = $1::text::uuid",
     )
     .bind(patient["id"].as_str().unwrap())
-    .fetch_one(&db)
+    .fetch_all(&db)
     .await
     .unwrap();
-    assert_eq!(recorded, 1);
+    assert_eq!(readers.len(), 1);
+    assert_eq!(readers[0].get_version_num(), 7);
 }
 
 #[sqlx::test(migrations = false)]

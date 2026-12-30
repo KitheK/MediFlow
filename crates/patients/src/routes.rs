@@ -351,13 +351,7 @@ struct Matches {
     patients: Vec<Matching>,
 }
 
-fn service_person(name: &str) -> Uuid {
-    let mut bytes = [0u8; 16];
-    for (slot, byte) in bytes.iter_mut().zip(name.bytes()) {
-        *slot = byte;
-    }
-    Uuid::from_bytes(bytes)
-}
+const MPI: Uuid = Uuid::from_u128(0x019b_6c3e_7a00_7000_8000_6d70_6900_0000);
 
 async fn matching_fields(
     State(app): State<App>,
@@ -374,7 +368,7 @@ async fn matching_fields(
     patient_ids.sort();
     patient_ids.dedup();
     let reader = Actor {
-        person: service_person(&service.name),
+        person: MPI,
         role: Role::Viewer,
         hospital: None,
         emergency_reason: None,
