@@ -65,6 +65,7 @@ every request under `/api` to the Python server on port 8000. So the browser tal
   with Tab and works it with Enter or Space. The header says which way it is sorted, and a hidden message announces
   the change. A table with no rows shows an empty state instead. A status always has an icon and a word, never colour
   alone, and its colours pass the contrast test. Admissions and Beds and equipment use the table, status label and heading, and the scan page uses the heading.
+- **Installing:** on Android and iPhone the app can be added to the home screen. It opens full screen with the teal MediFlow colour and the heartbeat mark. A small background file keeps only the app's own files, such as its pages' code, styles and icons, so the start page opens when the phone is offline. It never keeps anything that came from the servers, so no medical detail is stored by it. When the person signs out, everything it kept is deleted. This works only in the built app, not in `make web-start`.
 - **The app mark:** a heartbeat that draws an M. `apps/web/public` holds it as the browser tab icon, the phone
   home-screen icons and the install manifest, so the tab no longer asks for missing files.
 - **The contract client:** `api-client` turns every file in `contracts/openapi` into TypeScript types each time it is
