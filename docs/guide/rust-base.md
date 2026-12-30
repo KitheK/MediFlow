@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history and the `patients` addresses below answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit`, `patients` and part 1 of `findings` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history and the `patients` addresses below answers "not built" or "not found".
 
 ## How it works
 
@@ -67,7 +67,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes | E3-4 |
-| `findings` | Conditions, procedures, vaccinations and tests | E3-5 |
+| `findings` | Conditions, procedures, vaccinations and tests. E3-5 part 1 adds and lists entries | E3-5 |
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
 | `scheduling` | Appointments | E5-2 |
@@ -212,7 +212,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
+- What the modules do, except `audit`, part of `patients` and part 1 of `findings`. `findings` cannot yet open or change one entry, keep old versions, link a result to its request or take a severity (E3-5 part 2), and it answers 404 for allergies, medicines and safety notes until `medicines` (E3-4) takes them. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
@@ -241,3 +241,16 @@ curl -i http://localhost:8080/nowhere
 
 Only nurses, doctors and admins may use them, except the matching-fields call, which answers only to `mpi`. `mpi` reading a patient is written to the history as a view of the part `matching_fields`, under one fixed ID that stands for `mpi`. Registering writes to the history in the same transaction and announces
 `patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving announce `patient.changed` and `patient.archived`.
+
+## Findings
+
+`findings` keeps `findings.entries`. It serves five of the eight kinds in the clinical contract: `condition`, `procedure`, `vaccination`, `test_request` and `test_result`. Allergies, medicines and safety notes belong to `medicines` (E3-4) and answer 404 here. Part 1 has two addresses.
+
+| Address | What it does |
+| --- | --- |
+| `GET /patients/{patient_id}/clinical/{kind}` | Lists entries newest first in pages, including withdrawn ones, and records each view. An unknown patient answers 404 |
+| `POST /patients/{patient_id}/clinical/{kind}` | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422 |
+
+- A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
+- A new test request is always `active`.
+- Adding is in the history and sends the event `finding.added`, with ids and the kind only.
