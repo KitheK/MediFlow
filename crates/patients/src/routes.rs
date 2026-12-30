@@ -12,7 +12,7 @@ use platform::{ApiError, App};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::model::{NewPatient, Patient, Problems, Search, Summary};
+use crate::model::{Archive, Change, NewPatient, Patient, Problems, Search, Summary};
 use crate::store;
 
 #[derive(Debug)]
@@ -67,7 +67,8 @@ pub fn router() -> Router<App> {
     Router::new()
         .route("/patients", post(register))
         .route("/patients/search", post(search))
-        .route("/patients/{patient_id}", get(open))
+        .route("/patients/{patient_id}", get(open).patch(change))
+        .route("/patients/{patient_id}/archive", post(archive))
 }
 
 fn checked(problems: Problems) -> Result<(), Refusal> {
@@ -223,4 +224,107 @@ async fn search(
     }
     tx.commit().await?;
     Ok(Json(Found { items, next }))
+}
+
+fn parse_change(body: &[u8]) -> Result<Change, Refusal> {
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return Err(Refusal::Invalid(vec![]));
+    };
+    if let Ok(change) = serde_json::from_value(value.clone()) {
+        return Ok(change);
+    }
+    let Some(sent) = value.as_object() else {
+        return Err(Refusal::Invalid(vec![]));
+    };
+    let mut problems = Problems::new();
+    if !sent.contains_key("version") {
+        problems.push(("version", "required"));
+    }
+    for field in FIELDS.iter().take(10).copied().chain(["version"]) {
+        let Some(given) = sent.get(field) else {
+            continue;
+        };
+        let mut probe = json!({ "version": 1 });
+        probe[field] = given.clone();
+        if serde_json::from_value::<Change>(probe).is_err() {
+            problems.push((field, "invalid"));
+        }
+    }
+    Err(Refusal::Invalid(problems))
+}
+
+fn patient_id(id: &str) -> Result<Uuid, Refusal> {
+    id.parse::<Uuid>().map_err(|_| Refusal::NotFound)
+}
+
+fn outdated() -> Refusal {
+    Refusal::Failed(ApiError::Conflict)
+}
+
+async fn change(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Result<Json<Patient>, Refusal> {
+    access::allow(&actor, "change_patient", None)?;
+    let id = patient_id(&id)?;
+    let change = parse_change(&body)?;
+    let version = change.version;
+    let mut tx = app.db.begin().await?;
+    let now = store::lock(&mut tx, id).await?.ok_or(Refusal::NotFound)?;
+    if version != now.version {
+        return Err(outdated());
+    }
+    if now.archived {
+        return Err(Refusal::Conflict(
+            "patient_archived",
+            "This patient is archived and can't be changed.",
+        ));
+    }
+    let mut merged = change.merged(&now);
+    checked(merged.check())?;
+    let fields = merged.differences(&now);
+    if fields.is_empty() {
+        return Ok(Json(now));
+    }
+    let saved = match store::update(&mut tx, id, &merged).await {
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => {
+            return Err(Refusal::Invalid(vec![("medical_record_number", "taken")]));
+        }
+        other => other?,
+    };
+    audit::record(&mut tx, entry(&actor, Action::Changed, id, &fields)).await?;
+    store::announce(&mut tx, "patient.changed", &saved).await?;
+    tx.commit().await?;
+    Ok(Json(saved))
+}
+
+async fn archive(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Result<Json<Patient>, Refusal> {
+    access::allow(&actor, "archive_patient", None)?;
+    let id = patient_id(&id)?;
+    let Ok(Archive { version }) = serde_json::from_slice(&body) else {
+        return Err(Refusal::Invalid(vec![("version", "required")]));
+    };
+    let mut tx = app.db.begin().await?;
+    let now = store::lock(&mut tx, id).await?.ok_or(Refusal::NotFound)?;
+    if version != now.version {
+        return Err(outdated());
+    }
+    if now.archived {
+        return Err(Refusal::Conflict(
+            "patient_archived",
+            "This patient is already archived.",
+        ));
+    }
+    let saved = store::archive(&mut tx, id).await?;
+    audit::record(&mut tx, entry(&actor, Action::Archived, id, &[])).await?;
+    store::announce(&mut tx, "patient.archived", &saved).await?;
+    tx.commit().await?;
+    Ok(Json(saved))
 }
