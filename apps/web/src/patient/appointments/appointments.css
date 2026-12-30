@@ -1,0 +1,94 @@
+.mf-visits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.mf-visits h1,
+.mf-visits h2 {
+  font-weight: 700;
+}
+
+.mf-visits-actions .mf-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mf-visits h1 {
+  margin: 0;
+  font-size: var(--font-size-heading);
+}
+
+.mf-visits h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-reading);
+}
+
+.mf-visits p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-visits section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mf-visits-error {
+  color: var(--color-danger-700);
+}
+
+.mf-visit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.mf-visit-request {
+  background: var(--color-marigold-100);
+  border: 2px dashed var(--color-marigold-900);
+}
+
+.mf-visit-booked {
+  background: var(--color-paper);
+  border: 2px solid var(--color-teal-700);
+}
+
+.mf-visit-past {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  color: var(--color-ink-600);
+}
+
+.mf-visit-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.mf-visit-when {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mf-visits-actions,
+.mf-visits-move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mf-visits-form {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}

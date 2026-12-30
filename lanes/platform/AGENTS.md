@@ -67,6 +67,7 @@ The Rust base, gateway, cache, containers, backups, releases, safety documents a
 ## Automatic merging
 
 - Kithe asked on 2026-12-27 for every pull request that passes to merge by itself, and reads the guide in `docs/guide/` instead of each change. That replaces "Kithe merges" in the plan.
+- **Designs that wait.** On 2026-12-30 Kithe said web changes merge by themselves unless they are "major changes to the overall design of the website" or something Kithe "explicitly asked for as a visual change". `reason_to_show` counts changed lines in the files every page shares, so no AI judges what is major. Of the merges up to that day, only those that first built the tokens, forms, dialogs, frames and old styles reach the limit. New menu entries, single pages and component code don't count. The hold comes after the review, so Kithe only sees finished work, and the next pull request goes ahead. A waiting one still counts as one of its lane's two.
 - `tools/merge.py` decides, and no AI takes part. It needs both `ci` and `cursor-review`, because tests alone don't show that a change does what its issue asks.
 - **It is a job in `build.yml`,** because it needs the same wake-ups as the loop. Its token can write, so it runs only the code on `main` and has no secrets.
 - **The scope check counts when it has run.** Until its policy is set it never starts, and waiting for it would stop every merge. The reviewer checks the files as well.
