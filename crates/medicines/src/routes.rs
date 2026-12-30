@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgTransaction, types::Json as Jsonb};
 use uuid::Uuid;
 
-use crate::model::{KINDS, NKA, NewEntry, Problems, Row};
+use crate::model::{Change, KINDS, NKA, NewEntry, Problems, Row};
 
 #[derive(Debug)]
 pub enum Refusal {
@@ -61,10 +61,15 @@ impl IntoResponse for Refusal {
 }
 
 pub fn router() -> Router<App> {
-    Router::new().route(
-        "/patients/{patient_id}/clinical/{kind}",
-        get(list).post(add),
-    )
+    Router::new()
+        .route(
+            "/patients/{patient_id}/clinical/{kind}",
+            get(list).post(add),
+        )
+        .route(
+            "/patients/{patient_id}/clinical/{kind}/{entry_id}",
+            get(open).patch(change),
+        )
 }
 
 fn id(text: &str) -> Result<Uuid, Refusal> {
@@ -90,13 +95,15 @@ fn checked(problems: Problems) -> Result<(), Refusal> {
     }
 }
 
-async fn open_patient(tx: &mut PgConnection, patient: Uuid) -> Result<(), Refusal> {
-    let archived: bool =
-        sqlx::query_scalar("select archived from patients.patients where id = $1 for update")
-            .bind(patient)
-            .fetch_optional(tx)
-            .await?
-            .ok_or(Refusal::NotFound)?;
+async fn lock_patient(tx: &mut PgConnection, patient: Uuid) -> Result<bool, Refusal> {
+    sqlx::query_scalar("select archived from patients.patients where id = $1 for update")
+        .bind(patient)
+        .fetch_optional(tx)
+        .await?
+        .ok_or(Refusal::NotFound)
+}
+
+fn archived_refusal(archived: bool) -> Result<(), Refusal> {
     if archived {
         return Err(Refusal::Conflict(
             "patient_archived",
@@ -104,6 +111,10 @@ async fn open_patient(tx: &mut PgConnection, patient: Uuid) -> Result<(), Refusa
         ));
     }
     Ok(())
+}
+
+async fn open_patient(tx: &mut PgConnection, patient: Uuid) -> Result<(), Refusal> {
+    archived_refusal(lock_patient(tx, patient).await?)
 }
 
 async fn note(
@@ -211,7 +222,7 @@ async fn add(
     access::allow(&actor, "add_clinical_entry", None)?;
     let (patient, kind) = (id(&patient)?, kind(&word)?);
     let mut new: NewEntry = parse(&body)?;
-    checked(new.check(kind))?;
+    checked(new.check(kind, &["active", "resolved"]))?;
     let no_known_allergies = new.is_no_known_allergies(kind);
     let mut tx = app.db.begin().await?;
     open_patient(&mut tx, patient).await?;
@@ -237,7 +248,112 @@ async fn add(
     .bind(&new.notes)
     .fetch_one(&mut *tx)
     .await?;
+    keep_version(&mut tx, entry, actor.person).await?;
     note(&mut tx, &actor, Action::Created, kind, entry, patient, &[]).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(saved)))
+}
+
+async fn keep_version(tx: &mut PgConnection, entry: Uuid, by: Uuid) -> Result<(), Refusal> {
+    sqlx::query(
+        "insert into medicines.entry_versions (entry_id, version, snapshot, changed_by) \
+         select id, version, to_jsonb(e), $2 from medicines.entries e where id = $1",
+    )
+    .bind(entry)
+    .bind(by)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+async fn open(
+    State(app): State<App>,
+    actor: Actor,
+    Path((patient, word, entry)): Path<(String, String, String)>,
+) -> Result<Json<Row>, Refusal> {
+    access::allow(&actor, "get_clinical_entry", None)?;
+    let (patient, kind, entry) = (id(&patient)?, kind(&word)?, id(&entry)?);
+    let mut tx = app.db.begin().await?;
+    let row: Row = sqlx::query_as(
+        "select * from medicines.entries where id = $1 and patient_id = $2 and kind = $3",
+    )
+    .bind(entry)
+    .bind(patient)
+    .bind(kind)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Refusal::NotFound)?;
+    note(&mut tx, &actor, Action::Viewed, kind, entry, patient, &[]).await?;
+    tx.commit().await?;
+    Ok(Json(row))
+}
+
+async fn change(
+    State(app): State<App>,
+    actor: Actor,
+    Path((patient, word, entry)): Path<(String, String, String)>,
+    body: Bytes,
+) -> Result<Json<Row>, Refusal> {
+    access::allow(&actor, "change_clinical_entry", None)?;
+    let (patient, kind, entry) = (id(&patient)?, kind(&word)?, id(&entry)?);
+    let change: Change = parse(&body)?;
+    let sent = change.version;
+    let mut tx = app.db.begin().await?;
+    let archived = lock_patient(&mut tx, patient).await?;
+    let stored: Row = sqlx::query_as(
+        "select * from medicines.entries where id = $1 and patient_id = $2 and kind = $3 for update",
+    )
+    .bind(entry)
+    .bind(patient)
+    .bind(kind)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Refusal::NotFound)?;
+    if stored.version != sent {
+        return Err(Refusal::Failed(ApiError::Conflict));
+    }
+    archived_refusal(archived)?;
+    if stored.status == "entered_in_error" {
+        return Err(Refusal::Conflict(
+            "entry_withdrawn",
+            "This entry was withdrawn and can't be changed.",
+        ));
+    }
+    let mut merged = change.merge(&stored);
+    checked(merged.check(kind, &["active", "resolved", "entered_in_error"]))?;
+    let fields = stored.differs(&merged);
+    if fields.is_empty() {
+        return Ok(Json(stored));
+    }
+    if kind == "allergy" && merged.status.as_deref() == Some("active") && stored.status != "active"
+    {
+        let none = merged.is_no_known_allergies(kind);
+        guard_allergies(&mut tx, patient, entry, none).await?;
+    }
+    let saved: Row = sqlx::query_as(
+        "update medicines.entries set name = $2, on_date = $3, status = $4, severity = $5, dose = $6, \
+         notes = $7, version = version + 1, changed_at = now() where id = $1 returning *",
+    )
+    .bind(entry)
+    .bind(&merged.name)
+    .bind(merged.on_date)
+    .bind(&merged.status)
+    .bind(&merged.severity)
+    .bind(&merged.dose)
+    .bind(&merged.notes)
+    .fetch_one(&mut *tx)
+    .await?;
+    keep_version(&mut tx, entry, actor.person).await?;
+    note(
+        &mut tx,
+        &actor,
+        Action::Changed,
+        kind,
+        entry,
+        patient,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(saved))
 }

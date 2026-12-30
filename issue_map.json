@@ -1227,8 +1227,8 @@
         "Corrections add a new version and keep the old one"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "medicines"
