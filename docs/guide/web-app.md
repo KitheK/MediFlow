@@ -115,7 +115,7 @@ Home greets the patient by first name. Anything waiting for their answer comes f
 
 My record (`/patient/record`) lists, newest first, every time the patient's record was looked at or changed, in plain words such as "A change was made to your details (phone)". It names what was touched, never the old or new values and never which member of staff. It shows the first page and a Show older entries button reads the next. A failed load says so instead of showing an empty list.
 
-My details (`/patient/details`) shows name, date of birth, insurance provider and insurance number as read-only text, with a line saying to show papers at the hospital's reception desk to correct them. Phone, email and address can be edited, and Save my details sends at once, only the fields that changed, with the version. If somebody else saved first, the server's message is shown and what was typed stays. After a save, the list of recent changes and views below reloads, so the change appears in it. If the connection drops during a save, the page says MediFlow couldn't be reached and the button works again. Show older entries is disabled while it loads. These pages need the patients and history servers, which do not answer yet, so for now they show that they can't load.
+My details (`/patient/details`) shows name, date of birth, insurance provider and insurance number as read-only text, with a line saying to show papers at the hospital's reception desk to correct them. Phone, email and address can be edited, and Save my details sends at once, only the fields that changed, with the version. If somebody else saved first, the server's message is shown and what was typed stays. Below it, Your contacts lists the contacts on file, each with its phone, email and an Emergency contact box; Save for one contact sends at once, only what changed, with that contact's version. A refusal shows the server's message and keeps what was typed. After a save, the list of recent changes and views below reloads, so the change appears in it. If the connection drops during a save, the page says MediFlow couldn't be reached and the button works again. Show older entries is disabled while it loads. These pages need the patients and history servers, which do not answer yet, so for now they show that they can't load.
 
 The frame and Home are laid out to work at 320 pixels wide and with text enlarged to 200%: no text box has a fixed height, long words wrap, and the page scrolls between the bar and the menu. The 44 pixel Sign out button is the only fixed size. Move and Cancel, shown on the mock-up, wait for the Visits page.
 
@@ -126,6 +126,14 @@ Staff open `/staff/scan`. A hand scanner types the code into the box and presses
 After yes, the care view opens. It lists what is shown (allergies, current medicines and safety notes) and what is not shown, and it closes by itself after 15 minutes. The sections themselves are not filled in yet, because core has no care view until E6-6. The contract lets only nurses and doctors scan. The page opens for nurses, doctors and admins (the roles that can open Patients), and a manager is refused. It is not in the menu yet, so staff must know the address. The sections are marked on the page as not filled in. A confirm step closes when its scan expires after two minutes. Once staff press yes, the answer is used only if the scan is still open, and "No, cancel" waits until the answer comes. The camera stops after it reads one code.
 
 The page is ready, but a scan can't succeed yet. Nothing answers the Care Pass addresses: the pass server answers 501 and the Python server behind `make web-start` has no `/scans`.
+
+## Unsure patient matches
+
+Doctors and admins open `/staff/matches`. It lists records the system thinks may belong to the same person, with a score, and a Compare button on each. Compare loads both records and shows them side by side in a table: field, first record, second record and a Difference column. A field that differs says "Differs" and has a coloured row, and one that matches says "Same", so the difference is clear without colour. A missing value reads "Not recorded". Above the table, the page counts how many fields differ.
+
+Under the table the person chooses. Join records asks for confirmation first. Keep apart refuses the match. Decide later closes the comparison and sends nothing, so the match stays waiting. After a join, the match stays in the list as Joined with an Undo join button on the same page. If somebody else decided first, the page shows the server's message and loads the list again.
+
+The page is ready, but it can't succeed yet, because the matching server doesn't answer these addresses. A nurse can open the page, but the server refuses the list.
 
 ## Try it
 
@@ -152,5 +160,5 @@ The page needs the signed-in account to be linked to a hospital, and only a nurs
 
 ## Not built yet
 
-- Editing the patient's other contacts (such as the emergency contact) on My details, the Visits and Decisions patient pages, and the phone app.
+- The Visits and Decisions patient pages, and the phone app.
 - Moving a patient from one bed to another: the hospital contract has no such step, so Admissions only admits and discharges. The Admissions page needs the signed-in account to be linked to a hospital.

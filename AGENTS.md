@@ -56,6 +56,11 @@ On Windows, write `python` where this page says `python3`.
    what works after this change, and correct what it makes untrue. CI refuses code without it.
 8. If a contract or this plan looks wrong, comment on the issue, add the label `needs-you` and stop.
 
+**Pictures.** CI takes pictures of every web page a pull request changes, on a phone and on a computer, and puts them in a
+comment for Kithe to judge the design. A page that doesn't open fails `ci`. Look at them yourself before you say a page is
+finished. By default CI opens `/<folder>`. If the change shows somewhere else, list each view in `screenshots.json` in the
+page's folder, as a short name and what follows the page's address: `{"list": "", "one-patient": "/019b5a00-0000-7000-8000-000000000101"}`.
+
 **Size.** A pull request changes at most 400 lines of code, and at most 800 with its tests and
 documents. CI refuses more. Lock files, moved lines and deleted files don't count. If an issue needs
 more, split it into parts that each work and are tested alone, on branches named

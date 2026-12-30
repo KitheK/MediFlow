@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { createApiClient } from 'api-client';
 import { Button, TextField } from 'ui/forms';
+import { ContactsSection } from './ContactsSection';
 import { HistoryList } from '../record/HistoryList';
 import { birthDay, changedOnly, refusal, toValue, type MyDetails } from './details';
 import '../record/record.css';
@@ -107,6 +108,7 @@ export function DetailsScreen({ client }: { client: Client }) {
               </p>
             )}
           </form>
+          <ContactsSection client={client} onSaved={() => setHistoryKey((key) => key + 1)} />
           <HistoryList client={client} reloadKey={historyKey} heading="Recent changes and views" />
         </>
       )}

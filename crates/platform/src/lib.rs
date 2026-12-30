@@ -19,6 +19,6 @@ pub use health::ready;
 pub use limits::Limits;
 pub use logs::{start_logs, subscriber, subscriber_with_traces};
 pub use server::{serve, serve_until, serve_with};
-pub use settings::{Settings, limits_from_env, listen_address};
+pub use settings::{Settings, SignIn, limits_from_env, listen_address, sign_in_from_env};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
