@@ -35,3 +35,4 @@ Sign-in, passkeys, roles, patient accounts and sign-in cards.
 - A token with two of the seven roles is refused, because no rule says which one counts.
 - A bad token doesn't stop the request: the handler that asks for an `Actor` answers 401. The three public addresses must work even if a browser sends an old token, and even when Keycloak is down. Then `identify` leaves a `NoKeys` on the request, and only a handler that asks who is there answers 503.
 - The lock around the keys is held during a fetch, at most two seconds, so a hundred requests at once make one fetch.
+- **Patients see hospital names.** Kithe agreed on 2026-12-30 ("Yes, names only"), because a patient's first appointment request has to name a hospital and their session has none. `/my/hospitals` gives `id` and `title`. The region and version stay on `/hospitals`, which is for staff. No server answers either list yet.
