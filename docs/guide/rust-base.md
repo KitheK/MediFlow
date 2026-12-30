@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient (below). Every other address except `/health/live`, the history and those three answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient (below). Every other address except `/health/live`, the history and the five `patients` addresses answers "not built" or "not found".
 
 ## How it works
 
@@ -58,7 +58,7 @@ without upsetting the database.
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
 elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 to 3 of `patients` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, the history of a record and the three `patients` addresses below, answers 404, "not found".
+every event. Any other address in `core`, except `/health/live`, the history of a record and the five `patients` addresses below, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |

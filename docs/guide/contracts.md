@@ -102,7 +102,7 @@ patient, and that is the record they reach:
   to somebody else answers 404
 - an archived patient answers 409 `patient_archived` to any change
 
-This finishes the patients contract. Only three operations are answered so far, by `core`: registering a patient, searching and opening one. The rest have no server yet, and Kithe still has to approve it.
+This finishes the patients contract. Only five operations are answered so far, by `core`: registering a patient, searching, opening, changing and archiving one. The rest (contacts, a patient's own `/my` addresses, the history address and the matching-fields call) have no server yet, and Kithe still has to approve it.
 
 ### The Care Pass contract
 
