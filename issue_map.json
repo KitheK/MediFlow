@@ -968,8 +968,8 @@
         "`core`, `pass`, `mpi` and `worker` each sign in as themselves, and a person's token never counts as a service"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "access",
