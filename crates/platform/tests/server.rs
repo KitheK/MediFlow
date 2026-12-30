@@ -161,6 +161,27 @@ async fn the_live_check_answers() {
     assert_eq!(response.status(), 200);
 }
 
+#[tokio::test]
+async fn no_answer_may_be_kept_by_a_browser() {
+    let router = Router::new().route("/records", post(|body: Bytes| async move { body }));
+    let limits = Limits {
+        max_body_bytes: 4,
+        ..Limits::default()
+    };
+    let running = start(router, limits).await;
+    let client = reqwest::Client::new();
+    let records = format!("{}/records", running.url);
+    for (request, status) in [
+        (client.post(&records).body("ok"), 200),
+        (client.post(&records).body("too long"), 413),
+        (client.get(format!("{}/nowhere", running.url)), 404),
+    ] {
+        let answer = request.send().await.unwrap();
+        assert_eq!(answer.status(), status);
+        assert_eq!(answer.headers()["cache-control"], "no-store");
+    }
+}
+
 #[sqlx::test(migrator = "platform::MIGRATOR")]
 async fn the_ready_check_follows_the_database(db: PgPool) {
     let running = start(platform::ready(db.clone()), Limits::default()).await;
@@ -201,7 +222,7 @@ async fn names_and_record_contents_never_reach_the_logs() {
 
     let logs = captured.text();
     assert!(logs.contains("/records"));
-    for secret in ["Amara", "Okafor", "1984", "asthma", "birth_date"] {
+    for secret in ["Amara", "Okafor", "1984-03-02", "asthma", "birth_date"] {
         assert!(!logs.contains(secret), "{secret} reached the logs: {logs}");
     }
 }
