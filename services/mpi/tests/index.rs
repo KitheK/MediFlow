@@ -301,9 +301,10 @@ async fn a_third_record_does_not_join_a_pair_that_waits_for_a_person(db: PgPool)
     announce_all(&db, &[("north", &north), ("south", &south)]).await;
     let held = numbers(&db).await;
     assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
-    assert!(held[&SOUTH_ONE] != held[&NORTH_ONE] || held[&SOUTH_ONE] != held[&NORTH_TWO]);
-    assert_eq!(count(&db, "joined").await, 1);
-    assert_eq!(count(&db, "proposed").await, 2);
+    assert_ne!(held[&SOUTH_ONE], held[&NORTH_ONE]);
+    assert_ne!(held[&SOUTH_ONE], held[&NORTH_TWO]);
+    assert_eq!(count(&db, "joined").await, 0);
+    assert_eq!(count(&db, "proposed").await, 3);
 }
 
 #[sqlx::test(migrator = "mpi::MIGRATOR")]
@@ -319,7 +320,9 @@ async fn a_record_that_is_sure_against_one_and_unsure_against_the_other_joins_ne
     announce_all(&db, &[("north", &north), ("south", &south)]).await;
     let held = numbers(&db).await;
     assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
-    assert!(held[&SOUTH_ONE] != held[&NORTH_ONE] || held[&SOUTH_ONE] != held[&NORTH_TWO]);
+    assert_ne!(held[&SOUTH_ONE], held[&NORTH_ONE]);
+    assert_ne!(held[&SOUTH_ONE], held[&NORTH_TWO]);
+    assert_eq!(count(&db, "joined").await, 0);
 }
 
 #[sqlx::test(migrator = "mpi::MIGRATOR")]
@@ -342,4 +345,16 @@ async fn every_new_record_and_every_moved_patient_is_written_to_the_history(db: 
         .await
         .unwrap();
     assert_eq!(moved, vec![AMARA_ELSEWHERE]);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_changed_event_is_taken_in_without_touching_the_record(db: PgPool) {
+    let north = Region::with(&[AMARA_ROW]).await;
+    let regions = [("north", &north)];
+    announce(&db, &regions, "north", AMARA).await;
+    let event = json!({"id": Uuid::now_v7(), "kind": "patient.changed", "subject": AMARA,
+        "at": "2026-12-28T08:00:00Z", "region": "north", "data": {}});
+    let who = Caller::Service("worker");
+    let sent = call(&db, &regions, who, Method::POST, "/internal/events", event).await;
+    assert_eq!(sent.0, StatusCode::NO_CONTENT);
 }
