@@ -384,3 +384,231 @@ async fn finding_one_patient_in_a_million_takes_under_50_ms(db: PgPool) {
         assert!(took < std::time::Duration::from_millis(50), "took {took:?}");
     }
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_change_raises_the_version_and_names_only_the_fields(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    let (status, changed) = call(
+        &db,
+        Role::Doctor,
+        Method::PATCH,
+        &path(&patient, ""),
+        json!({"version": 1, "phone": " 555-0100 ", "first_name": "Amara"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(changed["version"], 2);
+    assert_eq!(changed["phone"], "555-0100");
+    let id: Uuid = patient["id"].as_str().unwrap().parse().unwrap();
+    let fields: Vec<String> =
+        sqlx::query_scalar("select unnest(fields) from audit.entries where action = 'changed'")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(fields, ["phone"]);
+    let kinds: Vec<String> =
+        sqlx::query_scalar("select kind from platform.events where subject = $1 order by id")
+            .bind(id)
+            .fetch_all(&db)
+            .await
+            .unwrap();
+    assert_eq!(kinds, ["patient.created", "patient.changed"]);
+    let (status, cleared) = call(
+        &db,
+        Role::Doctor,
+        Method::PATCH,
+        &path(&patient, ""),
+        json!({"version": 2, "phone": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cleared["phone"], Value::Null);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_outdated_save_returns_409_and_changes_nothing(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    let url = path(&patient, "");
+    let change = |version: i64| json!({"version": version, "phone": "555-0100"});
+    assert_eq!(
+        call(&db, Role::Nurse, Method::PATCH, &url, change(1))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (status, error) = call(&db, Role::Nurse, Method::PATCH, &url, change(1)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["code"], "outdated_version");
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::POST,
+        &path(&patient, "/archive"),
+        json!({"version": 1}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["code"], "outdated_version");
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_change_with_nothing_new_saves_nothing(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    let (status, same) = call(
+        &db,
+        Role::Nurse,
+        Method::PATCH,
+        &path(&patient, ""),
+        json!({"version": 1, "last_name": " Testwell "}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(same["version"], 1);
+    let changed: i64 =
+        sqlx::query_scalar("select count(*) from audit.entries where action = 'changed'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(changed, 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_bad_change_is_refused_without_its_values(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    let url = path(&patient, "");
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "first_name": "  ", "email": "no at sign"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(!error.to_string().contains("no at sign"));
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::PATCH,
+        &url,
+        json!({"version": 1, "first_name": null, "sex": "Zed"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(!error.to_string().contains("Zed"));
+    let (status, _) = call(&db, Role::Nurse, Method::PATCH, &url, json!({"phone": "1"})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_archived_patient_is_kept_hidden_and_cannot_change(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    let (status, archived) = call(
+        &db,
+        Role::Nurse,
+        Method::POST,
+        &path(&patient, "/archive"),
+        json!({"version": 1}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(archived["archived"], true);
+    assert_eq!(archived["version"], 2);
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::PATCH,
+        &path(&patient, ""),
+        json!({"version": 2, "phone": "1"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["code"], "patient_archived");
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::POST,
+        &path(&patient, "/archive"),
+        json!({"version": 2}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["code"], "patient_archived");
+    let (_, found) = call(
+        &db,
+        Role::Nurse,
+        Method::POST,
+        "/patients/search",
+        json!({"last_name": "Test"}),
+    )
+    .await;
+    assert_eq!(found["items"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        call(
+            &db,
+            Role::Nurse,
+            Method::GET,
+            &path(&patient, ""),
+            json!(null)
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let archived_entries: i64 =
+        sqlx::query_scalar("select count(*) from audit.entries where action = 'archived'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(archived_entries, 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn changing_and_archiving_are_for_nurses_doctors_and_admins(db: PgPool) {
+    migrated(&db).await;
+    let patient = registered(&db).await;
+    for role in [Role::Manager, Role::Analyst, Role::Viewer, Role::Patient] {
+        let change = call(
+            &db,
+            role,
+            Method::PATCH,
+            &path(&patient, ""),
+            json!({"version": 1}),
+        )
+        .await;
+        let archive = call(
+            &db,
+            role,
+            Method::POST,
+            &path(&patient, "/archive"),
+            json!({"version": 1}),
+        )
+        .await;
+        assert_eq!(change.0, StatusCode::FORBIDDEN);
+        assert_eq!(archive.0, StatusCode::FORBIDDEN);
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_taken_record_number_cannot_be_moved_onto_another_patient(db: PgPool) {
+    migrated(&db).await;
+    let mut first = amara();
+    first["medical_record_number"] = json!("MRN-0001");
+    register(&db, first).await;
+    let (_, other) = register(&db, json!({"first_name": "Bo", "last_name": "Other", "birth_date": "1990-01-01", "sex": "male"})).await;
+    let (status, error) = call(
+        &db,
+        Role::Nurse,
+        Method::PATCH,
+        &path(&other, ""),
+        json!({"version": 1, "medical_record_number": "MRN-0001"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error["fields"][0]["field"], "medical_record_number");
+}

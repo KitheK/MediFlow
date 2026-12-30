@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for and open a patient (below). Every other address except `/health/live`, the history and those three answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient (below). Every other address except `/health/live`, the history and those three answers "not built" or "not found".
 
 ## How it works
 
@@ -56,14 +56,14 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 and 2 of `patients` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 to 3 of `patients` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
 every event. Any other address in `core`, except `/health/live`, the history of a record and the three `patients` addresses below, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
 | `audit` | The history of who saw and changed what | E7-2 |
-| `patients` | Patients and their own details. E3-3 parts 1 and 2 have registering, opening and search | E3-3, E3-6 |
+| `patients` | Patients and their own details. E3-3 parts 1 to 3 have registering, opening, search, change and archive | E3-3, E3-6 |
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes | E3-4 |
@@ -211,7 +211,7 @@ curl -i http://localhost:8080/nowhere
 ## Not built yet
 
 - Choosing which pairs to compare and joining records: `mpi` (E7-5). `matching` only scores pairs it is given.
-- What the modules do, except `audit` and part of `patients`. `patients` still lacks changing and archiving (part 3), contacts, a patient's own `/my` addresses, its history address, the matching-fields call for `mpi` and the refusal to archive a patient in a bed (the rest of E3-3).
+- What the modules do, except `audit` and part of `patients`. `patients` still lacks contacts, a patient's own `/my` addresses, its history address, the matching-fields call for `mpi` and the refusal to archive a patient in a bed (the rest of E3-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6), `pass` (E6-3, E6-4, E6-7) and `mpi` (E7-5).
@@ -222,14 +222,15 @@ curl -i http://localhost:8080/nowhere
 
 ## Patients
 
-`patients` keeps one table, `patients.patients`. A new patient starts at `version` 1; later saves will raise it by one.
+`patients` keeps one table, `patients.patients`. A new patient starts at `version` 1; every save raises it by one.
 
 | Address | What it does |
 | --- | --- |
 | `POST /patients` | Registers a patient. The same first name, last name and birth date as an active patient answers 409 `possible_duplicate` until the request sends `confirm_duplicate`. A medical record number already in use answers 422 |
 | `POST /patients/search` | Finds patients by the start of a first or last name, an exact birth date or an exact medical record number, in any mix. The body says what to look for, so no name reaches an address. An empty search answers 422. Archived patients are left out unless `include_archived` is true. Pages follow `limit` (1 to 100, 20 if left out) and `after`, and the answer's `next` is `null` on the last page. Each patient returned is written to the history as a view |
 | `GET /patients/{patient_id}` | Opens one patient and records the view. An unknown one answers 404 |
+| `PATCH /patients/{patient_id}` | Changes only the fields sent, with the `version` that was read. A field sent as `null` is cleared, except names, birth date and sex. An old `version` answers 409 `outdated_version`, and an archived patient answers 409 `patient_archived`. A change that alters nothing saves nothing and keeps the version. The history names the fields that changed, never their values |
+| `POST /patients/{patient_id}/archive` | Archives a patient with the `version` that was read. The record is kept and left out of search. Archiving twice answers 409 `patient_archived` |
 
 Only nurses, doctors and admins may use them. Registering writes to the history in the same transaction and announces
-`patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving come
-in the next part of E3-3.
+`patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving announce `patient.changed` and `patient.archived`.

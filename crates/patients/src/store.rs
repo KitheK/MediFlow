@@ -58,6 +58,49 @@ pub async fn fetch(tx: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Patie
         .await
 }
 
+pub async fn lock(tx: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Patient>> {
+    sqlx::query_as("select * from patients.patients where id = $1 for update")
+        .bind(id)
+        .fetch_optional(tx)
+        .await
+}
+
+pub async fn update(
+    tx: &mut PgConnection,
+    id: Uuid,
+    patient: &NewPatient,
+) -> sqlx::Result<Patient> {
+    sqlx::query_as(
+        "update patients.patients set first_name = $2, last_name = $3, birth_date = $4, sex = $5, \
+         phone = $6, email = $7, address = $8, insurance_provider = $9, insurance_number = $10, \
+         medical_record_number = $11, version = version + 1, changed_at = now() \
+         where id = $1 returning *",
+    )
+    .bind(id)
+    .bind(&patient.first_name)
+    .bind(&patient.last_name)
+    .bind(patient.birth_date)
+    .bind(patient.sex.word())
+    .bind(&patient.phone)
+    .bind(&patient.email)
+    .bind(&patient.address)
+    .bind(&patient.insurance_provider)
+    .bind(&patient.insurance_number)
+    .bind(&patient.medical_record_number)
+    .fetch_one(tx)
+    .await
+}
+
+pub async fn archive(tx: &mut PgConnection, id: Uuid) -> sqlx::Result<Patient> {
+    sqlx::query_as(
+        "update patients.patients set archived = true, version = version + 1, changed_at = now() \
+         where id = $1 returning *",
+    )
+    .bind(id)
+    .fetch_one(tx)
+    .await
+}
+
 pub async fn announce(
     tx: &mut PgTransaction<'_>,
     kind: &str,

@@ -14,6 +14,15 @@ pub enum Sex {
 }
 
 impl Sex {
+    pub fn from_word(word: &str) -> Sex {
+        match word {
+            "female" => Sex::Female,
+            "male" => Sex::Male,
+            "other" => Sex::Other,
+            _ => Sex::Unknown,
+        }
+    }
+
     pub fn word(self) -> &'static str {
         match self {
             Sex::Female => "female",
@@ -183,4 +192,94 @@ pub struct Summary {
     pub birth_date: NaiveDate,
     pub medical_record_number: Option<String>,
     pub archived: bool,
+}
+
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub version: i32,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub birth_date: Option<NaiveDate>,
+    pub sex: Option<Sex>,
+    #[serde(default, deserialize_with = "present")]
+    pub phone: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub email: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub address: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub insurance_provider: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub insurance_number: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub medical_record_number: Option<Option<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Archive {
+    pub version: i32,
+}
+
+impl Change {
+    pub fn merged(self, now: &Patient) -> NewPatient {
+        NewPatient {
+            first_name: self.first_name.unwrap_or_else(|| now.first_name.clone()),
+            last_name: self.last_name.unwrap_or_else(|| now.last_name.clone()),
+            birth_date: self.birth_date.unwrap_or(now.birth_date),
+            sex: self.sex.unwrap_or_else(|| Sex::from_word(&now.sex)),
+            phone: self.phone.unwrap_or_else(|| now.phone.clone()),
+            email: self.email.unwrap_or_else(|| now.email.clone()),
+            address: self.address.unwrap_or_else(|| now.address.clone()),
+            insurance_provider: self
+                .insurance_provider
+                .unwrap_or_else(|| now.insurance_provider.clone()),
+            insurance_number: self
+                .insurance_number
+                .unwrap_or_else(|| now.insurance_number.clone()),
+            medical_record_number: self
+                .medical_record_number
+                .unwrap_or_else(|| now.medical_record_number.clone()),
+            confirm_duplicate: false,
+        }
+    }
+}
+
+impl NewPatient {
+    pub fn differences(&self, now: &Patient) -> Vec<&'static str> {
+        let same = [
+            ("first_name", self.first_name == now.first_name),
+            ("last_name", self.last_name == now.last_name),
+            ("birth_date", self.birth_date == now.birth_date),
+            ("sex", self.sex.word() == now.sex),
+            ("phone", self.phone == now.phone),
+            ("email", self.email == now.email),
+            ("address", self.address == now.address),
+            (
+                "insurance_provider",
+                self.insurance_provider == now.insurance_provider,
+            ),
+            (
+                "insurance_number",
+                self.insurance_number == now.insurance_number,
+            ),
+            (
+                "medical_record_number",
+                self.medical_record_number == now.medical_record_number,
+            ),
+        ];
+        same.into_iter()
+            .filter(|(_, same)| !same)
+            .map(|(field, _)| field)
+            .collect()
+    }
 }
