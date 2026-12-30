@@ -32,10 +32,7 @@ pub struct Unreachable;
 
 impl Regions {
     pub fn new(urls: HashMap<String, String>) -> Regions {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(5))
-            .build()
-            .expect("a client can be built");
+        let client = reqwest::Client::new();
         Regions { urls, client }
     }
 
@@ -44,30 +41,23 @@ impl Regions {
         let urls = text
             .split(',')
             .filter_map(|pair| pair.split_once('='))
-            .map(|(region, url)| {
-                (
-                    region.trim().to_owned(),
-                    url.trim().trim_end_matches('/').to_owned(),
-                )
-            })
+            .map(|(r, u)| (r.trim().into(), u.trim().trim_end_matches('/').into()))
             .collect();
         Regions::new(urls)
     }
 
     pub async fn fetch(&self, region: &str, patient: Uuid) -> Result<Option<Fields>, Unreachable> {
         let url = self.urls.get(region).ok_or(Unreachable)?;
-        let answer: Answer = self
+        let sent = self
             .client
             .post(format!("{url}/internal/patients/matching-fields"))
+            .timeout(Duration::from_secs(5))
             .header("x-service-name", "mpi")
             .json(&json!({ "patient_ids": [patient] }))
-            .send()
+            .send();
+        let answer: Answer = async { sent.await?.error_for_status()?.json().await }
             .await
-            .and_then(|response| response.error_for_status())
-            .map_err(|_| Unreachable)?
-            .json()
-            .await
-            .map_err(|_| Unreachable)?;
+            .map_err(|_: reqwest::Error| Unreachable)?;
         Ok(answer
             .patients
             .into_iter()

@@ -259,3 +259,87 @@ async fn a_region_that_does_not_answer_stops_the_event(db: PgPool) {
     );
     assert!(numbers(&db).await.is_empty());
 }
+
+const NORTH_ONE: Uuid = Uuid::from_u128(0x601);
+const NORTH_TWO: Uuid = Uuid::from_u128(0x701);
+const SOUTH_ONE: Uuid = Uuid::from_u128(0x801);
+
+async fn pair_in_north(
+    second_born: &str,
+    second_address: &str,
+    south: (&str, &str),
+) -> (Region, Region) {
+    let north = Region::with(&[
+        (
+            NORTH_ONE,
+            "Amara",
+            "Testwell",
+            "1985-03-04",
+            "12 Example Road, Testtown",
+        ),
+        (NORTH_TWO, "Amara", "Testwell", second_born, second_address),
+    ])
+    .await;
+    let south = Region::with(&[(SOUTH_ONE, "Amara", "Testwell", south.0, south.1)]).await;
+    (north, south)
+}
+
+async fn announce_all(db: &PgPool, regions: &[(&str, &Region)]) {
+    for (region, patient) in [
+        ("north", NORTH_ONE),
+        ("north", NORTH_TWO),
+        ("south", SOUTH_ONE),
+    ] {
+        announce(db, regions, region, patient).await;
+    }
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_third_record_does_not_join_a_pair_that_waits_for_a_person(db: PgPool) {
+    let address = "12 Example Road, Testtown";
+    let (north, south) = pair_in_north("1985-03-04", address, ("1985-03-04", address)).await;
+    announce_all(&db, &[("north", &north), ("south", &south)]).await;
+    let held = numbers(&db).await;
+    assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
+    assert!(held[&SOUTH_ONE] != held[&NORTH_ONE] || held[&SOUTH_ONE] != held[&NORTH_TWO]);
+    assert_eq!(count(&db, "joined").await, 1);
+    assert_eq!(count(&db, "proposed").await, 2);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_record_that_is_sure_against_one_and_unsure_against_the_other_joins_neither_by_chance(
+    db: PgPool,
+) {
+    let (north, south) = pair_in_north(
+        "1985-04-03",
+        "98 Sample Street, Otherton",
+        ("1985-03-04", "98 Sample Street, Otherton"),
+    )
+    .await;
+    announce_all(&db, &[("north", &north), ("south", &south)]).await;
+    let held = numbers(&db).await;
+    assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
+    assert!(held[&SOUTH_ONE] != held[&NORTH_ONE] || held[&SOUTH_ONE] != held[&NORTH_TWO]);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn every_new_record_and_every_moved_patient_is_written_to_the_history(db: PgPool) {
+    let north = Region::with(&[AMARA_ROW]).await;
+    let south = Region::with(&[AMARA_COPY]).await;
+    let regions = [("north", &north), ("south", &south)];
+    announce(&db, &regions, "north", AMARA).await;
+    announce(&db, &regions, "south", AMARA_ELSEWHERE).await;
+    let parts = |part: &'static str| {
+        sqlx::query_scalar::<_, i64>("select count(*) from audit.entries where part = $1")
+            .bind(part)
+            .fetch_one(&db)
+    };
+    assert_eq!(parts("national_record").await.unwrap(), 2);
+    assert_eq!(parts("national_id").await.unwrap(), 1);
+    assert_eq!(parts("match").await.unwrap(), 1);
+    let moved: Vec<Uuid> = sqlx::query_scalar("select moved from mpi.matches")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(moved, vec![AMARA_ELSEWHERE]);
+}

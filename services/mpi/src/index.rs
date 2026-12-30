@@ -1,3 +1,4 @@
+use audit::Action;
 use chrono::NaiveDate;
 use matching::{Prepared, Record, Verdict};
 use serde::Deserialize;
@@ -9,7 +10,6 @@ use crate::{
     regions::{Fields, Regions},
 };
 
-const CANDIDATES_BY_ID: &str = "select patient_id, region, given_name, family_name, birth_date, address from mpi.records where patient_id = $1";
 const LOCK: i64 = 0x6d70_6931;
 
 #[derive(Debug, Deserialize)]
@@ -18,19 +18,12 @@ pub struct Incoming {
     pub kind: String,
     pub subject: Uuid,
     pub region: String,
-    #[serde(default)]
-    pub data: Data,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct Data {
-    pub patient_id: Option<Uuid>,
 }
 
 #[derive(sqlx::FromRow)]
-struct Candidate {
-    patient_id: Uuid,
-    region: String,
+pub struct Candidate {
+    pub patient_id: Uuid,
+    pub region: String,
     given_name: String,
     family_name: String,
     birth_date: NaiveDate,
@@ -38,7 +31,7 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn prepared(&self) -> Prepared {
+    pub fn prepared(&self) -> Prepared {
         Prepared::new(&Record {
             id: self.patient_id,
             given_name: self.given_name.clone(),
@@ -49,8 +42,18 @@ impl Candidate {
     }
 }
 
+pub async fn group(tx: &mut PgTransaction<'_>, patient: Uuid) -> sqlx::Result<Vec<Candidate>> {
+    sqlx::query_as(
+        "select patient_id, region, given_name, family_name, birth_date, address from mpi.records \
+         where national_id = (select national_id from mpi.records where patient_id = $1)",
+    )
+    .bind(patient)
+    .fetch_all(&mut **tx)
+    .await
+}
+
 pub async fn take_in(db: &PgPool, regions: &Regions, incoming: &Incoming) -> anyhow::Result<()> {
-    let patient = incoming.data.patient_id.unwrap_or(incoming.subject);
+    let patient = incoming.subject;
     let fields = match incoming.kind.as_str() {
         "patient.created" | "patient.changed" => regions.fetch(&incoming.region, patient).await?,
         _ => None,
@@ -82,26 +85,12 @@ async fn place(
     fields: Fields,
 ) -> sqlx::Result<()> {
     let address = fields.address.unwrap_or_default();
-    let stored: Option<i32> =
-        sqlx::query_scalar("select version from mpi.records where patient_id = $1")
-            .bind(patient)
-            .fetch_optional(&mut **tx)
-            .await?;
-    if stored.is_some_and(|version| fields.version < version) {
-        return Ok(());
-    }
     let national = Uuid::now_v7();
-    if stored.is_none() {
-        sqlx::query("insert into mpi.people (national_id) values ($1)")
-            .bind(national)
-            .execute(&mut **tx)
-            .await?;
-    }
-    sqlx::query(
+    let created: Option<bool> = sqlx::query_scalar(
         "insert into mpi.records (patient_id, region, national_id, version, given_name, \
          family_name, birth_date, address) values ($1, $2, $3, $4, $5, $6, $7, $8) \
          on conflict (patient_id) do update set version = $4, given_name = $5, family_name = $6, \
-         birth_date = $7, address = $8",
+         birth_date = $7, address = $8 where mpi.records.version <= $4 returning xmax = 0",
     )
     .bind(patient)
     .bind(region)
@@ -111,16 +100,26 @@ async fn place(
     .bind(&fields.last_name)
     .bind(fields.birth_date)
     .bind(&address)
-    .execute(&mut **tx)
+    .fetch_optional(&mut **tx)
     .await?;
-    let me: Candidate = sqlx::query_as(CANDIDATES_BY_ID)
-        .bind(patient)
-        .fetch_one(&mut **tx)
-        .await?;
+    let Some(created) = created else {
+        return Ok(());
+    };
+    let action = [Action::Changed, Action::Created][usize::from(created)];
+    let named = &["national_id", "name", "birth_date", "address"];
+    matches::log(tx, action, "national_record", patient, patient, named).await?;
+    let me: Candidate = sqlx::query_as(
+        "select patient_id, region, given_name, family_name, birth_date, address from mpi.records \
+         where patient_id = $1",
+    )
+    .bind(patient)
+    .fetch_one(&mut **tx)
+    .await?;
     let others: Vec<Candidate> = sqlx::query_as(
         "select patient_id, region, given_name, family_name, birth_date, address from mpi.records \
-         where patient_id <> $1 and (extract(year from birth_date) = extract(year from $2::date) \
-         or lower(family_name) = lower($3)) order by patient_id",
+         where patient_id <> $1 and national_id <> (select national_id from mpi.records \
+         where patient_id = $1) and (extract(year from birth_date) = extract(year from $2::date) \
+         or lower(family_name) = lower($3))",
     )
     .bind(patient)
     .bind(me.birth_date)
@@ -133,19 +132,7 @@ async fn place(
         if score.verdict == Verdict::NoMatch {
             continue;
         }
-        let same_person_already: bool = sqlx::query_scalar(
-            "select (select national_id from mpi.records where patient_id = $1) \
-             = (select national_id from mpi.records where patient_id = $2)",
-        )
-        .bind(me.patient_id)
-        .bind(other.patient_id)
-        .fetch_one(&mut **tx)
-        .await?;
-        if same_person_already {
-            continue;
-        }
-        let join_now = score.verdict == Verdict::Match && other.region != me.region;
-        matches::open(tx, me.patient_id, other.patient_id, score.value, join_now).await?;
+        matches::open(tx, me.patient_id, other.patient_id, score.value).await?;
     }
     Ok(())
 }
