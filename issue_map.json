@@ -1193,9 +1193,9 @@
         "Finding one patient in a million takes under 50 ms"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
-      "notes": "",
+      "status": "done",
+      "passes": true,
+      "notes": "Archiving does not yet refuse a patient in a bed (409 patient_admitted, as in legacy/python-api/app/api/patients.py:237). Needs an issue that may change crates/patients, after E4-3.",
       "router": [
         "patients"
       ],

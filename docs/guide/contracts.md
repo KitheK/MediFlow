@@ -85,7 +85,7 @@ and that a person whose passkey isn't saved within ten minutes needs a new code.
 - opening one patient
 - changing a patient with `PATCH`, which needs the `version` and answers 409 `outdated_version` when somebody
   saved first. An archived patient answers 409 `patient_archived`
-- archiving a patient. Nothing is deleted. A patient who is still in a bed answers 409 `patient_admitted`. Nothing
+- archiving a patient. Nothing is deleted. A patient who is still in a bed will answer 409 `patient_admitted`, but this answer is not built yet. Nothing
   brings an archived patient back yet
 - contacts, the people to reach for a patient: list, add, change and remove. Changing or removing one needs its
   `version`. An archived patient's contacts can be read but not changed
