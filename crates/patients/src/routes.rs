@@ -1,4 +1,4 @@
-use access::{Actor, Denied, Service};
+use access::{Actor, Denied, Role, Service};
 use audit::{Action, Entry};
 use axum::{
     Json, Router,
@@ -351,6 +351,14 @@ struct Matches {
     patients: Vec<Matching>,
 }
 
+fn service_person(name: &str) -> Uuid {
+    let mut bytes = [0u8; 16];
+    for (slot, byte) in bytes.iter_mut().zip(name.bytes()) {
+        *slot = byte;
+    }
+    Uuid::from_bytes(bytes)
+}
+
 async fn matching_fields(
     State(app): State<App>,
     service: Service,
@@ -360,13 +368,25 @@ async fn matching_fields(
     let Ok(Wanted { mut patient_ids }) = serde_json::from_slice(&body) else {
         return Err(Refusal::Invalid(vec![("patient_ids", "invalid")]));
     };
-    patient_ids.sort();
-    patient_ids.dedup();
     if patient_ids.is_empty() || patient_ids.len() > 100 {
         return Err(Refusal::Invalid(vec![("patient_ids", "invalid")]));
     }
+    patient_ids.sort();
+    patient_ids.dedup();
+    let reader = Actor {
+        person: service_person(&service.name),
+        role: Role::Viewer,
+        hospital: None,
+        emergency_reason: None,
+    };
     let mut tx = app.db.begin().await?;
     let patients = store::matching(&mut tx, &patient_ids).await?;
+    for found in &patients {
+        let mut viewed = entry(&reader, Action::Viewed, found.id, &[]);
+        viewed.part = "matching_fields";
+        audit::record(&mut tx, viewed).await?;
+    }
+    tx.commit().await?;
     Ok(Json(Matches { patients }))
 }
 
@@ -418,25 +438,41 @@ async fn history(
     let limit = paging.limit.unwrap_or(20).clamp(1, 100);
     let mut tx = app.db.begin().await?;
     store::fetch(&mut tx, id).await?.ok_or(Refusal::NotFound)?;
-    let mut found = audit::recent(&mut *tx, id, hospital, after, limit + 1).await?;
-    let more = found.len() as i64 > limit;
-    found.truncate(limit as usize);
+    let mut shown: Vec<(i64, Moment)> = Vec::new();
+    let mut cursor = after;
+    'pages: loop {
+        let batch = audit::recent(&mut *tx, id, hospital, cursor, 200).await?;
+        let last = batch.len() < 200;
+        for logged in batch {
+            cursor = Some(logged.position);
+            let Some(action) = history_word(&logged.action, &logged.part) else {
+                continue;
+            };
+            shown.push((
+                logged.position,
+                Moment {
+                    action,
+                    id: logged.id,
+                    fields: logged.fields,
+                    person_id: logged.person,
+                    happened_at: logged.at,
+                },
+            ));
+            if shown.len() as i64 > limit {
+                break 'pages;
+            }
+        }
+        if last {
+            break;
+        }
+    }
+    let more = shown.len() as i64 > limit;
+    shown.truncate(limit as usize);
     let next = more
-        .then(|| found.last().map(|last| last.position.to_string()))
+        .then(|| shown.last().map(|(position, _)| position.to_string()))
         .flatten();
     audit::record(&mut tx, entry(&actor, Action::Viewed, id, &[])).await?;
     tx.commit().await?;
-    let items = found
-        .into_iter()
-        .filter_map(|logged| {
-            Some(Moment {
-                action: history_word(&logged.action, &logged.part)?,
-                id: logged.id,
-                fields: logged.fields,
-                person_id: logged.person,
-                happened_at: logged.at,
-            })
-        })
-        .collect();
+    let items = shown.into_iter().map(|(_, moment)| moment).collect();
     Ok(Json(Changes { items, next }))
 }

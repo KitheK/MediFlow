@@ -179,12 +179,55 @@ async fn mpi_reads_matching_fields_and_unknown_ids_are_left_out(db: PgPool) {
     assert_eq!(status, StatusCode::OK);
     let list = found["patients"].as_array().unwrap();
     assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["id"], patient["id"]);
+    assert_eq!(list[0]["version"], patient["version"]);
     assert_eq!(list[0]["first_name"], "Amara");
+    assert_eq!(list[0]["last_name"], "Testwell");
+    assert_eq!(list[0]["birth_date"], "1985-03-14");
+    assert_eq!(list[0]["address"], Value::Null);
     assert_eq!(list[0]["sex"], "female");
     assert_eq!(list[0]["phone"], "+000 555 0101");
     assert_eq!(list[0]["email"], Value::Null);
     assert!(list[0].get("insurance_number").is_none());
     assert!(list[0].get("medical_record_number").is_none());
+    let recorded: i64 = sqlx::query_scalar(
+        "select count(*) from audit.entries where part = 'matching_fields' and action = 'viewed' and record = $1::text::uuid",
+    )
+    .bind(patient["id"].as_str().unwrap())
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(recorded, 1);
+}
+
+#[sqlx::test(migrations = false)]
+async fn history_pages_stay_full_after_contacts_are_listed(db: PgPool) {
+    migrated(&db).await;
+    let patient = register(&db, "Testwell").await;
+    let id = patient["id"].as_str().unwrap();
+    for _ in 0..5 {
+        let (status, _) = call(
+            &db,
+            Caller::Person(Role::Nurse, 1),
+            Method::GET,
+            &format!("/patients/{id}/contacts"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let (status, page) = call(
+        &db,
+        Caller::Person(Role::Nurse, 1),
+        Method::GET,
+        &format!("/patients/{id}/history?limit=1"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(page["items"][0]["action"], "registered");
+    assert!(page["next"].is_null());
 }
 
 #[sqlx::test(migrations = false)]
@@ -210,8 +253,10 @@ async fn matching_fields_refuse_other_callers_and_bad_lists(db: PgPool) {
     )
     .await;
     assert_ne!(status, StatusCode::OK);
+    let repeated = Uuid::now_v7().to_string();
     for bad in [
         json!({"patient_ids": []}),
+        json!({"patient_ids": (0..101).map(|_| repeated.clone()).collect::<Vec<_>>()}),
         json!({"patient_ids": ["x"]}),
         json!({"patient_ids": (0..101).map(|_| Uuid::now_v7().to_string()).collect::<Vec<_>>()}),
     ] {

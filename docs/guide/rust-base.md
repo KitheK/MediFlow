@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts (below). Every other address except `/health/live`, the history and the `patients` addresses below answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit` and `patients` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history and the `patients` addresses below answers "not built" or "not found".
 
 ## How it works
 
@@ -56,7 +56,7 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 to 4 of `patients` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 to 5 of `patients` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
 every event. Any other address in `core`, except `/health/live`, the history of a record and the `patients` addresses below, answers 404, "not found".
 
@@ -238,5 +238,5 @@ curl -i http://localhost:8080/nowhere
 | `GET /patients/{patient_id}/history` | Lists who registered, opened, changed or archived the patient and who changed contacts, newest first, in pages. Each entry names the fields that changed, never their values. It shows what the caller's own hospital did. Reading it is recorded. An unknown patient answers 404 |
 | `POST /internal/patients/matching-fields` | Only the `mpi` service may call it. Takes 1 to 100 patient ids and returns each existing patient's name, birth date, sex, address, phone and email, with no insurance or medical detail. Unknown ids are left out. Anything else answers 403 or 422 |
 
-Only nurses, doctors and admins may use them. Registering writes to the history in the same transaction and announces
+Only nurses, doctors and admins may use them, except the matching-fields call, which answers only to `mpi`. `mpi` reading a patient is written to the history as a view of the part `matching_fields`, under a fixed person made from the service name. Registering writes to the history in the same transaction and announces
 `patient.created`. Errors name the fields that were refused, never what was typed: a body of the wrong type, or an address that is not a patient id, is refused without repeating it. Two registers of the same name and birth date at the same moment are made to take turns, so the second one is asked to confirm. Finding one patient among a million takes under 50 ms in a test that fills the table first. Changing and archiving announce `patient.changed` and `patient.archived`.
