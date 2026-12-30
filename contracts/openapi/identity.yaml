@@ -52,6 +52,44 @@ paths:
           $ref: ../common.yaml#/components/responses/NotSignedIn
         '403':
           $ref: ../common.yaml#/components/responses/NotAllowed
+  /my/hospitals:
+    get:
+      operationId: list_my_hospitals
+      summary: List the hospitals a patient can ask for a visit
+      description: Names and IDs only, in order of name.
+      x-callers:
+        roles: [patient]
+      parameters:
+        - $ref: ../common.yaml#/components/parameters/Limit
+        - $ref: ../common.yaml#/components/parameters/After
+      responses:
+        '200':
+          description: One page of hospital names
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: ../common.yaml#/components/schemas/Page
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/HospitalName'
+              examples:
+                first_page:
+                  value:
+                    items:
+                      - id: 019b5a00-0000-7000-8000-000000000002
+                        title: Lakeside Hospital
+                      - id: 019b5a00-0000-7000-8000-000000000001
+                        title: Riverside Hospital
+                    next: null
+        '401':
+          $ref: ../common.yaml#/components/responses/NotSignedIn
+        '403':
+          $ref: ../common.yaml#/components/responses/NotAllowed
   /hospitals:
     get:
       operationId: list_hospitals
@@ -567,6 +605,14 @@ components:
         title:
           type: string
         region:
+          type: string
+    HospitalName:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          $ref: ../common.yaml#/components/schemas/Id
+        title:
           type: string
     NewPerson:
       type: object
