@@ -25,13 +25,10 @@ export const procedureOptions = [
 
 export const procedureLabel = (type: string) => procedureOptions.find((option) => option.value === type)?.label ?? 'Appointment';
 
-export const isRequest = (visit: Visit) => visit.status === 'requested' || visit.status === 'moved';
-export const isBooked = (visit: Visit) => visit.status === 'confirmed' || visit.status === 'arrived';
+export const isRequest = (visit: Visit) => visit.status === 'requested';
+export const isBooked = (visit: Visit) => ['confirmed', 'moved', 'arrived'].includes(visit.status);
 export const canCancel = (visit: Visit) => visit.status === 'requested' || visit.status === 'confirmed';
 export const canMove = (visit: Visit) => visit.status === 'confirmed';
-
-export const requestNote = (visit: Visit) =>
-  visit.status === 'moved' ? 'You asked to move this visit. The old time stays until the hospital confirms.' : 'This is a request. It is not booked until the hospital confirms it.';
 
 export const usualHospital = (visits: Visit[], hospitals: Hospital[]) => {
   const latest = visits.find((visit) => visit.status !== 'cancelled') ?? visits[0];
@@ -45,4 +42,4 @@ export const toUtc = (local: string) => {
 };
 
 export const dayAndTime = (iso: string) =>
-  `${new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  `${new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;

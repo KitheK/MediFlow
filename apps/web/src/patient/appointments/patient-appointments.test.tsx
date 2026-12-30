@@ -72,7 +72,7 @@ test('a request is sent with the chosen kind and a UTC time', async () => {
   await userEvent.selectOptions(await screen.findByLabelText('Kind of visit'), 'vaccination');
   await userEvent.type(screen.getByLabelText('Time you would like'), '2999-03-01T09:00');
   await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
-  await screen.findByRole('button', { name: 'Send request' });
+  await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent).toEqual([{ hospital_id: hospital, procedure_type: 'vaccination', starts_at: toUtc('2999-03-01T09:00') }]);
 });
 
@@ -88,7 +88,7 @@ test('asking to move sends the new time with the version', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Ask to move' }));
   await userEvent.type(screen.getByLabelText('New time'), '2999-02-02T09:00');
   await userEvent.click(screen.getByRole('button', { name: 'Send request to move' }));
-  await screen.findByText(/You asked to move this visit/);
+  await screen.findByText(/You asked to move this visit to/);
   expect(sent).toEqual([{ version: 2, proposed_starts_at: toUtc('2999-02-02T09:00') }]);
 });
 
@@ -174,11 +174,35 @@ test('when the only visit is cancelled, its hospital stays chosen and a new requ
   await waitFor(() => expect(sent.map((one) => one.hospital_id)).toEqual([hospital]));
 });
 
-test('a visit the patient asked to move still says how to prepare for its original time', async () => {
+test('a visit the patient asked to move stays confirmed at its original time', async () => {
   serve([visit('m', 'moved', '2999-01-01T09:00:00Z', { proposed_starts_at: '2999-01-09T09:00:00Z', how_to_prepare: 'Do not eat.' })]);
   show();
-  const requests = await screen.findByRole('region', { name: 'Requests waiting for the hospital' });
-  expect(within(requests).getByText('How to prepare: Do not eat.')).toBeInTheDocument();
+  const booked = within(await screen.findByRole('region', { name: 'Confirmed times' }));
+  expect(booked.getByText(/ 1 January 2999, /)).toBeInTheDocument();
+  expect(booked.getByText('Confirmed')).toBeInTheDocument();
+  expect(booked.getByText('How to prepare: Do not eat.')).toBeInTheDocument();
+  expect(booked.getByText(/asked to move this visit to .* 9 January 2999.*Come at the time above unless the hospital confirms/)).toBeInTheDocument();
+  expect(screen.queryByText('You have no confirmed appointment.')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Requests waiting for the hospital' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Cancel|Ask to move/ })).toBeNull();
+});
+
+test('after somebody else changed a visit, the newest version is sent next', async () => {
+  serve([visit('b', 'confirmed', '2999-02-01T09:00:00Z')]);
+  const sent: unknown[] = [];
+  server.use(http.post(`${base}/my/appointments/b/cancel`, async ({ request }) => {
+    sent.push(await request.json());
+    current = [visit('b', 'confirmed', '2999-02-01T09:00:00Z', { version: 3 })];
+    return HttpResponse.json({ message: 'Somebody changed this first.' }, { status: 409 });
+  }));
+  show();
+  for (let round = 0; round < 2; round += 1) {
+    await userEvent.click(await screen.findByRole('button', { name: /Cancel/ }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, cancel it' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  }
+  expect(sent).toEqual([{ version: 2 }, { version: 3 }]);
+  expect(screen.getByRole('alert')).toHaveTextContent('Somebody changed this first.');
 });
 
 test('each visit says which hospital it is at', async () => {

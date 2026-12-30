@@ -4,7 +4,7 @@ import { Button, SelectField, TextField } from 'ui/forms';
 import { ConfirmDialog } from 'ui/overlays';
 import { Icon } from 'ui/icons';
 import {
-  canCancel, canMove, dayAndTime, isBooked, isRequest, procedureLabel, procedureOptions, requestNote, toUtc, usualHospital,
+  canCancel, canMove, dayAndTime, isBooked, isRequest, procedureLabel, procedureOptions, toUtc, usualHospital,
   type Hospital, type Visit,
 } from './visits';
 import './appointments.css';
@@ -53,13 +53,14 @@ export function AppointmentsScreen({ client }: { client: Client }) {
     everyOne<Hospital>(client, '/my/hospitals').then(setHospitals, () => setHospitals(null));
   }, [client, load]);
 
-  const act = async (send: () => Promise<{ data?: unknown; error?: unknown }>, fallback: string) => {
+  const act = async (send: () => Promise<{ data?: unknown; error?: unknown; response: Response }>, fallback: string) => {
     if (busy) return false;
     setBusy(true);
     setError('');
     try {
       const result = await send();
       if (result.error || !result.data) {
+        if (result.response.status === 409) await load();
         setError(failure(result.error, fallback));
         return false;
       }
@@ -179,11 +180,9 @@ export function AppointmentsScreen({ client }: { client: Client }) {
           {requests.map((visit) => (
             <article key={visit.id} className="mf-visit mf-visit-request">
               <p className="mf-visit-tag"><Icon name="waiting" size={20} /> Request, not confirmed</p>
-              <p className="mf-visit-when">{dayAndTime(visit.proposed_starts_at ?? visit.starts_at)}</p>
+              <p className="mf-visit-when">{dayAndTime(visit.starts_at)}</p>
               <p>{kindAndPlace(visit)}</p>
-              <p className="mf-visit-note">{requestNote(visit)}</p>
-              {visit.status === 'moved' && <p>Current time: {dayAndTime(visit.starts_at)}</p>}
-              {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
+              <p className="mf-visit-note">This is a request. It is not booked until the hospital confirms it.</p>
               {actions(visit)}
             </article>
           ))}
@@ -200,6 +199,11 @@ export function AppointmentsScreen({ client }: { client: Client }) {
               <p className="mf-visit-when">{dayAndTime(visit.starts_at)}</p>
               <p>{kindAndPlace(visit)}</p>
               {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
+              {visit.status === 'moved' && visit.proposed_starts_at && (
+                <p className="mf-visit-note">
+                  <Icon name="waiting" size={20} /> You asked to move this visit to {dayAndTime(visit.proposed_starts_at)}. Come at the time above unless the hospital confirms the new one.
+                </p>
+              )}
               {moveForm(visit)}
               {actions(visit)}
             </article>
