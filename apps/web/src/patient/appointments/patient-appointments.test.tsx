@@ -174,6 +174,13 @@ test('when the only visit is cancelled, its hospital stays chosen and a new requ
   await waitFor(() => expect(sent.map((one) => one.hospital_id)).toEqual([hospital]));
 });
 
+test('a visit the patient asked to move still says how to prepare for its original time', async () => {
+  serve([visit('m', 'moved', '2999-01-01T09:00:00Z', { proposed_starts_at: '2999-01-09T09:00:00Z', how_to_prepare: 'Do not eat.' })]);
+  show();
+  const requests = await screen.findByRole('region', { name: 'Requests waiting for the hospital' });
+  expect(within(requests).getByText('How to prepare: Do not eat.')).toBeInTheDocument();
+});
+
 test('each visit says which hospital it is at', async () => {
   serve([visit('a', 'confirmed', '2999-01-01T09:00:00Z', { hospital_id: lakeside })]);
   show();

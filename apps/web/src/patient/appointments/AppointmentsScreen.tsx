@@ -183,6 +183,7 @@ export function AppointmentsScreen({ client }: { client: Client }) {
               <p>{kindAndPlace(visit)}</p>
               <p className="mf-visit-note">{requestNote(visit)}</p>
               {visit.status === 'moved' && <p>Current time: {dayAndTime(visit.starts_at)}</p>}
+              {visit.how_to_prepare && <p>How to prepare: {visit.how_to_prepare}</p>}
               {actions(visit)}
             </article>
           ))}
