@@ -252,7 +252,7 @@ async fn matching_fields_refuse_other_callers_and_bad_lists(db: PgPool) {
         body,
     )
     .await;
-    assert_ne!(status, StatusCode::OK);
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     let repeated = Uuid::now_v7().to_string();
     for bad in [
         json!({"patient_ids": []}),
