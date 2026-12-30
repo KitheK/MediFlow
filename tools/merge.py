@@ -94,10 +94,14 @@ def waits_for_kithe(gh, pull: dict) -> bool:
         return False
     if SHOW in names(pull):
         return True
-    reason = reason_to_show(gh, pull)
+    number = pull["number"]
+    try:
+        reason = reason_to_show(gh, pull)
+    except SystemExit as error:
+        ask_kithe(gh, number, "This is approved, but its issue or its files could not be read.", error)
+        return True
     if not reason:
         return False
-    number = pull["number"]
     gh.run("POST", f"issues/{number}/labels", {"labels": [SHOW]})
     gh.run("POST", f"issues/{number}/comments", {
         "body": f"{reason} It passed its tests and its review, and it waits for Kithe. The pictures "

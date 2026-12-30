@@ -361,6 +361,38 @@ def test_an_issue_kithe_asked_to_see_makes_its_pull_request_wait(body):
     assert "pulls/5/merge" not in gh.paths() and "issues/5/comments" in gh.paths()
 
 
+def test_a_waiting_design_is_announced_once():
+    gh = FakeGitHub(pull(5), files=[(TOKENS, 9)])
+    run(gh)
+    gh.pulls[5]["labels"] = labelled("design-review")
+    run(gh)
+    assert gh.paths().count("issues/5/comments") == 1
+
+
+def test_moving_a_shared_look_file_away_waits_too():
+    gh = FakeGitHub(pull(5))
+    row = {"filename": "packages/tokens/src/old.css", "previous_filename": TOKENS, "changes": 0}
+    listed = gh.list
+    gh.list = lambda path: [row] if path.endswith("/files") else listed(path)
+    run(gh)
+    assert "pulls/5/merge" not in gh.paths() and "issues/5/comments" in gh.paths()
+
+
+def test_an_issue_that_cannot_be_read_stops_only_its_own_pull_request():
+    gh = FakeGitHub(pull(5, body="Closes #23"), pull(6))
+    answer = gh.run
+
+    def broken(method, path, payload=None):
+        if (method, path) == ("GET", "issues/23"):
+            raise SystemExit("404 Not Found")
+        return answer(method, path, payload)
+
+    gh.run = broken
+    run(gh)
+    assert "pulls/6/merge" in gh.paths() and "pulls/5/merge" not in gh.paths()
+    assert ("POST", "issues/5/labels", {"labels": ["needs-you"]}) in gh.sent
+
+
 def test_kithes_ok_lets_a_design_change_merge():
     gh = FakeGitHub(pull(5, labels=labelled("design-review", "design-ok")), files=[(TOKENS, 9)])
     run(gh)

@@ -6,7 +6,7 @@ Two things need your keys: the Cursor review and the building loop.
 
 Cursor reviews every pull request into `main`, whoever opens it. It either approves or asks for
 changes, and it sets a status called `cursor-review`. If Cursor approves and the tests pass, no
-other review is needed and GitHub merges it. See [Automatic merging](#automatic-merging).
+other review is needed and GitHub merges it, unless its design waits for Kithe's label `design-ok`. See [Automatic merging](#automatic-merging).
 
 Only Kithe can do the steps below. Never paste the key into a chat, an issue or a file.
 
@@ -109,7 +109,8 @@ The job `merge` in the workflow **Build** runs after every test run and review, 
 needs no key and no setting.
 
 1. **Review.** A pull request into `main` whose tests pass gets its Cursor review started, if it has none.
-2. **Merge.** If `ci` and `cursor-review` both pass, it is merged. One goes in at a time, and the next
+2. **Merge.** If `ci` and `cursor-review` both pass, it is merged. A design with the label `design-review` also needs
+   `design-ok`. One goes in at a time, and the next
    waits until the tests on `main` have passed.
 3. **Drafts.** A draft with the line `After #12` in its description waits for pull request 12. So does
    one that points at another pull request's branch. When everything it waits for is merged, it gets the
