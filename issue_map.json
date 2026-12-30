@@ -1195,7 +1195,7 @@
       "replaces": null,
       "status": "done",
       "passes": true,
-      "notes": "",
+      "notes": "Archiving does not yet refuse a patient in a bed (409 patient_admitted, as in legacy/python-api/app/api/patients.py:237). Needs an issue that may change crates/patients, after E4-3.",
       "router": [
         "patients"
       ],
