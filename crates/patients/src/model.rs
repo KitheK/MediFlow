@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -52,10 +52,8 @@ fn optional(
     }
 }
 
-fn born_in_the_past(birth_date: NaiveDate, problems: &mut Problems) {
-    if birth_date > Utc::now().date_naive() {
-        problems.push(("birth_date", "in_the_future"));
-    }
+pub fn today_furthest_ahead(now: DateTime<Utc>) -> NaiveDate {
+    (now + Duration::hours(14)).date_naive()
 }
 
 #[derive(Deserialize)]
@@ -83,10 +81,11 @@ pub struct NewPatient {
 
 impl NewPatient {
     pub fn check(&mut self) -> Problems {
-        let mut problems = Problems::new();
+        let mut problems = Vec::new();
         required("first_name", &mut self.first_name, 100, &mut problems);
         required("last_name", &mut self.last_name, 100, &mut problems);
-        born_in_the_past(self.birth_date, &mut problems);
+        let future = self.birth_date > today_furthest_ahead(Utc::now());
+        problems.extend(future.then_some(("birth_date", "in_the_future")));
         optional("phone", &mut self.phone, Some(20), &mut problems);
         optional("email", &mut self.email, None, &mut problems);
         optional("address", &mut self.address, None, &mut problems);

@@ -222,7 +222,7 @@ curl -i http://localhost:8080/nowhere
 
 ## Patients
 
-`patients` keeps one table, `patients.patients`. Every save raises `version` by one.
+`patients` keeps one table, `patients.patients`. A new patient starts at `version` 1; later saves will raise it by one.
 
 | Address | What it does |
 | --- | --- |
