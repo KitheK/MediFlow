@@ -6,12 +6,13 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 use platform::{ApiError, App};
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::contacts;
 use crate::model::{Archive, Change, NewPatient, Patient, Problems, Search, Summary};
 use crate::store;
 
@@ -69,9 +70,17 @@ pub fn router() -> Router<App> {
         .route("/patients/search", post(search))
         .route("/patients/{patient_id}", get(open).patch(change))
         .route("/patients/{patient_id}/archive", post(archive))
+        .route(
+            "/patients/{patient_id}/contacts",
+            get(contacts::list).post(contacts::add),
+        )
+        .route(
+            "/patients/{patient_id}/contacts/{contact_id}",
+            patch(contacts::change).delete(contacts::remove),
+        )
 }
 
-fn checked(problems: Problems) -> Result<(), Refusal> {
+pub fn checked(problems: Problems) -> Result<(), Refusal> {
     if problems.is_empty() {
         Ok(())
     } else {
@@ -253,11 +262,11 @@ fn parse_change(body: &[u8]) -> Result<Change, Refusal> {
     Err(Refusal::Invalid(problems))
 }
 
-fn patient_id(id: &str) -> Result<Uuid, Refusal> {
+pub fn patient_id(id: &str) -> Result<Uuid, Refusal> {
     id.parse::<Uuid>().map_err(|_| Refusal::NotFound)
 }
 
-fn outdated() -> Refusal {
+pub fn outdated() -> Refusal {
     Refusal::Failed(ApiError::Conflict)
 }
 
