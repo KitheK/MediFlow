@@ -1,0 +1,44 @@
+.mf-checkin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.mf-checkin h1,
+.mf-checkin h2,
+.mf-checkin p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mf-checkin h1 {
+  font-size: var(--font-size-heading);
+  line-height: 1.2;
+}
+
+.mf-checkin-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.mf-checkin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mf-checkin-video {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.mf-checkin-error {
+  color: var(--color-danger-700);
+}
