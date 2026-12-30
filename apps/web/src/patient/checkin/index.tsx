@@ -1,5 +1,6 @@
-import { NotBuilt } from '../../app/NotBuilt';
+import { usePatientClient } from '../record/client';
+import { CheckInScreen } from './CheckInScreen';
 
 export default function CheckInPage() {
-  return <NotBuilt page="Check in" />;
+  return <CheckInScreen client={usePatientClient()} />;
 }

@@ -3124,8 +3124,8 @@
         "A signed-out person sees only the sign-in page"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "patient-checkin"
