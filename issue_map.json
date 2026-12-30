@@ -1005,6 +1005,7 @@
         "A record has at most one account",
         "Archiving a patient stops their sign-in",
         "A patient sees their own details, stays and discharge instructions",
+        "`/hospitals` lets staff read hospitals and only an admin add one, and `/my/hospitals` gives a patient names and IDs only",
         "Staff notes and costs are never sent to a patient",
         "A diagnosis is sent only after discharge",
         "A test signs in as a patient, tries every other address on the server and is refused each time"
@@ -2989,8 +2990,8 @@
         "Cancelling asks first"
       ],
       "replaces": 18,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "Rewrites GitHub issue #18.",
       "router": [
         "patient-appointments"

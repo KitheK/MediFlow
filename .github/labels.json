@@ -140,6 +140,16 @@
     "description": "Never merged automatically while this is on"
   },
   {
+    "name": "design-review",
+    "color": "d4a017",
+    "description": "Kithe looks at the pictures before this merges"
+  },
+  {
+    "name": "design-ok",
+    "color": "2da44e",
+    "description": "Kithe has seen the design; it may merge"
+  },
+  {
     "name": "build-now",
     "color": "8a63d2",
     "description": "Kithe asks for this issue to be built now"

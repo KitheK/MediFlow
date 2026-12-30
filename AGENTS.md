@@ -51,6 +51,8 @@ On Windows, write `python` where this page says `python3`.
    one is met.
 6. Open a pull request to `main` that says `Closes #<number>`, ready for review. Never merge it, and
    never push to `main`. GitHub merges it once `ci` and `cursor-review` pass. The label `hold` stops that.
+   If Kithe asked for this visual change, open it with the label `design-review`, or put that label on the issue
+   before it is built. Only Kithe adds `design-ok`.
 7. Describe what the change adds in its chapter of [docs/guide/](docs/guide/README.md), in the same pull
    request. Kithe reads that instead of the code. Write it for a reader who hasn't seen the code, describe only
    what works after this change, and correct what it makes untrue. CI refuses code without it.
