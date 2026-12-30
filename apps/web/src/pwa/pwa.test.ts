@@ -9,6 +9,16 @@ const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 type Handler = (event: Record<string, unknown>) => void;
 
+const site = 'https://clinic.example';
+const START = '<script type="module" src="/assets/index-1.js"></script><link rel="stylesheet" href="/assets/index-1.css">';
+const full = (request: Request | string) => (typeof request === 'string' ? new URL(request, site).href : request.url);
+
+async function tell(handler: Handler, event: Record<string, unknown> = {}) {
+  const waits: Promise<unknown>[] = [];
+  handler({ ...event, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+  await Promise.all(waits);
+}
+
 function loadWorker() {
   const handlers: Record<string, Handler> = {};
   const stores = new Map<string, Map<string, unknown>>();
@@ -18,16 +28,17 @@ function loadWorker() {
       const store = stores.get(name)!;
       return {
         put: async (request: Request | string, response: unknown) => {
-          store.set(typeof request === 'string' ? request : request.url, response);
+          store.set(full(request), response);
         },
-        addAll: async (urls: string[]) => urls.forEach((u) => store.set(u, 'shell')),
-        match: async (request: Request | string) =>
-          store.get(typeof request === 'string' ? request : request.url),
+        addAll: async (urls: string[]) => urls.forEach((u) => store.set(full(u), new Response(u === '/' ? START : 'file'))),
+        match: async (request: Request | string) => store.get(full(request)),
+        keys: async () => [...store.keys()].map((url) => new Request(url)),
+        delete: async (request: Request) => store.delete(request.url),
       };
     },
     match: async (request: Request | string) => {
       for (const store of stores.values()) {
-        const hit = store.get(typeof request === 'string' ? request : request.url);
+        const hit = store.get(full(request));
         if (hit) return hit;
       }
       return undefined;
@@ -41,7 +52,7 @@ function loadWorker() {
     },
     skipWaiting: () => Promise.resolve(),
     clients: { claim: () => Promise.resolve() },
-    location: { origin: 'https://clinic.example' },
+    location: { origin: site },
   };
   new Function('self', 'caches', 'fetch', read('public/sw.js'))(
     self,
@@ -113,65 +124,67 @@ describe('service worker', () => {
     expect([...stores.values()].every((s) => s.size === 0)).toBe(true);
   });
 
-  it('deletes everything it kept when told to', async () => {
-    const { handlers, stores } = loadWorker();
-    await fetchThrough(handlers, 'https://clinic.example/assets/app.js');
-    const waits: Promise<unknown>[] = [];
-    handlers.message({ data: { type: 'forget' }, waitUntil: (p: Promise<unknown>) => waits.push(p) });
-    await Promise.all(waits);
-    expect(stores.size).toBe(0);
+  it.each(['/patients/019b5a00-0000-7000-8000-000000000201', '/hospitals/h/beds', '/session', '/patient/record', '/anything-new'])(
+    'never keeps %s, even without a sign-in header', async (path) => {
+      const { handlers, stores } = loadWorker();
+      await fetchThrough(handlers, site + path);
+      expect([...stores.values()].every((s) => s.size === 0)).toBe(true);
+    });
+
+  it('has the start page and the files it needs from the first visit', async () => {
+    const { handlers, caches } = loadWorker();
+    await tell(handlers.install);
+    for (const file of ['/', '/assets/index-1.js', '/assets/index-1.css']) expect(await caches.match(file)).toBeDefined();
+  });
+
+  it('keeps only the app files after sign-out, so the start page still opens offline', async () => {
+    const { handlers, stores, caches } = loadWorker();
+    await tell(handlers.install);
+    await (await caches.open('shell-v1')).put(`${site}/patients/1`, 'a record');
+    await (await caches.open('something-else')).put(`${site}/assets/a.js`, 'old');
+    await tell(handlers.message, { data: { type: 'forget' } });
+    expect([...stores.keys()]).toEqual(['shell-v1']);
+    expect(await caches.match(`${site}/patients/1`)).toBeUndefined();
+    expect(await caches.match('/')).toBeDefined();
+    expect(await caches.match('/assets/index-1.js')).toBeDefined();
   });
 });
 
 describe('sign-out', () => {
-  const deleted: string[] = [];
   const post = vi.fn();
+  let stop = () => {};
 
   beforeEach(() => {
-    deleted.length = 0;
     post.mockClear();
-    vi.stubGlobal('caches', {
-      keys: async () => ['shell-v1', 'other'],
-      delete: async (name: string) => {
-        deleted.push(name);
-        return true;
-      },
-    });
-    Object.defineProperty(navigator, 'serviceWorker', {
-      configurable: true,
-      value: {
-        register: vi.fn().mockResolvedValue({}),
-        ready: Promise.resolve({ active: { postMessage: post } }),
-      },
-    });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: { postMessage: post } } });
   });
 
   afterEach(() => {
+    stop();
     setAccessToken(null);
-    vi.unstubAllGlobals();
   });
 
-  it('clears what the phone kept when the token goes away', async () => {
+  it('tells the worker when the token goes away', async () => {
     setAccessToken('token');
-    const stop = startInstallSupport({ every: 10, register: false });
+    stop = startInstallSupport({ every: 10, register: false });
     setAccessToken(null);
-    await vi.waitFor(() => expect(deleted.sort()).toEqual(['other', 'shell-v1']));
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith({ type: 'forget' }));
-    stop();
   });
 
-  it('keeps the app files on a fresh load, which has no token yet', async () => {
-    const stop = startInstallSupport({ every: 10, register: false });
-    await new Promise((r) => setTimeout(r, 60));
-    expect(deleted).toEqual([]);
-    stop();
-  });
-
-  it('does not clear while signed in', async () => {
+  it('tells the worker even when signing out leaves the page at once', () => {
     setAccessToken('token');
-    const stop = startInstallSupport({ every: 10, register: false });
-    await new Promise((r) => setTimeout(r, 60));
-    expect(deleted).toEqual([]);
-    stop();
+    stop = startInstallSupport({ every: 60_000, register: false });
+    setAccessToken(null);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(post).toHaveBeenCalledExactlyOnceWith({ type: 'forget' });
+  });
+
+  it('says nothing on a fresh load or while signed in', async () => {
+    stop = startInstallSupport({ every: 10, register: false });
+    await new Promise((r) => setTimeout(r, 40));
+    setAccessToken('token');
+    await new Promise((r) => setTimeout(r, 40));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(post).not.toHaveBeenCalled();
   });
 });
