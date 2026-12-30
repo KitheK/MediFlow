@@ -33,7 +33,7 @@ impl Sex {
     }
 }
 
-fn required(field: &'static str, value: &mut String, longest: usize, problems: &mut Problems) {
+pub fn required(field: &'static str, value: &mut String, longest: usize, problems: &mut Problems) {
     *value = value.trim().to_string();
     if value.is_empty() {
         problems.push((field, "required"));
@@ -42,7 +42,7 @@ fn required(field: &'static str, value: &mut String, longest: usize, problems: &
     }
 }
 
-fn optional(
+pub fn optional(
     field: &'static str,
     value: &mut Option<String>,
     longest: Option<usize>,
@@ -194,7 +194,7 @@ pub struct Summary {
     pub archived: bool,
 }
 
-fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+pub fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,

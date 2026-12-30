@@ -1,3 +1,4 @@
+mod contacts;
 mod events;
 mod model;
 mod routes;
