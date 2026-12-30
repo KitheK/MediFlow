@@ -10,6 +10,8 @@ const pages = JSON.parse(process.env.PAGES);
 let site = 'http://localhost';
 const NOW = Date.UTC(2026, 11, 28, 9);
 const TALLEST = 6000;
+const FULL_HEIGHT = `document.documentElement.scrollHeight + Math.max(0, ...[...document.querySelectorAll('*')]
+  .filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).map((e) => e.scrollHeight - e.clientHeight))`;
 const SIZES = { phone: [390, 844, 2], computer: [1280, 800, 1] };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 const PERSON = '019b5a00-0000-7000-8000-000000000101';
@@ -147,7 +149,7 @@ async function take({ folder, name, address }, size) {
   if (!(await ask(ready))) await ask(`${button}.click()`);
   await until(ready, address);
   await settle();
-  await metrics(Math.min(TALLEST, Math.max(height, await ask('document.documentElement.scrollHeight'))));
+  await metrics(Math.min(TALLEST, Math.max(height, await ask(FULL_HEIGHT))));
   await pause(400);
   const { data } = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(out, `${name}.${size}.png`), Buffer.from(data, 'base64'));
