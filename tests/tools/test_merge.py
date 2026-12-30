@@ -30,15 +30,18 @@ def merged(number, base="main"):
 class FakeGitHub:
     repo, pause = "o/r", 0
 
-    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None):
+    def __init__(self, *pulls, main="success", ci="success", review="success", refuse=(), scope=(), stalled=False, judged=None,
+                 files=(), issue=()):
         self.pulls = {p["number"]: p for p in pulls}
         self.main, self.ci, self.review, self.refuse = main, ci, review, refuse
         self.scope, self.stalled, self.judged = scope, stalled, judged
-        self.sent = []
+        self.files, self.issue, self.sent = files, issue, []
 
     def list(self, path):
         if path == "pulls?state=open":
             return [p for p in self.pulls.values() if p["state"] == "open"]
+        if path.endswith("/files"):
+            return [{"filename": name, "changes": changes} for name, changes in self.files]
         branch = re.fullmatch(r"pulls\?state=all&head=o:(.+)", path).group(1)
         return [p for p in self.pulls.values() if p["head"]["ref"] == branch]
 
@@ -72,6 +75,8 @@ class FakeGitHub:
         if path.endswith("/status"):
             return {"statuses": [{"context": "cursor-review", "state": self.review}]
                     if self.review else []}
+        if path.startswith("issues/"):
+            return {"labels": [{"name": name} for name in self.issue]}
         if int(path.split("/")[1]) not in self.pulls:
             raise SystemExit("404 Not Found")
         found = self.pulls[int(path.split("/")[1])]
@@ -314,5 +319,74 @@ def test_no_branch_is_ever_deleted():
     assert not [path for method, path, _ in gh.sent if method == "DELETE"]
 
 
-def test_the_hold_label_exists():
-    assert '"name": "hold"' in (ROOT / ".github/labels.json").read_text(encoding="utf-8")
+TOKENS = "packages/tokens/src/tokens.css"
+FORMS = "packages/ui/src/forms/forms.css"
+FRAME = "apps/web/src/app/StaffFrame.tsx"
+
+
+def labelled(*names):
+    return [{"name": name} for name in names]
+
+
+@pytest.mark.parametrize("files", [
+    [(TOKENS, 1)], [(FORMS, 20)], [(FORMS, 12), (FRAME, 8)], [("apps/web/src/patient/frame/PatientFrame.tsx", 40)]])
+def test_a_major_design_change_waits_for_kithe(files):
+    gh = FakeGitHub(pull(5), pull(6), files=files)
+    run(gh)
+    assert not [path for path in gh.paths() if path.endswith("/merge")]
+    assert ("POST", "issues/5/labels", {"labels": ["design-review"]}) in gh.sent
+    note = next(sent for _, path, sent in gh.sent if path == "issues/5/comments")["body"]
+    assert "`design-ok`" in note and "What this looks like" in note
+
+
+@pytest.mark.parametrize("files", [
+    [], [(FORMS, 19)], [("apps/web/src/staff/beds/Beds.tsx", 300)], [("apps/web/src/app/menu.ts", 90)],
+    [("packages/ui/src/forms/Button.tsx", 90)], [("packages/tokens/src/tokens.test.ts", 90)]])
+def test_other_web_changes_merge_by_themselves(files):
+    gh = FakeGitHub(pull(5), files=files)
+    run(gh)
+    assert "pulls/5/merge" in gh.paths() and "issues/5/labels" not in gh.paths()
+
+
+def test_a_change_kithe_asked_to_see_waits_without_a_second_comment():
+    gh = FakeGitHub(pull(5, labels=labelled("design-review")))
+    run(gh)
+    assert "pulls/5/merge" not in gh.paths() and "issues/5/comments" not in gh.paths()
+
+
+@pytest.mark.parametrize("body", ["Closes #23\n", "Part of #23\n"])
+def test_an_issue_kithe_asked_to_see_makes_its_pull_request_wait(body):
+    gh = FakeGitHub(pull(5, body=body), issue=["design-review"])
+    run(gh)
+    assert "pulls/5/merge" not in gh.paths() and "issues/5/comments" in gh.paths()
+
+
+def test_kithes_ok_lets_a_design_change_merge():
+    gh = FakeGitHub(pull(5, labels=labelled("design-review", "design-ok")), files=[(TOKENS, 9)])
+    run(gh)
+    assert "pulls/5/merge" in gh.paths()
+
+
+def test_a_waiting_design_does_not_hold_up_the_next_pull_request():
+    gh = FakeGitHub(pull(5, labels=labelled("design-review")), pull(6))
+    run(gh)
+    assert "pulls/6/merge" in gh.paths()
+
+
+def test_a_design_is_not_shown_to_kithe_before_its_review_passes():
+    gh = FakeGitHub(pull(5), review="failure", files=[(TOKENS, 9)])
+    run(gh)
+    assert "issues/5/labels" not in gh.paths()
+
+
+def test_every_shared_look_file_exists():
+    names = [str(p.relative_to(ROOT)).replace("\\", "/") for folder in ("packages", "apps/web")
+             for p in (ROOT / folder).rglob("*") if "node_modules" not in p.parts]
+    for pattern in merge.LOOK:
+        assert any(pattern.fullmatch(name) for name in names), pattern.pattern
+
+
+def test_the_labels_the_merge_job_reads_exist():
+    text = (ROOT / ".github/labels.json").read_text(encoding="utf-8")
+    for name in (*merge.HELD, merge.SHOW, merge.SEEN):
+        assert f'"name": "{name}"' in text
