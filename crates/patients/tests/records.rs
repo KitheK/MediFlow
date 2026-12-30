@@ -270,6 +270,7 @@ async fn search_finds_by_name_prefix_birth_date_or_record_number(db: PgPool) {
         count(&by(json!({"medical_record_number": "MRN-0001"})).await.1),
         1
     );
+    assert_eq!(count(&by(json!({"first_name": "_"})).await.1), 0);
     assert_eq!(count(&by(json!({"first_name": "bo_"})).await.1), 1);
     assert_eq!(count(&by(json!({"first_name": "%"})).await.1), 0);
     assert_eq!(count(&by(json!({"first_name": "Zed"})).await.1), 0);
@@ -318,6 +319,7 @@ async fn search_refuses_empty_unknown_and_unallowed_requests(db: PgPool) {
         json!({}),
         json!({"last_name": "  "}),
         json!({"nickname": "Sam"}),
+        json!({"medical_record_number": "9".repeat(51)}),
     ] {
         let (status, error) = search(&db, Role::Nurse, "/patients/search", body).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -373,7 +375,12 @@ async fn finding_one_patient_in_a_million_takes_under_50_ms(db: PgPool) {
         let (status, found) = search(&db, Role::Nurse, "/patients/search", body).await;
         let took = started.elapsed();
         assert_eq!(status, StatusCode::OK);
-        assert!(!found["items"].as_array().unwrap().is_empty());
+        let items = found["items"].as_array().unwrap();
+        assert!(
+            items
+                .iter()
+                .any(|item| item["medical_record_number"] == "MRN-777777")
+        );
         assert!(took < std::time::Duration::from_millis(50), "took {took:?}");
     }
 }

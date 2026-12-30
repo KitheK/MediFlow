@@ -56,7 +56,7 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and the first part of `patients` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit` and parts 1 and 2 of `patients` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
 every event. Any other address in `core`, except `/health/live`, the history of a record and the three `patients` addresses below, answers 404, "not found".
 

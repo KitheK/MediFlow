@@ -138,14 +138,14 @@ pub struct Search {
     pub include_archived: bool,
 }
 
-fn prefix(field: &'static str, value: &mut Option<String>, problems: &mut Problems) {
+fn prefix(field: &'static str, value: &mut Option<String>, cap: usize, problems: &mut Problems) {
     *value = value
         .take()
         .map(|text| text.trim().to_string())
         .filter(|text| !text.is_empty());
     if value
         .as_ref()
-        .is_some_and(|text| text.chars().count() > 100)
+        .is_some_and(|text| text.chars().count() > cap)
     {
         problems.push((field, "too_long"));
     }
@@ -154,11 +154,12 @@ fn prefix(field: &'static str, value: &mut Option<String>, problems: &mut Proble
 impl Search {
     pub fn check(&mut self) -> Problems {
         let mut problems = Vec::new();
-        prefix("first_name", &mut self.first_name, &mut problems);
-        prefix("last_name", &mut self.last_name, &mut problems);
+        prefix("first_name", &mut self.first_name, 100, &mut problems);
+        prefix("last_name", &mut self.last_name, 100, &mut problems);
         prefix(
             "medical_record_number",
             &mut self.medical_record_number,
+            50,
             &mut problems,
         );
         if problems.is_empty()
