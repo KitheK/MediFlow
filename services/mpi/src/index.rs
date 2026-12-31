@@ -129,9 +129,9 @@ async fn place(
         .map(|other| (matching::score(&mine, &other.prepared()), other))
         .filter(|(score, _)| score.verdict != Verdict::NoMatch)
         .collect();
+    let regions: std::collections::HashSet<_> = scored.iter().map(|(_, x)| &x.region).collect();
+    let alone = regions.len() == scored.len();
     for (score, other) in &scored {
-        let rivals = scored.iter().filter(|(_, x)| x.region == other.region);
-        let alone = rivals.count() < 2;
         matches::open(tx, patient, other.patient_id, score.value, alone).await?;
     }
     Ok(())
