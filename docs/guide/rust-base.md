@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit`, `patients`, `medicines`, part 1 of `findings` and the start of `mpi` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history, the `patients` addresses, the clinical addresses below and `mpi`'s event address answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit`, `patients`, `medicines`, `findings` and the start of `mpi` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history, the `patients` addresses, the clinical addresses below and `mpi`'s event address answers "not built" or "not found".
 
 ## How it works
 
@@ -56,7 +56,7 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients`, `medicines` and part 1 of `findings` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients`, `medicines` and `findings` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
 every event. Any other address in `core`, except `/health/live`, the history of a record, the `patients` addresses and the clinical addresses below, answers 404, "not found".
 
@@ -67,7 +67,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes. Adding, listing, opening and correcting are built, and `core` serves them | E3-4 |
-| `findings` | Conditions, procedures, vaccinations and tests. E3-5 part 1 adds and lists entries | E3-5 |
+| `findings` | Conditions, procedures, vaccinations and tests. E3-5 adds, lists, opens and changes entries | E3-5 |
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
 | `scheduling` | Appointments | E5-2 |
@@ -222,7 +222,7 @@ address for matching, never anything medical.
 
 - The rest of `mpi` (E7-5): listing proposals, a person's decision to join or reject one, undoing a join, and the `match.*` events. Until then a proposal can only be seen in the database, and a wrong automatic join cannot be undone.
 - Services sending their own tokens: the `worker` sends only `x-service-name: worker` and `mpi` only `x-service-name: mpi`, but `access::protect` reads a bearer token. So `mpi` refuses the `worker` with 401, and every region refuses `mpi`, until services send their own tokens. No patient reaches the index yet. A pair is also compared only when the birth years are the same or the family names are exactly alike, so a record with a mistyped year and a mistyped family name is never proposed.
-- What the modules do, except `audit`, `medicines`, part of `patients` and part 1 of `findings`. `findings` cannot yet open or change one entry, keep old versions, link a result to its request or take a severity (E3-5 part 2). `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
+- What the modules do, except `audit`, `medicines`, part of `patients` and `findings`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6) and `pass` (E6-3, E6-4, E6-7).
@@ -269,13 +269,19 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 
 ## Findings
 
-`findings` keeps `findings.entries`. It serves five of the eight kinds in the clinical contract: `condition`, `procedure`, `vaccination`, `test_request` and `test_result`. Each has a fixed address of its own, such as `/patients/{patient_id}/clinical/condition`, which the server matches before the `{kind}` address of `medicines`. So `core` serves all eight kinds. Part 1 has two operations; opening or changing one entry of these five kinds answers 404.
+`findings` keeps `findings.entries`. It serves five of the eight kinds in the clinical contract: `condition`, `procedure`, `vaccination`, `test_request` and `test_result`. Each has a fixed address of its own, such as `/patients/{patient_id}/clinical/condition`, which the server matches before the `{kind}` address of `medicines`. So `core` serves all eight kinds. Four operations work.
 
 | Address | What it does |
 | --- | --- |
 | `GET .../condition` and the other four | Lists entries newest first in pages, including withdrawn ones, and records each view. An unknown patient answers 404 |
-| `POST .../condition` and the other four | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422, but `null` is accepted anywhere. A severity, or a request linked to a result, also answers 422 until part 2 |
+| `POST .../condition` and the other four | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422, but `null` is accepted anywhere. A `severity` (`mild`, `moderate` or `severe`) is for conditions only. A `request_id` is for a result only and must be a test request of the same patient that was not withdrawn, or it answers 422 |
+| `GET .../condition/{entry_id}` and the other four | Opens one entry with its current `version`, and records the view. An entry of another patient or kind answers 404 |
+| `PATCH .../condition/{entry_id}` and the other four | Changes `name`, `on_date`, `status`, `notes`, `severity` and, for results, `value`, `unit`, `normal_range` and `request_id`. It needs the `version` read before: an old one answers 409. `null` clears an optional field. The code, author and source can't change |
 
 - A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
 - A new test request is always `active`.
 - Adding is in the history and sends the listed event `record.changed`, with only the patient, the entry, the author and the version.
+
+**Corrections keep the old version.** Every save, including the first, writes the entry as it was into `findings.entry_versions`, one row per version, so a corrected result still shows the value first written. Setting `status` to `entered_in_error` withdraws an entry. It stays in lists, and a withdrawn entry can't be changed again (409 `entry_withdrawn`). A change that alters nothing saves nothing and keeps the version. The history of a change names the fields that changed, never their values.
+
+**A requested test stays open until its result arrives.** A new test request is `active`. Adding a result that names it in `request_id` makes the request `resolved`, with a new version, in the same save. Naming a request of another patient, or one that does not exist, answers 422 and changes nothing.
