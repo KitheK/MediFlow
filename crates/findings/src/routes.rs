@@ -104,9 +104,7 @@ async fn list(
     let mut items = store::list(&mut tx, patient, kind, after, limit + 1).await?;
     let more = items.len() as i64 > limit;
     items.truncate(limit as usize);
-    let next = more
-        .then(|| items.last().map(|last| last.id.to_string()))
-        .flatten();
+    let next = items.last().filter(|_| more).map(|e| e.id.to_string());
     for entry in &items {
         audit::record(&mut tx, logged(&actor, Action::Viewed, entry)).await?;
     }
