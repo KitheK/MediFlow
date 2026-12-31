@@ -13,7 +13,10 @@ export interface Visit {
 export interface Hospital {
   id: string;
   title: string;
+  kind: 'hospital' | 'clinic';
 }
+
+export const placeName = ({ title, kind }: Hospital) => (title.toLowerCase().includes(kind) ? title : `${title} (${kind})`);
 
 export const procedureOptions = [
   { value: 'day_surgery', label: 'Day surgery' },
