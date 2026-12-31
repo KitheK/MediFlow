@@ -79,6 +79,9 @@ pub struct New {
     pub source: Source,
     pub status: Option<String>,
     pub notes: Option<String>,
+    pub severity: Option<String>,
+    pub dose: Option<String>,
+    pub request_id: Option<String>,
     pub value: Option<String>,
     pub unit: Option<String>,
     pub normal_range: Option<String>,
@@ -102,14 +105,9 @@ impl New {
                 bad.push((field, "invalid"));
             }
         };
-        need(
-            "code",
-            codes::known(kind, &self.code.system, &self.code.value),
-        );
-        need(
-            "name",
-            !self.name.trim().is_empty() && self.name.chars().count() <= 200,
-        );
+        let Code { system, value } = &self.code;
+        need("code", codes::known(kind, system, value));
+        need("name", within(&Some(self.name.clone()), 200));
         need("source", SOURCES.contains(&self.source.kind.as_str()));
         need("source", within(&self.source.name, 100));
         need(
@@ -119,6 +117,9 @@ impl New {
         need("notes", within(&self.notes, 1000));
         need("value", !result || self.value.is_some());
         for (field, text, max) in [
+            ("severity", &self.severity, 0),
+            ("dose", &self.dose, 0),
+            ("request_id", &self.request_id, 0),
             ("value", &self.value, 100),
             ("unit", &self.unit, 20),
             ("normal_range", &self.normal_range, 50),

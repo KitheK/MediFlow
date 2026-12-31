@@ -264,7 +264,7 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 | Address | What it does |
 | --- | --- |
 | `GET .../condition` and the other four | Lists entries newest first in pages, including withdrawn ones, and records each view. An unknown patient answers 404 |
-| `POST .../condition` and the other four | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422 |
+| `POST .../condition` and the other four | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422, but `null` is accepted anywhere. A severity, or a request linked to a result, also answers 422 until part 2 |
 
 - A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
 - A new test request is always `active`.
