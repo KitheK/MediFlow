@@ -1261,8 +1261,8 @@
         "A requested test stays open until its result arrives"
       ],
       "replaces": null,
-      "status": "todo",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "notes": "",
       "router": [
         "findings"
