@@ -537,3 +537,40 @@ async fn an_undo_is_refused_when_the_moved_records_were_separated(db: PgPool) {
         (StatusCode::CONFLICT, &json!("step_refused"))
     );
 }
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_person_cannot_join_across_a_pair_that_still_waits(db: PgPool) {
+    let (_regions, _id) = waiting_pair(&db).await;
+    let copy = Uuid::from_u128(0x701);
+    let before = numbers(&db).await;
+    sqlx::query(
+        "insert into mpi.records (patient_id, region, national_id, version, given_name, \
+         family_name, birth_date, address) select $1, 'east', national_id, 1, 'Maria', \
+         'Testwell', '2026-01-05', '1 Example Road' from mpi.records where patient_id = $2",
+    )
+    .bind(copy)
+    .bind(TWIN_A)
+    .execute(&db)
+    .await
+    .unwrap();
+    let other = Uuid::now_v7();
+    sqlx::query(
+        "insert into mpi.matches (id, status, first_patient_id, second_patient_id, score) \
+         values ($1, 'proposed', $2, $3, 0.8)",
+    )
+    .bind(other)
+    .bind(TWIN_B)
+    .bind(copy)
+    .execute(&db)
+    .await
+    .unwrap();
+    let (code, body) = decide(&db, other, Role::Doctor, "join", 1).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("step_refused"))
+    );
+    let after = numbers(&db).await;
+    assert_ne!(after[&TWIN_A], after[&TWIN_B]);
+    assert_eq!(after[&TWIN_B], before[&TWIN_B]);
+    assert_eq!(count(&db, "joined").await, 0);
+}

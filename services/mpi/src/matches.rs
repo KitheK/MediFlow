@@ -34,26 +34,15 @@ pub async fn open(
         return Ok(());
     }
     log(tx, Action::Created, "match", id, first, &["status"]).await?;
-    announce(tx, "match.proposed", id, first, 1, None).await?;
+    announce(tx, "match.proposed", id).await?;
     if may_join {
         merge(tx, id, first, second).await?;
     }
     Ok(())
 }
 
-pub async fn announce(
-    tx: &mut PgTransaction<'_>,
-    kind: &str,
-    id: Uuid,
-    patient: Uuid,
-    version: i32,
-    actor: Option<Uuid>,
-) -> sqlx::Result<()> {
-    let mut data =
-        serde_json::json!({ "record_id": id, "patient_id": patient, "version": version });
-    if let Some(actor) = actor {
-        data["actor_id"] = serde_json::json!(actor);
-    }
+pub async fn announce(tx: &mut PgTransaction<'_>, kind: &str, id: Uuid) -> sqlx::Result<()> {
+    let data = serde_json::json!({ "record_id": id });
     platform::publish(
         tx,
         Event {
@@ -118,24 +107,31 @@ async fn merge(
                 && matching::score(&x.prepared(), &y.prepared()).verdict == Verdict::Match
         })
     });
-    let (a, b): (Vec<Uuid>, Vec<Uuid>) = (
-        mine.iter().map(|x| x.patient_id).collect(),
-        theirs.iter().map(|x| x.patient_id).collect(),
-    );
-    let waiting: bool = sqlx::query_scalar(
-        "select exists (select 1 from mpi.matches where id <> $1 and \
-         ((first_patient_id = any($2) and second_patient_id = any($3)) or \
-         (first_patient_id = any($3) and second_patient_id = any($2))))",
-    )
-    .bind(id)
-    .bind(&a)
-    .bind(&b)
-    .fetch_one(&mut **tx)
-    .await?;
-    if waiting || !sure {
+    if !sure || between(tx, id, first, second).await? {
         return Ok(());
     }
     join(tx, id, first, second, None).await
+}
+
+pub async fn between(
+    tx: &mut PgTransaction<'_>,
+    id: Uuid,
+    first: Uuid,
+    second: Uuid,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "select exists (select 1 from mpi.matches m \
+         join mpi.records x on x.patient_id = m.first_patient_id \
+         join mpi.records y on y.patient_id = m.second_patient_id \
+         join mpi.records p on p.patient_id = $2 join mpi.records q on q.patient_id = $3 \
+         where m.id <> $1 and ((x.national_id = p.national_id and y.national_id = q.national_id) \
+         or (x.national_id = q.national_id and y.national_id = p.national_id)))",
+    )
+    .bind(id)
+    .bind(first)
+    .bind(second)
+    .fetch_one(&mut **tx)
+    .await
 }
 
 pub async fn join(
@@ -150,22 +146,19 @@ pub async fn join(
         .iter()
         .map(|x| x.patient_id)
         .collect();
-    let moved = if group_of_second.contains(&first) {
-        vec![]
-    } else {
-        group_of_second
-    };
-    let version: i32 = sqlx::query_scalar(
+    let inside = group_of_second.contains(&first);
+    let moved = if inside { vec![] } else { group_of_second };
+    sqlx::query(
         "update mpi.matches set status = 'joined', version = version + 1, moved = $2, \
          previous_national_id = (select national_id from mpi.records where patient_id = $3), \
          decided_by = $4, decided_at = case when $4::uuid is null then null else now() end \
-         where id = $1 returning version",
+         where id = $1",
     )
     .bind(id)
     .bind(&moved)
     .bind(second)
     .bind(by.map(|actor| actor.person))
-    .fetch_one(&mut **tx)
+    .execute(&mut **tx)
     .await?;
     sqlx::query(
         "update mpi.records set national_id = (select national_id from mpi.records \
@@ -176,23 +169,15 @@ pub async fn join(
     .execute(&mut **tx)
     .await?;
     for patient in moved {
-        let entry = log(
+        log(
             tx,
             Action::Changed,
             "national_id",
             patient,
             patient,
             &["national_id"],
-        );
-        entry.await?;
+        )
+        .await?;
     }
-    announce(
-        tx,
-        "match.joined",
-        id,
-        first,
-        version,
-        by.map(|actor| actor.person),
-    )
-    .await
+    announce(tx, "match.joined", id).await
 }

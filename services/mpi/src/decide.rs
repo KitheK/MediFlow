@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, PgTransaction};
 use uuid::Uuid;
 
-use crate::{index::LOCK, matches};
+use crate::{
+    index::LOCK,
+    matches::{self, log_as},
+};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -87,21 +90,24 @@ pub async fn decide(
         .bind(LOCK)
         .execute(&mut *tx)
         .await?;
-    let found: Option<Proposal> = sqlx::query_as(select!("where id = $1 for update"))
+    let found: Proposal = sqlx::query_as(select!("where id = $1 for update"))
         .bind(id)
         .fetch_optional(&mut *tx)
-        .await?;
-    let found = found.ok_or(Refusal::NotFound)?;
+        .await?
+        .ok_or(Refusal::NotFound)?;
     if found.version != sent.version {
         return Err(Refusal::Outdated);
     }
     let (first, second) = (found.first_patient_id, found.second_patient_id);
     match (&sent.decision, found.status.as_str()) {
         (Decision::Join, "proposed") => {
+            if matches::between(&mut tx, id, first, second).await? {
+                return Err(Refusal::Wrong);
+            }
             matches::join(&mut tx, id, first, second, Some(actor)).await?;
         }
         (Decision::Reject, "proposed") => reject(&mut tx, actor, id).await?,
-        (Decision::Undo, "joined") => undo(&mut tx, actor, id, first).await?,
+        (Decision::Undo, "joined") => undo(&mut tx, actor, id).await?,
         _ => return Err(Refusal::Wrong),
     }
     let after = sqlx::query_as(select!("where id = $1"))
@@ -134,12 +140,7 @@ async fn reject(tx: &mut PgTransaction<'_>, actor: &Actor, id: Uuid) -> sqlx::Re
     Ok(())
 }
 
-async fn undo(
-    tx: &mut PgTransaction<'_>,
-    actor: &Actor,
-    id: Uuid,
-    first: Uuid,
-) -> Result<(), Refusal> {
+async fn undo(tx: &mut PgTransaction<'_>, actor: &Actor, id: Uuid) -> Result<(), Refusal> {
     let (moved, previous): (Vec<Uuid>, Option<Uuid>) =
         sqlx::query_as("select moved, previous_national_id from mpi.matches where id = $1")
             .bind(id)
@@ -161,26 +162,18 @@ async fn undo(
             .execute(&mut **tx)
             .await?;
     }
-    let version: i32 = sqlx::query_scalar(
+    sqlx::query(
         "update mpi.matches set status = 'undone', version = version + 1, decided_by = $2, \
-         decided_at = now() where id = $1 returning version",
+         decided_at = now() where id = $1",
     )
     .bind(id)
     .bind(actor.person)
-    .fetch_one(&mut **tx)
+    .execute(&mut **tx)
     .await?;
     for patient in moved {
-        let entry = matches::log_as(
-            tx,
-            actor,
-            Action::Changed,
-            "national_id",
-            patient,
-            patient,
-            &["national_id"],
-        );
-        entry.await?;
+        let part = "national_id";
+        log_as(tx, actor, Action::Changed, part, patient, patient, &[part]).await?;
     }
-    matches::announce(tx, "match.undone", id, first, version, Some(actor.person)).await?;
+    matches::announce(tx, "match.undone", id).await?;
     Ok(())
 }
