@@ -42,7 +42,7 @@ extra spaces, and tries the two names in both orders. The answer is `Match` (joi
 | `core` | Runs all 14 modules for one region | Prepares the database and answers for each module |
 | `worker` | Sends each event to every module and the national service | Can do so in a loop, in order, but only when `DELIVER_EVENTS=1`. By default it starts, and warns that events are saved but not sent |
 | `pass` | Issues and checks Care Passes | Answers 501 to everything except `/health/live`, which answers 200 |
-| `mpi` | Finds records of the same person across regions | Takes in patient events from the `worker`, gives each person one national number and saves unsure matches as proposals (below). Its decision addresses are described below; any other address answers 404 |
+| `mpi` | Finds records of the same person across regions | Takes in patient events from the `worker`, gives each person one national number and saves unsure matches as proposals (below). Its list address `GET /matches` and decision address `POST /matches/{match_id}/decision` are described below; any other address answers 404 |
 
 Each starts in the same order, and any step that fails stops it. `gateway` skips the two database steps.
 

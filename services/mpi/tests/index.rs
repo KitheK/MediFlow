@@ -493,6 +493,13 @@ async fn proposals_are_listed_newest_first_without_names(db: PgPool) {
     assert_eq!(item["status"], "proposed");
     assert!(item["decided_by"].is_null());
     assert!(!body.to_string().contains("Maria"));
+    let views: i64 = sqlx::query_scalar(
+        "select count(distinct patient) from audit.entries where part = 'match' and action = 'viewed'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(views, 2);
     let (_, body) = call(
         &db,
         &[],

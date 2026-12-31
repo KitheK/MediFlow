@@ -48,7 +48,7 @@ async fn list(
     access::allow(&actor, "list_match_proposals", None)
         .map_err(|_| StatusCode::FORBIDDEN.into_response())?;
     let bad = || ApiError::BadRequest.into_response();
-    let after = paging.after.map(|cursor| cursor.parse::<i64>());
+    let after = paging.after.as_deref().map(str::parse::<i64>);
     let after = after.transpose().map_err(|_| bad())?;
     if paging
         .status
@@ -65,12 +65,12 @@ async fn list(
         .map_err(failed)?;
     let more = items.len() as i64 > limit;
     items.truncate(limit as usize);
-    let last = items.last().map(|last| last.seq.to_string());
-    let next = last.filter(|_| more);
+    let next = items.last().map(|i| i.seq.to_string()).filter(|_| more);
     for item in &items {
-        let who = item.first_patient_id;
-        let seen = matches::log_as(&mut tx, &actor, Action::Viewed, "match", item.id, who, &[]);
-        seen.await.map_err(failed)?;
+        for who in [item.first_patient_id, item.second_patient_id] {
+            let log = matches::log_as(&mut tx, &actor, Action::Viewed, "match", item.id, who, &[]);
+            log.await.map_err(failed)?;
+        }
     }
     tx.commit().await.map_err(failed)?;
     Ok(Json(Page { items, next }))
