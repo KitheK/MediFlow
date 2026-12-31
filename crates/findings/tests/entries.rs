@@ -162,6 +162,17 @@ async fn a_result_keeps_its_unit_and_normal_range(db: PgPool) {
 }
 
 #[sqlx::test(migrations = false)]
+async fn empty_fields_that_belong_to_another_kind_are_accepted(db: PgPool) {
+    let patient = migrated(&db).await;
+    let mut body = asthma();
+    for field in ["severity", "dose", "request_id", "value", "unit"] {
+        body[field] = Value::Null;
+    }
+    let (status, _) = add(&db, patient, "condition", body).await;
+    assert_eq!(status, StatusCode::CREATED);
+}
+
+#[sqlx::test(migrations = false)]
 async fn entries_that_do_not_fit_are_refused(db: PgPool) {
     let patient = migrated(&db).await;
     let mut unknown = asthma();
