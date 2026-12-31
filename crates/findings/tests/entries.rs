@@ -1,8 +1,9 @@
 use access::{Actor, Role};
 use axum::{
-    Extension,
+    Extension, Router,
     body::Body,
     http::{Method, Request, StatusCode},
+    routing::get,
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -227,6 +228,33 @@ async fn only_clinical_staff_reach_the_kinds_findings_owns(db: PgPool) {
     let (status, page) = call(&db, Role::Nurse, Method::GET, &path, Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(page["items"], json!([]));
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_kinds_sit_beside_an_address_for_any_kind(db: PgPool) {
+    let patient = migrated(&db).await;
+    let any = Router::new().route(
+        "/patients/{patient_id}/clinical/{kind}",
+        get(|| async { StatusCode::IM_A_TEAPOT }),
+    );
+    let both = any
+        .merge(findings::router())
+        .layer(Extension(actor(Role::Nurse)))
+        .with_state(platform::testing::app(db.clone()).await);
+    for (kind, expected) in [
+        ("condition", StatusCode::OK),
+        ("procedure", StatusCode::OK),
+        ("vaccination", StatusCode::OK),
+        ("test_request", StatusCode::OK),
+        ("test_result", StatusCode::OK),
+        ("allergy", StatusCode::IM_A_TEAPOT),
+    ] {
+        let request = Request::get(format!("/patients/{patient}/clinical/{kind}"))
+            .body(Body::empty())
+            .unwrap();
+        let answer = both.clone().oneshot(request).await.unwrap();
+        assert_eq!(answer.status(), expected, "{kind}");
+    }
 }
 
 #[sqlx::test(migrations = false)]

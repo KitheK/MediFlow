@@ -48,21 +48,20 @@ impl IntoResponse for Refusal {
 }
 
 pub fn router() -> Router<App> {
-    Router::new().route(
-        "/patients/{patient_id}/clinical/{kind}",
-        get(list).post(add),
-    )
+    KINDS.into_iter().fold(Router::new(), |all, kind| {
+        let list = move |app: State<App>, actor: Actor, patient: Path<String>, paging: Query<Paging>| {
+            list(kind, app, actor, patient, paging)
+        };
+        let add = move |app: State<App>, actor: Actor, patient: Path<String>, body: Bytes| {
+            add(kind, app, actor, patient, body)
+        };
+        let address = format!("/patients/{{patient_id}}/clinical/{kind}");
+        all.route(&address, get(list).post(add))
+    })
 }
 
 fn id(text: &str) -> Result<Uuid, Refusal> {
     text.parse().map_err(|_| Refusal::NotFound)
-}
-
-fn kind(text: &str) -> Result<&'static str, Refusal> {
-    KINDS
-        .into_iter()
-        .find(|known| *known == text)
-        .ok_or(Refusal::NotFound)
 }
 
 fn logged<'a>(actor: &'a Actor, action: Action, entry: &Entry) -> Logged<'a> {
@@ -84,13 +83,14 @@ struct Paging {
 }
 
 async fn list(
+    kind: &'static str,
     State(app): State<App>,
     actor: Actor,
-    Path((patient, kind_word)): Path<(String, String)>,
+    Path(patient): Path<String>,
     Query(paging): Query<Paging>,
 ) -> Result<Json<Value>, Refusal> {
     access::allow(&actor, "list_clinical_entries", None).map_err(|_| Refusal::Denied)?;
-    let (patient, kind) = (id(&patient)?, kind(&kind_word)?);
+    let patient = id(&patient)?;
     let after = paging
         .after
         .map(|cursor| cursor.parse::<Uuid>())
@@ -116,13 +116,14 @@ async fn list(
 }
 
 async fn add(
+    kind: &'static str,
     State(app): State<App>,
     actor: Actor,
-    Path((patient, kind_word)): Path<(String, String)>,
+    Path(patient): Path<String>,
     body: Bytes,
 ) -> Result<(StatusCode, Json<Value>), Refusal> {
     access::allow(&actor, "add_clinical_entry", None).map_err(|_| Refusal::Denied)?;
-    let (patient, kind) = (id(&patient)?, kind(&kind_word)?);
+    let patient = id(&patient)?;
     let Ok(new) = serde_json::from_slice::<New>(&body) else {
         return Err(Refusal::Invalid(vec![("body", "invalid")]));
     };
