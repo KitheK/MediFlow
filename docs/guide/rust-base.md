@@ -6,7 +6,7 @@ This is the ground the new national system is built on. It gives every later ser
 database connection, way to announce that something happened and way to know who is asking. It also gives each
 area of the hospital, such as patients, an empty module to fill.
 
-**The five services start, but most of them do little yet.** Only `audit`, `patients`, `medicines` and the start of `mpi` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history, the `patients` addresses, the allergy, medicine and safety note addresses and `mpi`'s event and match addresses below answers "not built" or "not found".
+**The five services start, but most of them do little yet.** Only `audit`, `patients`, `medicines`, part 1 of `findings` and the start of `mpi` do real work so far. `GET /history/records/{record_id}` answers nurses, doctors and admins who are signed in. `patients` lets them register, search for, open, change and archive a patient, and keep a patient's contacts, read its history and, for `mpi`, its matching fields (below). Every other address except `/health/live`, the history, the `patients` addresses, the clinical addresses below and `mpi`'s event and match addresses below answers "not built" or "not found".
 
 ## How it works
 
@@ -56,9 +56,9 @@ the other. A test fails if a module with tables isn't on the list. Two copies of
 without upsetting the database.
 
 **Modules** are crates that each own one area: its addresses, its tables and what it does when something happens
-elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients` and `medicines` are built. The others are empty so
+elsewhere. Each keeps its tables in a part of the database of its own, called a schema. Only `audit`, parts 1 to 5 of `patients`, `medicines` and part 1 of `findings` are built. The others are empty so
 far: their address, such as `/resources`, answers 501, which means "not built", they have no tables, and they refuse
-every event. Any other address in `core`, except `/health/live`, the history of a record, the `patients` addresses and the clinical addresses for allergies, medicines and safety notes below, answers 404, "not found".
+every event. Any other address in `core`, except `/health/live`, the history of a record, the `patients` addresses and the clinical addresses below, answers 404, "not found".
 
 | Module | What it will hold | Built in |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ every event. Any other address in `core`, except `/health/live`, the history of 
 | `resources` | Departments, staff and equipment | E4-2 |
 | `accounts` | Patient accounts and printed sign-in cards | E2-4, E2-5 |
 | `medicines` | Allergies, medicines and safety notes. Adding, listing, opening and correcting are built, and `core` serves them | E3-4 |
-| `findings` | Conditions, procedures, vaccinations and tests | E3-5 |
+| `findings` | Conditions, procedures, vaccinations and tests. E3-5 part 1 adds and lists entries | E3-5 |
 | `flow` | Admissions, moves and discharges | E4-3 |
 | `outcomes` | Outcomes, returns and satisfaction | E4-4 |
 | `scheduling` | Appointments | E5-2 |
@@ -223,7 +223,7 @@ address for matching, never anything medical.
 
 - Corrections in `mpi` (E7-5, last part): a `patient.changed` event is ignored, so a corrected name, birth date or address is not scored again.
 - Services sending their own tokens: the `worker` sends only `x-service-name: worker` and `mpi` only `x-service-name: mpi`, but `access::protect` reads a bearer token. So `mpi` refuses the `worker` with 401, and every region refuses `mpi`, until services send their own tokens. No patient reaches the index yet. A pair is also compared only when the birth years are the same or the family names are exactly alike, so a record with a mistyped year and a mistyped family name is never proposed.
-- What the modules do, except `audit`, `medicines` and part of `patients`. `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
+- What the modules do, except `audit`, `medicines`, part of `patients` and part 1 of `findings`. `findings` cannot yet open or change one entry, keep old versions, link a result to its request or take a severity (E3-5 part 2). `patients` still lacks a patient's own `/my` addresses (E3-6) and the refusal to archive a patient in a bed. E3-3 is finished without that refusal: archiving does not check for a bed yet, and it waits for the admissions module (`flow`, E4-3).
 - What the other modules do. The issue that builds each one is in the table above.
 - Traces, which follow one request through several services. They are the rest of E1-3. Only logs work so far.
 - What the services do: `gateway` (E1-6) and `pass` (E6-3, E6-4, E6-7).
@@ -255,7 +255,7 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 
 ## Allergies, medicines and safety notes
 
-`medicines` keeps these three lists for a patient in `medicines.entries`, under the clinical contract's address `/patients/{patient_id}/clinical/{kind}`, where `kind` is `allergy`, `medicine` or `safety_note`. Any other kind answers 404, because `findings` (E3-5) owns it. `core` mounts this address, so signed-in staff can reach it. Only nurses, doctors and admins may use it. It holds lists only: a medicine's dose is text the prescriber wrote, and MediFlow never works out or checks one.
+`medicines` keeps these three lists for a patient in `medicines.entries`, under the clinical contract's address `/patients/{patient_id}/clinical/{kind}`, where `kind` is `allergy`, `medicine` or `safety_note`. The other five kinds belong to `findings` (below). `core` mounts this address, so signed-in staff can reach it. Only nurses, doctors and admins may use it. It holds lists only: a medicine's dose is text the prescriber wrote, and MediFlow never works out or checks one.
 
 | Address | What it does |
 | --- | --- |
@@ -267,3 +267,16 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 **"No known allergies" is an answer, "not asked yet" is an empty list.** The first is one active allergy named `No known allergies` with the code value `NKA`. It cannot be added beside another active allergy, and an active allergy cannot be added beside it: both answer 409. An entry whose status is not `active`, such as a resolved childhood allergy, is never refused for this reason. The name `No known allergies` is accepted only with the code `NKA`, and `NKA` only with that name, and it carries no severity. An entry cannot be added as `entered_in_error`, and a sent `author_id` is refused, because the author is always the signed-in person. Entries are never deleted, and the code, author and source never change. The history names who added or viewed an entry, never what it says.
 
 **Corrections keep the old version.** Every save, including the first, writes the entry as it was saved into `medicines.entry_versions`, one row per version, so a correction never overwrites what was written before. A stopped medicine is only marked `resolved`, so it stays in the list and the history. Making a resolved allergy active again follows the same `No known allergies` rule as adding one. The history of a change names the fields that changed, never their values.
+
+## Findings
+
+`findings` keeps `findings.entries`. It serves five of the eight kinds in the clinical contract: `condition`, `procedure`, `vaccination`, `test_request` and `test_result`. Each has a fixed address of its own, such as `/patients/{patient_id}/clinical/condition`, which the server matches before the `{kind}` address of `medicines`. So `core` serves all eight kinds. Part 1 has two operations; opening or changing one entry of these five kinds answers 404.
+
+| Address | What it does |
+| --- | --- |
+| `GET .../condition` and the other four | Lists entries newest first in pages, including withdrawn ones, and records each view. An unknown patient answers 404 |
+| `POST .../condition` and the other four | Adds an entry with a code, name, date and source, at `version` 1. The author is the signed-in account. The code must be in the small sample list (`mediflow-sample`), because full SNOMED CT files are licensed. A field that does not suit the kind, such as a dose or a unit on a condition, answers 422, but `null` is accepted anywhere. A severity, or a request linked to a result, also answers 422 until part 2 |
+
+- A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
+- A new test request is always `active`.
+- Adding is in the history and sends the listed event `record.changed`, with only the patient, the entry, the author and the version.
