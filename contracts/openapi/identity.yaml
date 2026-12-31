@@ -55,8 +55,8 @@ paths:
   /my/hospitals:
     get:
       operationId: list_my_hospitals
-      summary: List the hospitals a patient can ask for a visit
-      description: Names and IDs only, in order of name.
+      summary: List the hospitals and clinics a patient can ask for a visit
+      description: Names, kinds and IDs only, in order of name.
       x-callers:
         roles: [patient]
       parameters:
@@ -82,9 +82,11 @@ paths:
                   value:
                     items:
                       - id: 019b5a00-0000-7000-8000-000000000002
-                        title: Lakeside Hospital
+                        title: Lakeside Clinic
+                        kind: clinic
                       - id: 019b5a00-0000-7000-8000-000000000001
                         title: Riverside Hospital
+                        kind: hospital
                     next: null
         '401':
           $ref: ../common.yaml#/components/responses/NotSignedIn
@@ -121,6 +123,7 @@ paths:
                       - id: 019b5a00-0000-7000-8000-000000000001
                         version: 1
                         title: Riverside Hospital
+                        kind: hospital
                         region: north
                     next: null
         '401':
@@ -586,17 +589,23 @@ components:
             - type: 'null'
         expires_at:
           $ref: ../common.yaml#/components/schemas/Time
+    PlaceKind:
+      type: string
+      enum: [hospital, clinic]
+      description: A clinic is a place of its own. Bookings, check-in and staff access work the same for both.
     NewHospital:
       type: object
-      required: [title, region]
+      required: [title, kind, region]
       properties:
         title:
           type: string
+        kind:
+          $ref: '#/components/schemas/PlaceKind'
         region:
           type: string
     Hospital:
       type: object
-      required: [id, version, title, region]
+      required: [id, version, title, kind, region]
       properties:
         id:
           $ref: ../common.yaml#/components/schemas/Id
@@ -604,16 +613,20 @@ components:
           $ref: ../common.yaml#/components/schemas/Version
         title:
           type: string
+        kind:
+          $ref: '#/components/schemas/PlaceKind'
         region:
           type: string
     HospitalName:
       type: object
-      required: [id, title]
+      required: [id, title, kind]
       properties:
         id:
           $ref: ../common.yaml#/components/schemas/Id
         title:
           type: string
+        kind:
+          $ref: '#/components/schemas/PlaceKind'
     NewPerson:
       type: object
       required: [role, hospital_id, display_name]
@@ -730,6 +743,7 @@ components:
         id: 019b5a00-0000-7000-8000-000000000001
         version: 1
         title: Riverside Hospital
+        kind: hospital
         region: north
     Nurse:
       value:

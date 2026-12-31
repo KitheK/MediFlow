@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use access::Service;
 use axum::{
@@ -260,69 +260,50 @@ async fn a_region_that_does_not_answer_stops_the_event(db: PgPool) {
     assert!(numbers(&db).await.is_empty());
 }
 
-const NORTH_ONE: Uuid = Uuid::from_u128(0x601);
-const NORTH_TWO: Uuid = Uuid::from_u128(0x701);
-const SOUTH_ONE: Uuid = Uuid::from_u128(0x801);
-
-async fn pair_in_north(
-    second_born: &str,
-    second_address: &str,
-    south: (&str, &str),
-) -> (Region, Region) {
-    let north = Region::with(&[
-        (
-            NORTH_ONE,
-            "Amara",
-            "Testwell",
-            "1985-03-04",
-            "12 Example Road, Testtown",
-        ),
-        (NORTH_TWO, "Amara", "Testwell", second_born, second_address),
-    ])
-    .await;
-    let south = Region::with(&[(SOUTH_ONE, "Amara", "Testwell", south.0, south.1)]).await;
-    (north, south)
-}
-
-async fn announce_all(db: &PgPool, regions: &[(&str, &Region)]) {
-    for (region, patient) in [
-        ("north", NORTH_ONE),
-        ("north", NORTH_TWO),
-        ("south", SOUTH_ONE),
-    ] {
-        announce(db, regions, region, patient).await;
+async fn none_join(db: &PgPool, arrivals: &[(&str, &str, &str, &str)]) {
+    let rows: Vec<_> = (0x601..)
+        .zip(arrivals)
+        .map(|(id, (region, first, born, address))| {
+            let row = (Uuid::from_u128(id), *first, "Testwell", *born, *address);
+            (*region, row)
+        })
+        .collect();
+    let of = |region| rows.iter().filter(move |row| row.0 == region);
+    let north = Region::with(&of("north").map(|row| row.1).collect::<Vec<_>>()).await;
+    let south = Region::with(&of("south").map(|row| row.1).collect::<Vec<_>>()).await;
+    for (region, row) in &rows {
+        let regions = [("north", &north), ("south", &south)];
+        let code = announce(db, &regions, region, row.0).await;
+        assert_eq!(code, StatusCode::NO_CONTENT);
     }
+    let different: HashSet<Uuid> = numbers(db).await.into_values().collect();
+    assert_eq!(different.len(), arrivals.len());
+    assert_eq!(count(db, "joined").await, 0);
 }
 
 #[sqlx::test(migrator = "mpi::MIGRATOR")]
 async fn a_third_record_does_not_join_a_pair_that_waits_for_a_person(db: PgPool) {
-    let address = "12 Example Road, Testtown";
-    let (north, south) = pair_in_north("1985-03-04", address, ("1985-03-04", address)).await;
-    announce_all(&db, &[("north", &north), ("south", &south)]).await;
-    let held = numbers(&db).await;
-    assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
-    assert_ne!(held[&SOUTH_ONE], held[&NORTH_ONE]);
-    assert_ne!(held[&SOUTH_ONE], held[&NORTH_TWO]);
-    assert_eq!(count(&db, "joined").await, 0);
+    let same = |region| (region, "Amara", "1985-03-04", "12 Example Road, Testtown");
+    none_join(&db, &[same("north"), same("north"), same("south")]).await;
     assert_eq!(count(&db, "proposed").await, 3);
 }
 
 #[sqlx::test(migrator = "mpi::MIGRATOR")]
-async fn a_record_that_is_sure_against_one_and_unsure_against_the_other_joins_neither_by_chance(
-    db: PgPool,
-) {
-    let (north, south) = pair_in_north(
-        "1985-04-03",
-        "98 Sample Street, Otherton",
-        ("1985-03-04", "98 Sample Street, Otherton"),
-    )
-    .await;
-    announce_all(&db, &[("north", &north), ("south", &south)]).await;
-    let held = numbers(&db).await;
-    assert_ne!(held[&NORTH_ONE], held[&NORTH_TWO]);
-    assert_ne!(held[&SOUTH_ONE], held[&NORTH_ONE]);
-    assert_ne!(held[&SOUTH_ONE], held[&NORTH_TWO]);
-    assert_eq!(count(&db, "joined").await, 0);
+async fn a_record_that_is_sure_against_one_and_unsure_against_the_other_joins_neither(db: PgPool) {
+    let arrivals = [
+        ("north", "Amara", "1985-03-04", "12 Example Road, Testtown"),
+        ("north", "Amara", "1985-04-03", "98 Sample Street, Otherton"),
+        ("south", "Amara", "1985-03-04", "98 Sample Street, Otherton"),
+    ];
+    none_join(&db, &arrivals).await;
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn two_alike_in_one_region_hold_back_a_match_in_another(db: PgPool) {
+    let alike = |region, first| (region, first, "2026-01-05", "1 Example Road");
+    let twins = [alike("north", "Marta"), alike("north", "Marla")];
+    let maria = [alike("south", "Maria"), alike("north", "Maria")];
+    none_join(&db, &[twins, maria].concat()).await;
 }
 
 #[sqlx::test(migrator = "mpi::MIGRATOR")]

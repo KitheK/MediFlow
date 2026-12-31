@@ -65,8 +65,9 @@ testing rules.
 [identity.yaml](../../contracts/openapi/identity.yaml) covers who is signed in,
 hospitals, staff accounts, patient accounts, sign-in cards and staff setup codes. Staff accounts can hold nurse, doctor, manager, analyst, viewer or admin, and only an
 admin may add or change one. The contract says that a manager sees only staff at their own hospital, and that changing a
-person's role or hospital ends their sessions. No server enforces this yet. A patient can list the hospitals at
-`/my/hospitals`, to choose where to ask for a first visit. The list gives each hospital's name and ID and nothing else, and
+person's role or hospital ends their sessions. No server enforces this yet. In the contract each hospital has a
+`kind`, `hospital` or `clinic`. A clinic uses the same addresses and is also named by a `hospital_id`. A patient can list them at
+`/my/hospitals`, to choose where to ask for a first visit. The list gives each one's name, kind and ID and nothing else, and
 `/hospitals` itself stays closed to patients. Patients read their session at
 `/my/session` and their account at `/my/account`. A nurse, doctor or admin makes a card for a patient, and an admin makes a setup code for
 staff. The two operations that use a code are public, give one answer for every refusal, and are rate limited.
@@ -199,8 +200,7 @@ kinds, named in the address:
 Every entry has a code, a plain name, the date it is about, the staff account that wrote it, and a source (staff,
 patient, laboratory, import or other). The code, author and source can't be changed afterwards. The server sets the
 author, so a caller can't claim to be someone else. A medicine may carry a dose written by the prescriber, which
-MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. No server answers
-them yet.
+MediFlow only keeps and never checks. A test result keeps its unit and normal range. The server refuses a field that does not suit the kind, and a caller can't send the author or the code of a change. Only nurses, doctors and admins may use these operations. `core` answers listing, adding, opening and changing for allergies, medicines and safety notes; the other operations and kinds are not served yet.
 
 ### The hospital contract
 

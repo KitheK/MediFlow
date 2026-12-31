@@ -1,4 +1,5 @@
 mod events;
+mod model;
 mod routes;
 
 use sqlx::migrate::Migrator;
