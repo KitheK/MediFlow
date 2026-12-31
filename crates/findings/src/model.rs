@@ -179,7 +179,7 @@ impl New {
         self.request_id.as_ref().and_then(|text| text.parse().ok())
     }
 
-    pub fn check(&self, kind: &str) -> Problems {
+    pub fn check(&self, kind: &str, before: Option<&str>) -> Problems {
         let result = kind == "test_result";
         let status = self.status.as_deref().unwrap_or("active");
         let mut bad = Problems::new();
@@ -195,7 +195,10 @@ impl New {
         need("source", within(&self.source.name, 100));
         need(
             "status",
-            STATUSES.contains(&status) && (kind != "test_request" || status == "active"),
+            STATUSES.contains(&status)
+                && (kind != "test_request"
+                    || status == before.unwrap_or("active")
+                    || (before.is_some() && status == "entered_in_error")),
         );
         need("notes", within(&self.notes, 1000));
         need("value", !result || self.value.is_some());

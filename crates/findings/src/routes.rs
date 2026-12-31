@@ -146,7 +146,7 @@ async fn add(
     let Ok(new) = serde_json::from_slice::<New>(&body) else {
         return Err(Refusal::Invalid(vec![("body", "invalid")]));
     };
-    let problems = new.check(kind);
+    let problems = new.check(kind, None);
     if !problems.is_empty() {
         return Err(Refusal::Invalid(problems));
     }
@@ -229,7 +229,7 @@ async fn change(
         return Err(Refusal::Withdrawn);
     }
     let merged = change.merge(&stored);
-    let problems = merged.check(kind);
+    let problems = merged.check(kind, Some(&stored.status));
     if !problems.is_empty() {
         return Err(Refusal::Invalid(problems));
     }

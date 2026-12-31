@@ -279,7 +279,7 @@ Only nurses, doctors and admins may use them, except the matching-fields call, w
 | `PATCH .../condition/{entry_id}` and the other four | Changes `name`, `on_date`, `status`, `notes`, `severity` and, for results, `value`, `unit`, `normal_range` and `request_id`. It needs the `version` read before: an old one answers 409. `null` clears an optional field. The code, author and source can't change |
 
 - A result must have a `value`, and keeps its `unit` and `normal_range` as sent.
-- A new test request is always `active`.
+- A new test request is always `active`. A change can withdraw a request (`entered_in_error`) or correct its other fields, but never sets it `resolved` or back to `active` by hand: only a result closes it, and a resolved request stays resolved unless withdrawn.
 - Adding is in the history and sends the listed event `record.changed`, with only the patient, the entry, the author and the version.
 
 **Corrections keep the old version.** Every save, including the first, writes the entry as it was into `findings.entry_versions`, one row per version, so a corrected result still shows the value first written. Setting `status` to `entered_in_error` withdraws an entry. It stays in lists, and a withdrawn entry can't be changed again (409 `entry_withdrawn`). A change that alters nothing saves nothing and keeps the version. The history of a change names the fields that changed, never their values.

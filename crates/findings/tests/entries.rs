@@ -465,6 +465,28 @@ async fn a_requested_test_stays_open_until_its_result_arrives(db: PgPool) {
         versions_of(&db, &request_path).await[0].1["status"],
         "active"
     );
+    let (status, _) = patch(
+        &db,
+        &request_path,
+        json!({"version": 2, "status": "active"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, fixed) = patch(&db, &request_path, json!({"version": 2, "notes": "fixed"})).await;
+    assert_eq!(
+        (status, fixed["status"].clone()),
+        (StatusCode::OK, json!("resolved"))
+    );
+    let (status, gone) = patch(
+        &db,
+        &request_path,
+        json!({"version": 3, "status": "entered_in_error"}),
+    )
+    .await;
+    assert_eq!(
+        (status, gone["status"].clone()),
+        (StatusCode::OK, json!("entered_in_error"))
+    );
     let stranger = migrated_again(&db).await;
     let mut crossed = result();
     crossed["request_id"] = json!(request_id);
@@ -485,4 +507,82 @@ async fn migrated_again(db: &PgPool) -> Uuid {
     .await
     .unwrap();
     id
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_wrong_test_request_can_be_withdrawn_but_not_closed_by_hand(db: PgPool) {
+    let patient = migrated(&db).await;
+    let path = path_of(&db, patient, "test_request", request()).await;
+    let (status, _) = patch(&db, &path, json!({"version": 1, "status": "resolved"})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, gone) = patch(
+        &db,
+        &path,
+        json!({"version": 1, "status": "entered_in_error"}),
+    )
+    .await;
+    assert_eq!(
+        (status, gone["status"].clone()),
+        (StatusCode::OK, json!("entered_in_error"))
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn one_entry_is_read_and_changed_only_by_staff_of_its_own_patient_and_kind(db: PgPool) {
+    let patient = migrated(&db).await;
+    let path = path_of(&db, patient, "condition", asthma()).await;
+    let (status, _) = call(&db, Role::Viewer, Method::GET, &path, Value::Null).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = call(
+        &db,
+        Role::Viewer,
+        Method::PATCH,
+        &path,
+        json!({"version": 1, "notes": "x"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let stranger = migrated_again(&db).await;
+    let other = path.replace(&patient.to_string(), &stranger.to_string());
+    let (status, _) = call(&db, Role::Doctor, Method::GET, &other, Value::Null).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let wrong_kind = path.replace("/condition/", "/procedure/");
+    let (status, _) = call(&db, Role::Doctor, Method::GET, &wrong_kind, Value::Null).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_result_is_linked_by_change_and_a_withdrawn_request_is_refused(db: PgPool) {
+    let patient = migrated(&db).await;
+    let request_path = path_of(&db, patient, "test_request", request()).await;
+    let request_id = request_path.rsplit('/').next().unwrap().to_string();
+    let result_path = path_of(&db, patient, "test_result", result()).await;
+    let (status, _) = patch(
+        &db,
+        &request_path,
+        json!({"version": 1, "status": "entered_in_error"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = patch(
+        &db,
+        &result_path,
+        json!({"version": 1, "request_id": request_id}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let live = path_of(&db, patient, "test_request", request()).await;
+    let live_id = live.rsplit('/').next().unwrap().to_string();
+    let (status, linked) = patch(
+        &db,
+        &result_path,
+        json!({"version": 1, "request_id": live_id}),
+    )
+    .await;
+    assert_eq!(
+        (status, linked["version"].clone()),
+        (StatusCode::OK, json!(2))
+    );
+    let (_, closed) = call(&db, Role::Doctor, Method::GET, &live, Value::Null).await;
+    assert_eq!(closed["status"], "resolved");
 }
