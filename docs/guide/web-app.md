@@ -142,7 +142,7 @@ Doctors and admins open `/staff/matches`. It lists records the system thinks may
 
 Under the table the person chooses. Join records asks for confirmation first. Keep apart refuses the match. Decide later closes the comparison and sends nothing, so the match stays waiting. After a join, the match stays in the list as Joined with an Undo join button on the same page. If somebody else decided first, the page shows the server's message and loads the list again.
 
-The page is ready, but it can't succeed yet, because the matching server doesn't answer these addresses. A nurse can open the page, but the server refuses the list.
+The matching server answers both addresses: `GET /matches` for the list and `POST /matches/{match_id}/decision` for join, keep apart and undo. Only doctors and admins may use them. A nurse can open the page, but the server refuses the list.
 
 ## Try it
 

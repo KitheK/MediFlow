@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use access::Service;
+use access::{Actor, Role, Service};
 use axum::{
     Extension, Router,
     body::Body,
@@ -24,6 +24,7 @@ const TWIN_B: Uuid = Uuid::from_u128(0x401);
 const STRANGER: Uuid = Uuid::from_u128(0x501);
 
 enum Caller {
+    Person(Role),
     Service(&'static str),
     Nobody,
 }
@@ -65,6 +66,12 @@ fn routes(regions: &[(&str, &Region)], who: Caller) -> Router<platform::App> {
     let routes = mpi::routes().layer(Extension(Regions::new(urls)));
     match who {
         Caller::Service(name) => routes.layer(Extension(Service { name: name.into() })),
+        Caller::Person(role) => routes.layer(Extension(Actor {
+            person: Uuid::from_u128(0x901),
+            role,
+            hospital: None,
+            emergency_reason: None,
+        })),
         Caller::Nobody => routes,
     }
 }
@@ -338,4 +345,239 @@ async fn a_changed_event_is_taken_in_without_touching_the_record(db: PgPool) {
     let who = Caller::Service("worker");
     let sent = call(&db, &regions, who, Method::POST, "/internal/events", event).await;
     assert_eq!(sent.0, StatusCode::NO_CONTENT);
+}
+
+async fn waiting_pair(db: &PgPool) -> (Vec<(&'static str, Region)>, Uuid) {
+    let (north, south) = twin_regions().await;
+    let regions = [("north", &north), ("south", &south)];
+    announce(db, &regions, "north", TWIN_A).await;
+    announce(db, &regions, "south", TWIN_B).await;
+    let id = sqlx::query_scalar("select id from mpi.matches")
+        .fetch_one(db)
+        .await
+        .unwrap();
+    (vec![("north", north), ("south", south)], id)
+}
+
+async fn decide(
+    db: &PgPool,
+    id: Uuid,
+    role: Role,
+    decision: &str,
+    version: i64,
+) -> (StatusCode, Value) {
+    call(
+        db,
+        &[],
+        Caller::Person(role),
+        Method::POST,
+        &format!("/matches/{id}/decision"),
+        json!({"decision": decision, "version": version}),
+    )
+    .await
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_person_joins_an_unsure_match_and_can_undo_it(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    let before = numbers(&db).await;
+    let (code, body) = decide(&db, id, Role::Doctor, "join", 1).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(body["status"], "joined");
+    assert_eq!(body["decided_by"], Uuid::from_u128(0x901).to_string());
+    let joined = numbers(&db).await;
+    assert_eq!(joined[&TWIN_A], joined[&TWIN_B]);
+    let (code, body) = decide(&db, id, Role::Admin, "undo", 2).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(body["status"], "undone");
+    assert_eq!(numbers(&db).await, before);
+    let kinds: Vec<String> = sqlx::query_scalar(
+        "select kind from platform.events where kind like 'match.%' order by at, id",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    assert_eq!(kinds, ["match.proposed", "match.joined", "match.undone"]);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_wrong_automatic_join_can_be_undone(db: PgPool) {
+    let north = Region::with(&[AMARA_ROW]).await;
+    let south = Region::with(&[AMARA_COPY]).await;
+    let regions = [("north", &north), ("south", &south)];
+    announce(&db, &regions, "north", AMARA).await;
+    announce(&db, &regions, "south", AMARA_ELSEWHERE).await;
+    let id: Uuid = sqlx::query_scalar("select id from mpi.matches")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let (code, _) = decide(&db, id, Role::Doctor, "undo", 2).await;
+    assert_eq!(code, StatusCode::OK);
+    let held = numbers(&db).await;
+    assert_ne!(held[&AMARA], held[&AMARA_ELSEWHERE]);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_rejected_match_is_not_joined_and_is_not_decided_twice(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    let (code, body) = decide(&db, id, Role::Doctor, "reject", 1).await;
+    assert_eq!(
+        (code, &body["status"]),
+        (StatusCode::OK, &json!("rejected"))
+    );
+    let held = numbers(&db).await;
+    assert_ne!(held[&TWIN_A], held[&TWIN_B]);
+    let (code, body) = decide(&db, id, Role::Doctor, "join", 2).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("step_refused"))
+    );
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn an_outdated_version_and_a_wrong_step_are_refused(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    let (code, body) = decide(&db, id, Role::Doctor, "join", 7).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("outdated_version"))
+    );
+    let (code, body) = decide(&db, id, Role::Doctor, "undo", 1).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("step_refused"))
+    );
+    assert_eq!(count(&db, "proposed").await, 1);
+    let (code, _) = decide(&db, Uuid::now_v7(), Role::Doctor, "join", 1).await;
+    assert_eq!(code, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn only_doctors_and_admins_decide_and_list(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    for role in [Role::Nurse, Role::Viewer] {
+        assert_eq!(
+            decide(&db, id, role, "join", 1).await.0,
+            StatusCode::FORBIDDEN
+        );
+        let listed = call(
+            &db,
+            &[],
+            Caller::Person(role),
+            Method::GET,
+            "/matches",
+            json!({}),
+        )
+        .await;
+        assert_eq!(listed.0, StatusCode::FORBIDDEN);
+    }
+    assert_eq!(count(&db, "joined").await, 0);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn proposals_are_listed_newest_first_without_names(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    let who = || Caller::Person(Role::Doctor);
+    let (code, body) = call(
+        &db,
+        &[],
+        who(),
+        Method::GET,
+        "/matches?status=proposed",
+        json!({}),
+    )
+    .await;
+    assert_eq!(code, StatusCode::OK);
+    let item = &body["items"][0];
+    assert_eq!(item["id"], id.to_string());
+    assert_eq!(item["status"], "proposed");
+    assert!(item["decided_by"].is_null());
+    assert!(!body.to_string().contains("Maria"));
+    let views: i64 = sqlx::query_scalar(
+        "select count(distinct patient) from audit.entries where part = 'match' and action = 'viewed'",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(views, 2);
+    let (_, body) = call(
+        &db,
+        &[],
+        who(),
+        Method::GET,
+        "/matches?status=joined",
+        json!({}),
+    )
+    .await;
+    assert!(body["items"].as_array().unwrap().is_empty());
+    let (code, _) = call(
+        &db,
+        &[],
+        who(),
+        Method::GET,
+        "/matches?status=nonsense",
+        json!({}),
+    )
+    .await;
+    assert_eq!(code, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn an_undo_is_refused_when_the_moved_records_were_separated(db: PgPool) {
+    let (_regions, id) = waiting_pair(&db).await;
+    decide(&db, id, Role::Doctor, "join", 1).await;
+    sqlx::query("update mpi.records set national_id = $1 where patient_id = $2")
+        .bind(Uuid::now_v7())
+        .bind(TWIN_A)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("update mpi.matches set moved = array[$1::uuid, $2::uuid]")
+        .bind(TWIN_A)
+        .bind(TWIN_B)
+        .execute(&db)
+        .await
+        .unwrap();
+    let (code, body) = decide(&db, id, Role::Doctor, "undo", 2).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("step_refused"))
+    );
+}
+
+#[sqlx::test(migrator = "mpi::MIGRATOR")]
+async fn a_person_cannot_join_across_a_pair_that_still_waits(db: PgPool) {
+    let (_regions, _id) = waiting_pair(&db).await;
+    let copy = Uuid::from_u128(0x701);
+    let before = numbers(&db).await;
+    sqlx::query(
+        "insert into mpi.records (patient_id, region, national_id, version, given_name, \
+         family_name, birth_date, address) select $1, 'east', national_id, 1, 'Maria', \
+         'Testwell', '2026-01-05', '1 Example Road' from mpi.records where patient_id = $2",
+    )
+    .bind(copy)
+    .bind(TWIN_A)
+    .execute(&db)
+    .await
+    .unwrap();
+    let other = Uuid::now_v7();
+    sqlx::query(
+        "insert into mpi.matches (id, status, first_patient_id, second_patient_id, score) \
+         values ($1, 'proposed', $2, $3, 0.8)",
+    )
+    .bind(other)
+    .bind(TWIN_B)
+    .bind(copy)
+    .execute(&db)
+    .await
+    .unwrap();
+    let (code, body) = decide(&db, other, Role::Doctor, "join", 1).await;
+    assert_eq!(
+        (code, &body["code"]),
+        (StatusCode::CONFLICT, &json!("step_refused"))
+    );
+    let after = numbers(&db).await;
+    assert_ne!(after[&TWIN_A], after[&TWIN_B]);
+    assert_eq!(after[&TWIN_B], before[&TWIN_B]);
+    assert_eq!(count(&db, "joined").await, 0);
 }

@@ -1,6 +1,8 @@
 use access::{Actor, Role};
 use audit::{Action, Entry};
+use chrono::Utc;
 use matching::Verdict;
+use platform::Event;
 use sqlx::PgTransaction;
 use uuid::Uuid;
 
@@ -31,10 +33,27 @@ pub async fn open(
     if inserted == 0 {
         return Ok(());
     }
+    log(tx, Action::Created, "match", id, first, &["status"]).await?;
+    announce(tx, "match.proposed", id).await?;
     if may_join {
         merge(tx, id, first, second).await?;
     }
-    log(tx, Action::Created, "match", id, first, &["status"]).await
+    Ok(())
+}
+
+pub async fn announce(tx: &mut PgTransaction<'_>, kind: &str, id: Uuid) -> sqlx::Result<()> {
+    let data = serde_json::json!({ "record_id": id });
+    platform::publish(
+        tx,
+        Event {
+            id: Uuid::now_v7(),
+            kind: kind.into(),
+            subject: id,
+            at: Utc::now(),
+            data,
+        },
+    )
+    .await
 }
 
 pub async fn log(
@@ -51,8 +70,20 @@ pub async fn log(
         hospital: None,
         emergency_reason: None,
     };
+    log_as(tx, &actor, action, part, record, patient, fields).await
+}
+
+pub async fn log_as(
+    tx: &mut PgTransaction<'_>,
+    actor: &Actor,
+    action: Action,
+    part: &'static str,
+    record: Uuid,
+    patient: Uuid,
+    fields: &[&'static str],
+) -> sqlx::Result<()> {
     let entry = Entry {
-        actor: &actor,
+        actor,
         action,
         part,
         record,
@@ -76,45 +107,77 @@ async fn merge(
                 && matching::score(&x.prepared(), &y.prepared()).verdict == Verdict::Match
         })
     });
-    let (a, b): (Vec<Uuid>, Vec<Uuid>) = (
-        mine.iter().map(|x| x.patient_id).collect(),
-        theirs.iter().map(|x| x.patient_id).collect(),
-    );
-    let waiting: bool = sqlx::query_scalar(
-        "select exists (select 1 from mpi.matches where id <> $1 and \
-         ((first_patient_id = any($2) and second_patient_id = any($3)) or \
-         (first_patient_id = any($3) and second_patient_id = any($2))))",
-    )
-    .bind(id)
-    .bind(&a)
-    .bind(&b)
-    .fetch_one(&mut **tx)
-    .await?;
-    if waiting || !sure {
+    if !sure || between(tx, id, first, second).await? {
         return Ok(());
     }
-    sqlx::query(
-        "with joined as (update mpi.matches set status = 'joined', version = 2, moved = $3, \
-         previous_national_id = (select national_id from mpi.records where patient_id = $4) \
-         where id = $1) update mpi.records set national_id = (select national_id from \
-         mpi.records where patient_id = $2) where patient_id = any($3)",
+    join(tx, id, first, second, None).await
+}
+
+pub async fn between(
+    tx: &mut PgTransaction<'_>,
+    id: Uuid,
+    first: Uuid,
+    second: Uuid,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "select exists (select 1 from mpi.matches m \
+         join mpi.records x on x.patient_id = m.first_patient_id \
+         join mpi.records y on y.patient_id = m.second_patient_id \
+         join mpi.records p on p.patient_id = $2 join mpi.records q on q.patient_id = $3 \
+         where m.id <> $1 and ((x.national_id = p.national_id and y.national_id = q.national_id) \
+         or (x.national_id = q.national_id and y.national_id = p.national_id)))",
     )
     .bind(id)
     .bind(first)
-    .bind(&b)
     .bind(second)
+    .fetch_one(&mut **tx)
+    .await
+}
+
+pub async fn join(
+    tx: &mut PgTransaction<'_>,
+    id: Uuid,
+    first: Uuid,
+    second: Uuid,
+    by: Option<&Actor>,
+) -> sqlx::Result<()> {
+    let group_of_second: Vec<Uuid> = group(tx, second)
+        .await?
+        .iter()
+        .map(|x| x.patient_id)
+        .collect();
+    let inside = group_of_second.contains(&first);
+    let moved = if inside { vec![] } else { group_of_second };
+    sqlx::query(
+        "update mpi.matches set status = 'joined', version = version + 1, moved = $2, \
+         previous_national_id = (select national_id from mpi.records where patient_id = $3), \
+         decided_by = $4, decided_at = case when $4::uuid is null then null else now() end \
+         where id = $1",
+    )
+    .bind(id)
+    .bind(&moved)
+    .bind(second)
+    .bind(by.map(|actor| actor.person))
     .execute(&mut **tx)
     .await?;
-    for patient in b {
-        let entry = log(
+    sqlx::query(
+        "update mpi.records set national_id = (select national_id from mpi.records \
+         where patient_id = $1) where patient_id = any($2)",
+    )
+    .bind(first)
+    .bind(&moved)
+    .execute(&mut **tx)
+    .await?;
+    for patient in moved {
+        log(
             tx,
             Action::Changed,
             "national_id",
             patient,
             patient,
             &["national_id"],
-        );
-        entry.await?;
+        )
+        .await?;
     }
-    Ok(())
+    announce(tx, "match.joined", id).await
 }

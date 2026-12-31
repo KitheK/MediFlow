@@ -1,3 +1,4 @@
+mod decide;
 mod index;
 mod matches;
 mod regions;
