@@ -10,7 +10,7 @@ use crate::{
     regions::{Fields, Regions},
 };
 
-const LOCK: i64 = 0x6d70_6931;
+pub const LOCK: i64 = 0x6d70_6931;
 
 #[derive(Debug, Deserialize)]
 pub struct Incoming {
